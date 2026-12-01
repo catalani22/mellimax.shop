@@ -5,6 +5,9 @@ import Footer from "./components/Footer";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Home from "./pages/Home";
 import Product from "./pages/Product";
+import Faq from "./pages/Faq";
+import Envios from "./pages/Envios";
+import Trocas from "./pages/Trocas";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -40,6 +43,9 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/produto/:slug" element={<Product />} />
+            <Route path="/faq" element={<Faq />} />
+            <Route path="/envios" element={<Envios />} />
+            <Route path="/trocas" element={<Trocas />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </ErrorBoundary>

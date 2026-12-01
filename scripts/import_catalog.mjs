@@ -5,14 +5,30 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC_DIR = process.env.CATALOG_SRC_DIR || "/home/netuno/melimax/backend/data";
 const DATA_DIR = path.join(ROOT, "public", "data");
+const DETAILS_DIR = path.join(DATA_DIR, "produtos");
 const SEED_FILE = path.join(ROOT, "db", "seed_products.sql");
 const MAX_CATALOG_BYTES = 4 * 1024 * 1024;
+const STORE_NAME = "MeLLi Max Shop";
 
 const MULTIPLIER = 2.8;
 const MIN_PRICE = 79.9;
 const PIX_FACTOR = 0.95;
 const MAX_CATALOG_IMAGES = 4;
 const DELIVERY = { BR: "4 a 8 dias úteis", CN: "12 a 22 dias úteis" };
+const GENERIC_INTRO = {
+  BR: "Enviamos do nosso estoque no Brasil com frete grátis para todo o Brasil e código de rastreio.",
+  CN: "Importação direta com frete grátis para todo o Brasil, tributos já inclusos no preço e código de rastreio.",
+};
+const HEADLINE = /^FRETE GRÁTIS PARA TODO O BRASIL/i;
+const SKIP_HEADING = /^(envio|garantia|frete|rastreamento|entrega|pra?zo)\b/i;
+const MARKETPLACE = /aliexpress|mercado ?livre|mercado ?envios|mercado ?pago|shopee|amazon/i;
+const DEADLINE = /\b\d+\s*a\s*\d+\s*dias\b|\bdias\s+(corridos|[úu]teis)\b|prazo (estimado )?de entrega/i;
+const CN_CONFLICT = /estoque f[íi]sico|armaz[ée]m brasil|territ[óo]rio nacional/i;
+const DROP_ITEM = /^[-•]\s*(produto|categoria)\s*:/i;
+const EMPTY_VALUE = /^[^:]{1,40}:$/;
+const SHIPS_FROM = /\s*\|\s*Ships From:\s*[^|]+/gi;
+const isAllCaps = (s) => /\p{L}{3}/u.test(s) && s === s.toUpperCase();
+const sentenceCase = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 const FALLBACK_CATEGORY = "Importados";
 const QUARANTINE_FLAG = /anvisa|anatel|\bbpp\b|marca famosa/i;
 const RESTRICTED = /medicamento|rem[eé]dio|anvisa|r[eé]plica|falsificado|cigarro|vape|(?<![\p{L}])armas?(?![\p{L}])/iu;
@@ -45,6 +61,12 @@ const slugify = (s) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+const normalizeText = (s) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 const sqlStr = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 function fromMain(r) {
@@ -60,6 +82,8 @@ function fromMain(r) {
     itemId: text(r.aliexpress_item_id),
     title: cleanText(r.titulo_ml || r.titulo_aliexpress_original),
     description: cleanText(r.descricao_ml_otimizada),
+    brand: text(r.marca),
+    model: text(r.modelo),
     category: text(r.categoria_ml).replace(/\s*>\s*Outros\s*$/i, "") || FALLBACK_CATEGORY,
     country: text(r.fornecedor_pais_origem).toLowerCase(),
     cost: positive(r.custo_produto_brl),
@@ -81,6 +105,8 @@ function fromStore(r, supplier, country) {
     itemId,
     title: cleanText(r.subject || r.seoTitle),
     description: "",
+    brand: "",
+    model: "",
     category: FALLBACK_CATEGORY,
     country,
     cost: positive(price?.amount),
@@ -91,6 +117,51 @@ function fromStore(r, supplier, country) {
     quarantine: false,
   };
 }
+
+const cleanDescription = (raw, title, origin) => {
+  const details = { intro: [], sections: [] };
+  if (!raw) return null;
+  let section = null;
+  let skipping = false;
+  const flush = () => {
+    if (section?.items.length) details.sections.push(section);
+    section = null;
+  };
+  for (const block of raw.split(/\n\s*\n/)) {
+    const hasItems = /^-\s/m.test(block);
+    for (const line of block.split("\n").map((l) => l.trim()).filter(Boolean)) {
+      const skip = MARKETPLACE.test(line) || DEADLINE.test(line) || (origin === "CN" && CN_CONFLICT.test(line));
+      if (/^[-•]\s*/.test(line)) {
+        if (skipping || skip) continue;
+        const item = line.replace(/^[-•]\s*/, "").replace(SHIPS_FROM, "").replace(/[;.\s]+$/, "");
+        if (!item || DROP_ITEM.test(line) || EMPTY_VALUE.test(item)) continue;
+        section ??= { heading: "", items: [] };
+        section.items.push(/[.!?]$/.test(item) ? item : `${item}.`);
+        continue;
+      }
+      skipping = false;
+      flush();
+      if (hasItems && isAllCaps(line)) {
+        if (skip || SKIP_HEADING.test(line)) skipping = true;
+        else section = { heading: sentenceCase(line), items: [] };
+        continue;
+      }
+      if (skip || HEADLINE.test(line) || normalizeText(line) === normalizeText(title)) continue;
+      const paragraph = line.replace(SHIPS_FROM, "").trim();
+      if (paragraph) details.intro.push(paragraph);
+    }
+  }
+  flush();
+  return details;
+};
+
+const genericDescription = (title, origin) => ({
+  intro: [`${title.replace(/[.;\s]+$/, "")}. ${GENERIC_INTRO[origin]} Garantia de 30 dias contra defeitos de fabricação.`],
+  sections: [],
+});
+
+const descriptionText = (d) =>
+  [...d.intro, ...d.sections.map((s) => [s.heading, ...s.items].filter(Boolean).join("\n"))].join("\n\n");
 
 const completeness = (p) =>
   (p.images.length ? 1000 : 0) +
@@ -155,13 +226,19 @@ function main() {
     if (usedSkus.has(sku)) sku = `${sku}-${p.itemId}`;
     usedSkus.add(sku);
     const origin = isBR(p.country) ? "BR" : "CN";
+    const cleaned = cleanDescription(p.description, p.title, origin);
+    const details = cleaned ?? genericDescription(p.title, origin);
+    const brand = p.brand && !/^(gen[ée]rica?|sem marca|-)$/i.test(p.brand) ? p.brand : "";
+    const model = p.model && !/^(padr[ãa]o|gen[ée]ric[oa]|-)$/i.test(p.model) ? p.model : "";
     products.push({
       id: products.length + 1,
       sku,
       itemId: p.itemId,
       slug,
       title: p.title,
-      description: p.description,
+      description: descriptionText(details),
+      details: { ...details, ...(brand && { brand }), ...(model && { model }) },
+      detailsSource: cleaned ? "fonte" : "genérica",
       category: p.category,
       origin_badge: origin,
       delivery_days: DELIVERY[origin],
@@ -200,6 +277,14 @@ function main() {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "pt-BR"));
 
   fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.rmSync(DETAILS_DIR, { recursive: true, force: true });
+  fs.mkdirSync(DETAILS_DIR, { recursive: true });
+  let detailsBytes = 0;
+  for (const p of active) {
+    const json = JSON.stringify(p.details);
+    fs.writeFileSync(path.join(DETAILS_DIR, `${p.id}.json`), json);
+    detailsBytes += Buffer.byteLength(json);
+  }
   const catalogJson = JSON.stringify(catalog);
   fs.writeFileSync(path.join(DATA_DIR, "catalog.json"), catalogJson);
   fs.writeFileSync(path.join(DATA_DIR, "categories.json"), JSON.stringify(categories, null, 2) + "\n");
@@ -226,6 +311,14 @@ function main() {
   console.log(`imagens: 0=${count((p) => !p.images.length)} 1=${count((p) => p.images.length === 1)} 2-4=${count((p) => p.images.length >= 2 && p.images.length <= 4)} >4=${count((p) => p.images.length > 4)}`);
   console.log(`categorias: ${categories.length} | top5: ${categories.slice(0, 5).map((c) => `${c.name} (${c.count})`).join("; ")}`);
   console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)}`);
+
+  const allLines = active.flatMap((p) => [...p.details.intro, ...p.details.sections.flatMap((s) => [s.heading, ...s.items])]);
+  const leftovers = allLines.filter((l) => MARKETPLACE.test(l) || DEADLINE.test(l)).length;
+  console.log(`detalhes: ${active.length} arquivos=${kb(detailsBytes)} | descrição: fonte=${count((p) => p.active === 1 && p.detailsSource === "fonte")} genérica=${count((p) => p.active === 1 && p.detailsSource === "genérica")} | linhas=${allLines.length} seções=${active.reduce((n, p) => n + p.details.sections.length, 0)} marca=${count((p) => p.active === 1 && p.details.brand)} | menções restantes a marketplace/prazo=${leftovers}`);
+  if (leftovers) {
+    console.error("ERRO: descrição limpa ainda contém menção a marketplace ou prazo.");
+    process.exit(1);
+  }
 
   if (Buffer.byteLength(catalogJson) >= MAX_CATALOG_BYTES) {
     console.error("ERRO: catalog.json >= 4 MB — dividir/paginar antes de commitar.");

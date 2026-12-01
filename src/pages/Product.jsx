@@ -1,17 +1,183 @@
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import JsonLd from "../components/JsonLd";
+import ProductCard from "../components/ProductCard";
+import ProductImage from "../components/ProductImage";
+import Toast from "../components/Toast";
+import { copyText } from "../lib/clipboard";
 import { formatBRL } from "../lib/format";
 import { productImage } from "../lib/images";
+import { originOf } from "../lib/origin";
+import { STORE } from "../lib/store";
 import { useCatalog } from "../lib/useCatalog";
+import { useDocumentMeta } from "../lib/useDocumentMeta";
+import { useProductDetails } from "../lib/useProductDetails";
+
+const GENIUS_REF = "genius";
+const INSTALLMENTS = 12;
+const WARRANTY_DAYS = 30;
+const COMING_SOON = `Carrinho e checkout entram no ar em breve. Dúvidas? Fale com a gente em ${STORE.supportEmail}.`;
+const TRUST = [
+  { to: "/envios", label: "Frete grátis para todo o Brasil" },
+  { to: "/trocas", label: `Garantia de ${WARRANTY_DAYS} dias` },
+  { to: "/trocas", label: "7 dias para se arrepender" },
+  { to: "/faq", label: "Código de rastreio" },
+];
+
+function Check() {
+  return (
+    <svg className="h-4 w-4 shrink-0 text-selo-verde" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m5 12 5 5L20 7" />
+    </svg>
+  );
+}
+
+function Gallery({ images, title }) {
+  const [index, setIndex] = useState(0);
+  const current = images[index] ?? images[0];
+
+  return (
+    <div>
+      <div className="aspect-square overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/5">
+        <ProductImage
+          key={current}
+          image={current}
+          alt={`${title} — foto ${index + 1} de ${images.length}`}
+          size={960}
+          loading="eager"
+          fetchPriority="high"
+          className="h-full w-full object-contain"
+        />
+      </div>
+      {images.length > 1 && (
+        <div className="mt-3 flex gap-2" role="group" aria-label="Fotos do produto">
+          {images.map((image, i) => (
+            <button
+              key={image}
+              type="button"
+              onClick={() => setIndex(i)}
+              aria-label={`Ver foto ${i + 1} de ${images.length}`}
+              aria-pressed={i === index}
+              className={`aspect-square w-16 overflow-hidden rounded-lg bg-white ring-2 transition sm:w-20 ${
+                i === index ? "ring-azul-vibrante" : "ring-black/10 hover:ring-azul-vibrante/50"
+              }`}
+            >
+              <ProductImage image={image} alt="" size={200} className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-2" aria-busy="true" aria-label="Carregando produto">
+      <div className="aspect-square animate-pulse rounded-xl bg-white" />
+      <div className="space-y-4">
+        <div className="h-6 w-1/2 animate-pulse rounded bg-white" />
+        <div className="h-8 w-full animate-pulse rounded bg-white" />
+        <div className="h-8 w-2/3 animate-pulse rounded bg-white" />
+        <div className="h-24 animate-pulse rounded-xl bg-white" />
+        <div className="h-12 animate-pulse rounded-lg bg-white" />
+        <div className="h-12 animate-pulse rounded-lg bg-white" />
+      </div>
+    </div>
+  );
+}
 
 export default function Product() {
   const { slug } = useParams();
-  const { status, products = [] } = useCatalog();
+  const [params] = useSearchParams();
+  const { status, products = [], retry } = useCatalog();
   const product = products.find((p) => p.slug === slug);
+  const { status: detailsStatus, details } = useProductDetails(product?.id);
+  const [toast, setToast] = useState(null);
+  const toastId = useRef(0);
 
-  if (status === "loading") {
-    return <main className="mx-auto max-w-7xl px-4 py-20 text-center text-azul-logo">Carregando produto…</main>;
+  const notify = useCallback((message) => setToast({ id: ++toastId.current, message }), []);
+  const closeToast = useCallback(() => setToast(null), []);
+
+  const body = useMemo(() => {
+    if (detailsStatus === "ready" && details) return details;
+    const title = product?.title.replace(/[.;\s]+$/, "");
+    return { intro: product ? [`${title}. ${originOf(product.origin_badge).full}. Garantia de ${WARRANTY_DAYS} dias contra defeitos de fabricação.`] : [], sections: [] };
+  }, [detailsStatus, details, product]);
+
+  const description = useMemo(
+    () =>
+      [...body.intro, ...(body.sections ?? []).map((s) => [s.heading, ...s.items].filter(Boolean).join(" "))].filter(Boolean).join("\n\n"),
+    [body],
+  );
+  const metaDescription = useMemo(() => (body.intro[0] ?? "").slice(0, 155), [body]);
+
+  const related = useMemo(() => {
+    if (!product) return [];
+    return products
+      .filter((p) => p.category === product.category && p.id !== product.id)
+      .sort((a, b) => Math.abs(a.price_brl - product.price_brl) - Math.abs(b.price_brl - product.price_brl) || a.id - b.id)
+      .slice(0, 4);
+  }, [products, product]);
+
+  const jsonLd = useMemo(() => {
+    if (!product) return null;
+    const [minDays, maxDays] = originOf(product.origin_badge).daysRange;
+    const url = window.location.origin + window.location.pathname;
+    return {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: product.title,
+      image: product.images.map((u) => productImage(u, 960)),
+      description,
+      sku: product.sku,
+      category: product.category,
+      ...(details?.brand && { brand: { "@type": "Brand", name: details.brand } }),
+      offers: {
+        "@type": "Offer",
+        url,
+        priceCurrency: "BRL",
+        price: product.price_brl.toFixed(2),
+        availability: "https://schema.org/InStock",
+        itemCondition: "https://schema.org/NewCondition",
+        seller: { "@type": "Organization", name: STORE.name },
+        shippingDetails: {
+          "@type": "OfferShippingDetails",
+          shippingRate: { "@type": "MonetaryAmount", value: 0, currency: "BRL" },
+          shippingDestination: { "@type": "DefinedRegion", addressCountry: "BR" },
+          deliveryTime: {
+            "@type": "ShippingDeliveryTime",
+            transitTime: { "@type": "QuantitativeValue", minValue: minDays, maxValue: maxDays, unitCode: "d" },
+          },
+        },
+      },
+    };
+  }, [product, description, details]);
+
+  useDocumentMeta(product?.title, metaDescription || undefined);
+
+  const share = async () => {
+    const requested = params.get("ref");
+    const ref = requested && /^[\w-]{1,64}$/.test(requested) ? requested : GENIUS_REF;
+    const ok = await copyText(`${window.location.origin}${window.location.pathname}?ref=${ref}`);
+    notify(
+      ok
+        ? "Link copiado! Compartilhe e ganhe desconto Genius nas compras feitas por ele."
+        : "Não foi possível copiar automaticamente. Copie o link pela barra de endereço do navegador.",
+    );
+  };
+
+  if (status === "loading") return <Skeleton />;
+  if (status === "error") {
+    return (
+      <main className="mx-auto max-w-7xl px-4 py-20 text-center">
+        <h1 className="text-2xl font-black text-azul-marinho">Não foi possível carregar o catálogo.</h1>
+        <button type="button" onClick={retry} className="mt-4 rounded-lg bg-azul-vibrante px-5 py-2.5 text-sm font-semibold text-white hover:bg-azul-claro">
+          Tentar novamente
+        </button>
+      </main>
+    );
   }
-
   if (!product) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-20 text-center">
@@ -23,29 +189,171 @@ export default function Product() {
     );
   }
 
+  const origin = originOf(product.origin_badge);
+  const categoryLink = `/?categoria=${encodeURIComponent(product.category)}`;
+
   return (
-    <main className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-2">
-      <img
-        src={productImage(product.images[0], 960)}
-        alt={product.title}
-        width="960"
-        height="960"
-        decoding="async"
-        referrerPolicy="no-referrer"
-        className="aspect-square w-full rounded-xl bg-white object-cover shadow-sm ring-1 ring-black/5"
-      />
-      <div>
-        <Link to="/" className="text-sm font-semibold text-azul-vibrante hover:underline">
-          ← Voltar para a loja
-        </Link>
-        <h1 className="mt-3 text-2xl font-black text-azul-marinho sm:text-3xl">{product.title}</h1>
-        <p className="mt-1 text-sm text-azul-logo">{product.category}</p>
-        <p className="mt-6 text-3xl font-extrabold text-azul-marinho">{formatBRL(product.price_brl)}</p>
-        <p className="mt-1 text-sm font-semibold text-selo-verde">
-          {formatBRL(product.pix_price_brl)} no Pix ou Cripto (5% OFF)
-        </p>
-        <p className="mt-1 text-sm text-azul-logo">Envio: {product.delivery_days}</p>
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:py-10">
+      <JsonLd data={jsonLd} />
+      <Toast toast={toast} onClose={closeToast} />
+
+      <nav aria-label="Breadcrumb" className="mb-4 text-xs text-azul-logo">
+        <ol className="flex flex-wrap items-center gap-1.5">
+          <li>
+            <Link to="/" className="font-semibold text-azul-vibrante hover:underline">
+              Início
+            </Link>
+          </li>
+          <li aria-hidden="true">›</li>
+          <li>
+            <Link to={categoryLink} className="hover:underline">
+              {product.category}
+            </Link>
+          </li>
+          <li aria-hidden="true">›</li>
+          <li aria-current="page" className="max-w-[16rem] truncate">
+            {product.title}
+          </li>
+        </ol>
+      </nav>
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Gallery images={product.images} title={product.title} />
+
+        <div>
+          <span className={`inline-block rounded-lg px-3 py-1.5 text-sm font-bold leading-snug text-white ${origin.className}`}>{origin.full}</span>
+          <h1 className="mt-3 text-2xl font-black leading-tight text-azul-marinho sm:text-3xl">{product.title}</h1>
+          <p className="mt-1 text-sm text-azul-logo">
+            Entrega em <strong className="font-semibold">{origin.days}</strong> • Frete grátis
+          </p>
+
+          <div className="mt-6 rounded-xl bg-white p-5 ring-1 ring-black/5">
+            <p className="text-4xl font-black text-azul-marinho">{formatBRL(product.price_brl)}</p>
+            <p className="mt-1 text-sm text-azul-logo">
+              no cartão de crédito em até {INSTALLMENTS}x de {formatBRL(product.price_brl / INSTALLMENTS)} (simulação sem juros)
+            </p>
+            <p className="mt-3 inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-selo-verde/10 px-3 py-2">
+              <span className="text-2xl font-extrabold text-selo-verde">{formatBRL(product.pix_price_brl)}</span>
+              <span className="text-sm font-semibold text-selo-verde">no Pix ou Cripto (5% OFF)</span>
+            </p>
+            <p className="mt-3 text-xs leading-relaxed text-azul-logo">
+              Preço final com todos os impostos e tributos já inclusos. Frete grátis para todo o Brasil, sem cobrança extra na entrega.
+            </p>
+          </div>
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => notify(COMING_SOON)}
+              className="rounded-lg bg-azul-vibrante px-5 py-3 text-base font-bold text-white shadow-sm transition hover:bg-azul-claro"
+            >
+              Comprar agora
+            </button>
+            <button
+              type="button"
+              onClick={() => notify(COMING_SOON)}
+              className="rounded-lg bg-white px-5 py-3 text-base font-bold text-azul-vibrante ring-1 ring-azul-vibrante transition hover:bg-azul-vibrante/5"
+            >
+              Adicionar ao carrinho
+            </button>
+            <button
+              type="button"
+              onClick={share}
+              className="flex items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-bold text-azul-marinho ring-1 ring-black/10 transition hover:bg-fundo sm:col-span-2"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+              </svg>
+              Compartilhar e ganhe desconto Genius
+            </button>
+          </div>
+
+          <ul className="mt-5 grid gap-2 text-sm text-azul-logo sm:grid-cols-2">
+            {TRUST.map((item) => (
+              <li key={item.label} className="flex items-center gap-2">
+                <Check />
+                <Link to={item.to} className="hover:underline">
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl bg-white p-5 text-sm ring-1 ring-black/5">
+            <dt className="font-semibold text-azul-marinho">SKU</dt>
+            <dd className="break-all text-azul-logo">{product.sku}</dd>
+            <dt className="font-semibold text-azul-marinho">Garantia</dt>
+            <dd className="text-azul-logo">{WARRANTY_DAYS} dias contra defeitos de fabricação</dd>
+            <dt className="font-semibold text-azul-marinho">Categoria</dt>
+            <dd className="text-azul-logo">
+              <Link to={categoryLink} className="text-azul-vibrante hover:underline">
+                {product.category}
+              </Link>
+            </dd>
+            {details?.brand && (
+              <>
+                <dt className="font-semibold text-azul-marinho">Marca</dt>
+                <dd className="text-azul-logo">{details.brand}</dd>
+              </>
+            )}
+            {details?.model && (
+              <>
+                <dt className="font-semibold text-azul-marinho">Modelo</dt>
+                <dd className="text-azul-logo">{details.model}</dd>
+              </>
+            )}
+          </dl>
+        </div>
       </div>
+
+      <section aria-labelledby="descricao" className="mt-12 rounded-xl bg-white p-6 ring-1 ring-black/5">
+        <h2 id="descricao" className="text-xl font-bold text-azul-marinho">
+          Descrição
+        </h2>
+        {detailsStatus === "loading" && (
+          <div className="mt-4 space-y-3" aria-busy="true">
+            <div className="h-4 w-full animate-pulse rounded bg-fundo" />
+            <div className="h-4 w-5/6 animate-pulse rounded bg-fundo" />
+            <div className="h-4 w-2/3 animate-pulse rounded bg-fundo" />
+          </div>
+        )}
+        {detailsStatus === "error" && (
+          <p className="mt-4 text-sm text-azul-logo">A descrição detalhada deste produto não está disponível no momento.</p>
+        )}
+        {detailsStatus === "ready" && (
+          <div className="mt-4 space-y-6 leading-relaxed text-azul-logo">
+            {body.intro.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+            {body.sections.map((section) => (
+              <section key={section.heading || section.items[0]}>
+                {section.heading && <h3 className="text-base font-bold text-azul-marinho">{section.heading}</h3>}
+                <ul className="mt-2 list-disc space-y-1.5 pl-5 marker:text-azul-vibrante">
+                  {section.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {related.length > 0 && (
+        <section aria-labelledby="relacionados" className="mt-12">
+          <h2 id="relacionados" className="text-xl font-bold text-azul-marinho">
+            Produtos relacionados
+          </h2>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+            {related.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
