@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@theme {
+  --color-amarelo: #FCE719;
+  --color-amarelo-capa: #FDE036;
+  --color-azul-marinho: #012B82;
+  --color-azul-logo: #282F6F;
+  --color-azul-vibrante: #0F6AFD;
+  --color-azul-claro: #0489FE;
+  --color-fundo: #F5F6FA;
+}
