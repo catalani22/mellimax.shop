@@ -1,0 +1,141 @@
+CREATE TABLE IF NOT EXISTS products (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sku TEXT NOT NULL UNIQUE,
+  aliexpress_item_id TEXT NOT NULL UNIQUE,
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT '',
+  origin_badge TEXT NOT NULL DEFAULT 'CN' CHECK (origin_badge IN ('BR', 'CN')),
+  delivery_days TEXT NOT NULL DEFAULT '',
+  supplier_name TEXT NOT NULL DEFAULT '',
+  supplier_url TEXT NOT NULL DEFAULT '',
+  cost_brl REAL NOT NULL CHECK (cost_brl > 0),
+  price_brl REAL NOT NULL CHECK (price_brl >= 79.90),
+  pix_price_brl REAL NOT NULL CHECK (pix_price_brl > 0 AND pix_price_brl <= price_brl),
+  images_json TEXT NOT NULL DEFAULT '[]',
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+  merchant_eligible INTEGER NOT NULL DEFAULT 1 CHECK (merchant_eligible IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_products_active_category ON products(active, category);
+CREATE INDEX IF NOT EXISTS idx_products_active_merchant ON products(active, merchant_eligible);
+CREATE INDEX IF NOT EXISTS idx_products_active_origin ON products(active, origin_badge);
+CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
+CREATE INDEX IF NOT EXISTS idx_products_supplier ON products(supplier_name);
+
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name TEXT NOT NULL DEFAULT '',
+  cpf TEXT UNIQUE,
+  password_hash TEXT NOT NULL DEFAULT '',
+  google_id TEXT UNIQUE,
+  genius_level INTEGER NOT NULL DEFAULT 0 CHECK (genius_level BETWEEN 0 AND 3),
+  genius_expires_at TEXT,
+  referral_code TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_cpf ON users(cpf);
+CREATE INDEX IF NOT EXISTS idx_users_genius ON users(genius_level, genius_expires_at);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES users(id),
+  cpf TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  payment_method TEXT NOT NULL DEFAULT '',
+  payment_id TEXT,
+  subtotal_brl REAL NOT NULL DEFAULT 0,
+  discount_genius_brl REAL NOT NULL DEFAULT 0,
+  discount_pix_brl REAL NOT NULL DEFAULT 0,
+  total_brl REAL NOT NULL DEFAULT 0,
+  shipping_address_json TEXT NOT NULL DEFAULT '{}',
+  tracking_code TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_cpf ON orders(cpf);
+CREATE INDEX IF NOT EXISTS idx_orders_payment ON orders(payment_method, payment_id);
+CREATE INDEX IF NOT EXISTS idx_orders_tracking ON orders(tracking_code);
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_id INTEGER REFERENCES products(id),
+  sku TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  qty INTEGER NOT NULL DEFAULT 1 CHECK (qty > 0),
+  unit_price_brl REAL NOT NULL DEFAULT 0,
+  supplier_url TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_product ON order_items(product_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_sku ON order_items(sku);
+
+CREATE TABLE IF NOT EXISTS coupons_genius (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  cpf TEXT NOT NULL DEFAULT '',
+  discount_pct INTEGER NOT NULL DEFAULT 10 CHECK (discount_pct IN (10, 15, 20)),
+  used_count INTEGER NOT NULL DEFAULT 0 CHECK (used_count >= 0),
+  max_uses INTEGER NOT NULL DEFAULT 1 CHECK (max_uses >= 1),
+  expires_at TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_coupons_user ON coupons_genius(user_id, active);
+CREATE INDEX IF NOT EXISTS idx_coupons_cpf ON coupons_genius(cpf);
+CREATE INDEX IF NOT EXISTS idx_coupons_active_expires ON coupons_genius(active, expires_at);
+
+CREATE TABLE IF NOT EXISTS shares (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  clicks INTEGER NOT NULL DEFAULT 0,
+  conversions INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(user_id, product_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_shares_product ON shares(product_id);
+CREATE INDEX IF NOT EXISTS idx_shares_user ON shares(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS banners (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL DEFAULT '',
+  media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
+  media_url TEXT NOT NULL DEFAULT '',
+  mobile_url TEXT NOT NULL DEFAULT '',
+  link_url TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_banners_active_sort ON banners(active, sort_order);
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER REFERENCES orders(id),
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  admin_reply TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_tickets_order ON tickets(order_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_tickets_status ON tickets(status, created_at);

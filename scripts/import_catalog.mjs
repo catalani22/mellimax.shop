@@ -1,0 +1,232 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SRC_DIR = process.env.CATALOG_SRC_DIR || "/home/netuno/melimax/backend/data";
+const DATA_DIR = path.join(ROOT, "public", "data");
+const SEED_FILE = path.join(ROOT, "db", "seed_products.sql");
+const MAX_CATALOG_BYTES = 4 * 1024 * 1024;
+
+const MULTIPLIER = 2.8;
+const MIN_PRICE = 79.9;
+const PIX_FACTOR = 0.95;
+const MAX_CATALOG_IMAGES = 4;
+const DELIVERY = { BR: "4 a 8 dias úteis", CN: "12 a 22 dias úteis" };
+const FALLBACK_CATEGORY = "Importados";
+const INACTIVE_STATUS = new Set(["inactive_deleted", "closed"]);
+const RESTRICTED = /medicamento|rem[eé]dio|anvisa|r[eé]plica|falsificado|cigarro|vape|(?<![\p{L}])armas?(?![\p{L}])/iu;
+const MAIN_FILE = "aliexpress_produtos.json";
+const STORE_FILES = [
+  ["cssv_store_catalog.json", "CSSV SHOP Store"],
+  ["dropfacil_store_catalog.json", "Dropfacil Store"],
+];
+
+const readJson = (file) => {
+  const full = path.join(SRC_DIR, file);
+  if (!fs.existsSync(full)) return null;
+  const data = JSON.parse(fs.readFileSync(full, "utf8"));
+  return Array.isArray(data) ? data : Object.values(data).find(Array.isArray) || [];
+};
+const round2 = (n) => Math.round(n * 100) / 100;
+const text = (v) => (typeof v === "string" ? v : v == null ? "" : String(v)).trim();
+const isHttpUrl = (u) => /^https?:\/\/\S+$/i.test(u);
+const uniq = (arr) => [...new Set(arr)];
+const positive = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+const cleanText = (s) => text(s).replace(/\u0000/g, "").replace(/\n{3,}/g, "\n\n");
+const stripSizeSuffix = (u) => u.replace(/_\d+x\d+(?=\.[a-z]+$)/i, "");
+const slugify = (s) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+const sqlStr = (s) => `'${String(s).replace(/'/g, "''")}'`;
+
+function fromMain(r) {
+  const urlsImagens = Array.isArray(r.urls_imagens) ? r.urls_imagens : text(r.urls_imagens).split("|");
+  const images = uniq(
+    [ ...(Array.isArray(r.imagens) ? r.imagens : []), ...urlsImagens, r.imagem_1, r.imagem_2, r.imagem_3, r.imagem_4 ]
+      .map((u) => text(u))
+      .filter(isHttpUrl),
+  );
+  return {
+    source: "main",
+    sku: text(r.sku),
+    itemId: text(r.aliexpress_item_id),
+    title: cleanText(r.titulo_ml || r.titulo_aliexpress_original),
+    description: cleanText(r.descricao_ml_otimizada),
+    category: text(r.categoria_ml).replace(/\s*>\s*Outros\s*$/i, "") || FALLBACK_CATEGORY,
+    country: text(r.fornecedor_pais_origem).toLowerCase(),
+    cost: positive(r.custo_produto_brl),
+    supplierName: text(r.fornecedor_nome),
+    supplierUrl: text(r.url_aliexpress),
+    images,
+    status: text(r.status_anuncio),
+  };
+}
+
+function fromStore(r, supplier, country) {
+  const price = r.inPromotion && r.promotionPiecePriceMoney?.amount != null ? r.promotionPiecePriceMoney : r.piecePriceMoney;
+  const itemId = text(r.id);
+  const images = uniq([r.image350Url, r.skuImageUrl].map((u) => (typeof u === "string" ? stripSizeSuffix(text(u)) : "")).filter(isHttpUrl));
+  return {
+    source: "store",
+    sku: itemId ? `AE-${itemId}` : "",
+    itemId,
+    title: cleanText(r.subject || r.seoTitle),
+    description: "",
+    category: FALLBACK_CATEGORY,
+    country,
+    cost: positive(price?.amount),
+    supplierName: supplier,
+    supplierUrl: itemId ? `https://www.aliexpress.com/item/${itemId}.html` : "",
+    images,
+    status: "",
+  };
+}
+
+const completeness = (p) =>
+  (p.images.length ? 1000 : 0) +
+  (p.title ? 100 : 0) +
+  (p.description ? 50 : 0) +
+  (p.category !== FALLBACK_CATEGORY ? 30 : 0) +
+  (p.cost > 0 ? 30 : 0) +
+  (p.supplierUrl ? 10 : 0) +
+  (p.supplierName ? 5 : 0) +
+  Math.min(p.images.length, MAX_CATALOG_IMAGES) +
+  (p.source === "main" ? 1 : 0);
+
+const isBR = (country) => /^(brasil|brazil|br)$/.test(country);
+
+function main() {
+  const mainRows = readJson(MAIN_FILE);
+  if (!mainRows) {
+    console.error(`Fonte principal não encontrada: ${path.join(SRC_DIR, MAIN_FILE)}`);
+    process.exit(1);
+  }
+  const mainItems = mainRows.map(fromMain);
+
+  const supplierCountry = new Map();
+  for (const p of mainItems) {
+    const key = p.supplierName.toLowerCase();
+    if (key && p.country && !supplierCountry.has(key)) supplierCountry.set(key, p.country);
+  }
+
+  let storeRows = 0, storeInferredBR = 0;
+  const candidates = [...mainItems];
+  for (const [file, supplier] of STORE_FILES) {
+    const rows = readJson(file);
+    if (!rows) continue;
+    storeRows += rows.length;
+    for (const r of rows) {
+      const country = supplierCountry.get(supplier.toLowerCase()) || "";
+      if (isBR(country)) storeInferredBR++;
+      candidates.push(fromStore(r, supplier, country));
+    }
+  }
+
+  const byKey = new Map();
+  let droppedInvalid = 0;
+  for (const p of candidates) {
+    const key = p.itemId || (p.sku ? `sku:${p.sku}` : "");
+    if (!key) { droppedInvalid++; continue; }
+    const current = byKey.get(key);
+    if (!current || completeness(p) > completeness(current)) byKey.set(key, p);
+  }
+
+  let droppedUnpriceable = 0;
+  const products = [];
+  const usedSlugs = new Set();
+  const usedSkus = new Set();
+  for (const p of byKey.values()) {
+    if (!p.cost || !p.title) { droppedUnpriceable++; continue; }
+    const price = Math.max(MIN_PRICE, round2(p.cost * MULTIPLIER));
+    let slug = slugify(p.title).slice(0, 80).replace(/-+$/, "") || `produto-${p.itemId}`;
+    for (let i = 2; usedSlugs.has(slug); i++) slug = `${slug.replace(/-\d+$/, "")}-${i}`;
+    usedSlugs.add(slug);
+    let sku = p.sku || `AE-${p.itemId}`;
+    if (usedSkus.has(sku)) sku = `${sku}-${p.itemId}`;
+    usedSkus.add(sku);
+    const origin = isBR(p.country) ? "BR" : "CN";
+    products.push({
+      id: products.length + 1,
+      sku,
+      itemId: p.itemId,
+      slug,
+      title: p.title,
+      description: p.description,
+      category: p.category,
+      origin_badge: origin,
+      delivery_days: DELIVERY[origin],
+      supplierName: p.supplierName,
+      supplierUrl: p.supplierUrl,
+      cost_brl: round2(p.cost),
+      price_brl: price,
+      pix_price_brl: round2(price * PIX_FACTOR),
+      images_json: JSON.stringify(p.images),
+      images: p.images.slice(0, MAX_CATALOG_IMAGES),
+      active: !INACTIVE_STATUS.has(p.status) && p.images.length > 0 ? 1 : 0,
+      merchant_eligible: RESTRICTED.test(p.title) ? 0 : 1,
+    });
+  }
+
+  const active = products.filter((p) => p.active === 1);
+  const catalog = active.map((p) => ({
+    id: p.id,
+    sku: p.sku,
+    slug: p.slug,
+    title: p.title,
+    category: p.category,
+    origin_badge: p.origin_badge,
+    delivery_days: p.delivery_days,
+    price_brl: p.price_brl,
+    pix_price_brl: p.pix_price_brl,
+    images: p.images,
+    merchant_eligible: p.merchant_eligible,
+  }));
+
+  const counts = new Map();
+  for (const p of active) counts.set(p.category, (counts.get(p.category) || 0) + 1);
+  const categories = [...counts]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "pt-BR"));
+
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const catalogJson = JSON.stringify(catalog);
+  fs.writeFileSync(path.join(DATA_DIR, "catalog.json"), catalogJson);
+  fs.writeFileSync(path.join(DATA_DIR, "categories.json"), JSON.stringify(categories, null, 2) + "\n");
+
+  const lines = ["BEGIN TRANSACTION;"];
+  for (const p of products) {
+    lines.push(
+      "INSERT INTO products (id, sku, aliexpress_item_id, slug, title, description, category, origin_badge, delivery_days, supplier_name, supplier_url, cost_brl, price_brl, pix_price_brl, images_json, active, merchant_eligible) VALUES " +
+        `(${p.id}, ${sqlStr(p.sku)}, ${sqlStr(p.itemId)}, ${sqlStr(p.slug)}, ${sqlStr(p.title)}, ${sqlStr(p.description)}, ${sqlStr(p.category)}, ${sqlStr(p.origin_badge)}, ${sqlStr(p.delivery_days)}, ${sqlStr(p.supplierName)}, ${sqlStr(p.supplierUrl)}, ${p.cost_brl.toFixed(2)}, ${p.price_brl.toFixed(2)}, ${p.pix_price_brl.toFixed(2)}, ${sqlStr(p.images_json)}, ${p.active}, ${p.merchant_eligible});`,
+    );
+  }
+  lines.push("COMMIT;");
+  fs.writeFileSync(SEED_FILE, lines.join("\n") + "\n");
+
+  const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
+  const count = (fn) => products.filter(fn).length;
+  console.log(`fontes: main=${mainItems.length} lojas=${storeRows} | candidatos=${candidates.length}`);
+  console.log(`total único: ${products.length} (descartados sem sku/id=${droppedInvalid}, sem custo/título=${droppedUnpriceable})`);
+  console.log(`origem: BR=${count((p) => p.origin_badge === "BR")} CN=${count((p) => p.origin_badge === "CN")} (lojas brutas com país inferido BR=${storeInferredBR})`);
+  console.log(`merchant_eligible: 1=${count((p) => p.merchant_eligible === 1)} 0=${count((p) => p.merchant_eligible === 0)}`);
+  console.log(`active: 1=${active.length} 0=${count((p) => p.active === 0)}`);
+  console.log(`preço mínimo aplicado (piso 79.90): ${count((p) => round2(p.cost_brl * MULTIPLIER) < MIN_PRICE)}`);
+  console.log(`imagens: 0=${count((p) => !p.images.length)} 1=${count((p) => p.images.length === 1)} 2-4=${count((p) => p.images.length >= 2 && p.images.length <= 4)} >4=${count((p) => p.images.length > 4)}`);
+  console.log(`categorias: ${categories.length} | top5: ${categories.slice(0, 5).map((c) => `${c.name} (${c.count})`).join("; ")}`);
+  console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)}`);
+
+  if (Buffer.byteLength(catalogJson) >= MAX_CATALOG_BYTES) {
+    console.error("ERRO: catalog.json >= 4 MB — dividir/paginar antes de commitar.");
+    process.exit(1);
+  }
+}
+
+main();

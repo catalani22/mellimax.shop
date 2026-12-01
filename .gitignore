@@ -11,6 +11,7 @@ dist-ssr
 *.sqlite-wal
 *.sqlite-shm
 .wrangler
+db/seed_products.sql
 .DS_Store
 *.local
 npm-debug.log*
