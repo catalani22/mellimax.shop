@@ -1,15 +1,15 @@
 [
   {
     "name": "Casa, Móveis e Decoração > Utilidades Domésticas",
-    "count": 401
+    "count": 407
   },
   {
     "name": "Informática",
-    "count": 332
+    "count": 328
   },
   {
     "name": "Casa, Móveis e Decoração > Utilidades e Acessórios",
-    "count": 314
+    "count": 312
   },
   {
     "name": "Importados",
@@ -17,15 +17,15 @@
   },
   {
     "name": "Celulares e Telefones > Acessórios para Celulares",
-    "count": 192
+    "count": 163
   },
   {
     "name": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
-    "count": 188
+    "count": 149
   },
   {
     "name": "Eletrônicos, Áudio e Vídeo > Áudio",
-    "count": 151
+    "count": 132
   },
   {
     "name": "Casa, Móveis e Decoração > Cozinha",
@@ -33,123 +33,131 @@
   },
   {
     "name": "Ferramentas",
-    "count": 75
-  },
-  {
-    "name": "Informática > Acessórios para PC",
-    "count": 71
-  },
-  {
-    "name": "Beleza e Cuidado Pessoal",
-    "count": 64
+    "count": 74
   },
   {
     "name": "Calçados, Roupas e Bolsas > Acessórios de Moda",
-    "count": 63
+    "count": 70
+  },
+  {
+    "name": "Beleza e Cuidado Pessoal",
+    "count": 67
+  },
+  {
+    "name": "Informática > Acessórios para PC",
+    "count": 65
   },
   {
     "name": "Esportes e Fitness > Acessórios Esportivos",
-    "count": 62
+    "count": 63
   },
   {
     "name": "Esportes e Fitness > Camping, Caça e Pesca",
-    "count": 59
+    "count": 58
   },
   {
     "name": "Ferramentas > Ferramentas Manuais e Elétricas",
-    "count": 55
+    "count": 57
   },
   {
     "name": "Animais > Cães e Gatos",
-    "count": 54
+    "count": 56
   },
   {
     "name": "Acessórios para Veículos > Acessórios de Carros e Caminhonetes",
-    "count": 50
-  },
-  {
-    "name": "Construção",
     "count": 48
   },
   {
+    "name": "Construção",
+    "count": 44
+  },
+  {
     "name": "Beleza e Cuidado Pessoal > Artefatos para Cabelo",
-    "count": 40
+    "count": 38
   },
   {
     "name": "Eletrodomésticos > Pequenos Eletrodomésticos > Para a Cozinha",
-    "count": 37
-  },
-  {
-    "name": "Casa, Móveis e Decoração > Cuidado da Casa e Lavanderia > Acessórios de Limpeza",
-    "count": 34
+    "count": 36
   },
   {
     "name": "Brinquedos e Hobbies > Brinquedos",
     "count": 33
   },
   {
-    "name": "Informática > Tablets e Acessórios",
-    "count": 27
-  },
-  {
-    "name": "Pet Shop > Cães",
-    "count": 27
-  },
-  {
-    "name": "Casa, Móveis e Decoração > Iluminação Residencial > Luminárias > Outras Luminárias",
-    "count": 26
+    "name": "Casa, Móveis e Decoração > Cuidado da Casa e Lavanderia > Acessórios de Limpeza",
+    "count": 33
   },
   {
     "name": "Casa, Móveis e Decoração > Banheiros > Acessórios para Banhos > Outros Utensílios e Acessórios",
-    "count": 25
+    "count": 28
+  },
+  {
+    "name": "Informática > Tablets e Acessórios",
+    "count": 28
   },
   {
     "name": "Casa, Móveis e Decoração > Organização para Casa",
+    "count": 26
+  },
+  {
+    "name": "Pet Shop > Cães",
     "count": 25
   },
   {
-    "name": "Celulares e Telefones > Smartwatches e Acessórios",
-    "count": 25
+    "name": "Casa, Móveis e Decoração > Cozinha > Cozimento",
+    "count": 23
+  },
+  {
+    "name": "Casa, Móveis e Decoração > Iluminação Residencial > Luminárias > Outras Luminárias",
+    "count": 23
   },
   {
     "name": "Casa, Móveis e Decoração > Segurança para Casa > Sistemas de Monitoramento",
     "count": 22
   },
   {
-    "name": "Eletrodomésticos > Pequenos Eletrodomésticos",
+    "name": "Celulares e Telefones > Smartwatches e Acessórios",
     "count": 22
   },
   {
-    "name": "Arte, Papelaria e Armarinho > Materiais Escolares > Escolar",
-    "count": 20
+    "name": "Eletrodomésticos > Pequenos Eletrodomésticos",
+    "count": 21
   },
   {
     "name": "Brinquedos e Hobbies > Anti-stress e Engenho",
     "count": 20
   },
   {
-    "name": "Casa, Móveis e Decoração > Cozinha > Cozimento",
+    "name": "Arte, Papelaria e Armarinho > Materiais Escolares > Escolar",
     "count": 18
   },
   {
     "name": "Esportes e Fitness > Ciclismo",
-    "count": 17
-  },
-  {
-    "name": "Casa, Móveis e Decoração > Organização para Casa > Organizadores de Roupa",
     "count": 15
   },
   {
-    "name": "Casa, Móveis e Decoração > Cuidado da Casa e Lavanderia > Acessórios de Lavanderia",
-    "count": 13
+    "name": "Arte, Papelaria e Armarinho > Materiais Escolares > Comercial e Organização",
+    "count": 14
+  },
+  {
+    "name": "Casa, Móveis e Decoração > Organização para Casa > Organizadores de Roupa",
+    "count": 14
   },
   {
     "name": "Esportes e Fitness > Fitness e Musculação > Funcional, Pilates e Yoga",
     "count": 13
   },
   {
-    "name": "Arte, Papelaria e Armarinho > Materiais Escolares > Comercial e Organização",
-    "count": 11
+    "name": "Casa, Móveis e Decoração > Cuidado da Casa e Lavanderia > Acessórios de Lavanderia",
+    "count": 12
+  },
+  {
+    "name": "Informática > Periféricos para PC > Mouses e Teclados",
+    "count": 12
+  },
+  {
+    "name": "Pet Shop",
+    "count": 12
   },
   {
     "name": "Bebês > Banho do Bebê",
@@ -160,15 +168,7 @@
     "count": 11
   },
   {
-    "name": "Pet Shop",
-    "count": 11
-  },
-  {
     "name": "Ferramentas > Medições e Instrumentação > Medidores de Eletricidade",
-    "count": 10
-  },
-  {
-    "name": "Informática > Periféricos para PC > Mouses e Teclados",
     "count": 10
   },
   {
@@ -180,16 +180,12 @@
     "count": 7
   },
   {
-    "name": "Ferramentas > Ferramentas Elétricas > Perfuração",
+    "name": "Esportes e Fitness > Fitness e Musculação > Halteres, Discos e Anilhas",
     "count": 7
   },
   {
-    "name": "Antiguidades e Coleções > Antiguidades",
-    "count": 6
-  },
-  {
-    "name": "Beleza e Cuidado Pessoal > Maquiagem > Aplicadores e Ferramentas",
-    "count": 6
+    "name": "Ferramentas > Ferramentas Elétricas > Perfuração",
+    "count": 7
   },
   {
     "name": "Calçados, Roupas e Bolsas > Indumentária Laboral e Escolar > Acessórios Táticos",
@@ -204,14 +200,6 @@
     "count": 6
   },
   {
-    "name": "Eletrodomésticos > Pequenos Eletrodomésticos > Para a Cozinha > Preparação de Bebidas",
-    "count": 6
-  },
-  {
-    "name": "Esportes e Fitness > Fitness e Musculação > Halteres, Discos e Anilhas",
-    "count": 6
-  },
-  {
     "name": "Esportes e Fitness > Suplementos e Shakers",
     "count": 6
   },
@@ -220,11 +208,15 @@
     "count": 6
   },
   {
-    "name": "Informática > Conectividade e Redes",
-    "count": 6
+    "name": "Antiguidades e Coleções > Antiguidades",
+    "count": 5
   },
   {
     "name": "Beleza e Cuidado Pessoal > Manicure e Pedicure > Instrumentos",
+    "count": 5
+  },
+  {
+    "name": "Beleza e Cuidado Pessoal > Maquiagem > Aplicadores e Ferramentas",
     "count": 5
   },
   {
@@ -232,7 +224,7 @@
     "count": 5
   },
   {
-    "name": "Esportes e Fitness > Fitness e Musculação",
+    "name": "Eletrodomésticos > Pequenos Eletrodomésticos > Para a Cozinha > Preparação de Bebidas",
     "count": 5
   },
   {
@@ -248,7 +240,7 @@
     "count": 5
   },
   {
-    "name": "Saúde > Terapias Alternativas > Aromaterapia",
+    "name": "Informática > Conectividade e Redes",
     "count": 5
   },
   {
@@ -260,6 +252,10 @@
     "count": 4
   },
   {
+    "name": "Esportes e Fitness > Fitness e Musculação",
+    "count": 4
+  },
+  {
     "name": "Ferramentas > Ferramentas Elétricas > Corte",
     "count": 4
   },
@@ -268,19 +264,15 @@
     "count": 4
   },
   {
-    "name": "Indústria e Comércio > Segurança Laboral > Proteção Pessoal",
-    "count": 4
-  },
-  {
     "name": "Informática > Periféricos para PC",
     "count": 4
   },
   {
-    "name": "Brinquedos e Hobbies > Brinquedos de Praia e Piscina",
-    "count": 3
+    "name": "Saúde > Terapias Alternativas > Aromaterapia",
+    "count": 4
   },
   {
-    "name": "Casa, Móveis e Decoração > Jardim e Ar Livre > Irrigação > Acessórios para Irrigação",
+    "name": "Brinquedos e Hobbies > Brinquedos de Praia e Piscina",
     "count": 3
   },
   {
@@ -296,11 +288,19 @@
     "count": 3
   },
   {
+    "name": "Ferramentas > Ferramentas Elétricas > Soldagem",
+    "count": 3
+  },
+  {
     "name": "Ferramentas > Ferramentas Manuais > Alvenaria",
     "count": 3
   },
   {
-    "name": "Ferramentas > Medições e Instrumentação > Medidores de Comprimento",
+    "name": "Indústria e Comércio > Segurança Laboral > Proteção Pessoal",
+    "count": 3
+  },
+  {
+    "name": "Informática > Cabos e Hubs USB",
     "count": 3
   },
   {
@@ -309,6 +309,10 @@
   },
   {
     "name": "Informática > Leitores e Scanners > Leitores e Gravadores",
+    "count": 3
+  },
+  {
+    "name": "Saúde > Cuidado da Saúde > Tratamentos Respiratórios",
     "count": 3
   },
   {
@@ -344,10 +348,6 @@
     "count": 2
   },
   {
-    "name": "Casa, Móveis e Decoração > Banheiros",
-    "count": 2
-  },
-  {
     "name": "Casa, Móveis e Decoração > Enfeites e Decoração da Casa > Caixas, Caixotes e Cestos",
     "count": 2
   },
@@ -360,15 +360,19 @@
     "count": 2
   },
   {
+    "name": "Casa, Móveis e Decoração > Jardim e Ar Livre > Churrasqueiras e Acessórios > Acessórios",
+    "count": 2
+  },
+  {
+    "name": "Casa, Móveis e Decoração > Jardim e Ar Livre > Irrigação > Acessórios para Irrigação",
+    "count": 2
+  },
+  {
     "name": "Casa, Móveis e Decoração > Móveis para Casa > Mobiliário de Cozinha",
     "count": 2
   },
   {
     "name": "Casa, Móveis e Decoração > Móveis para Casa > Móveis de Armazenamento > Guarda Roupas",
-    "count": 2
-  },
-  {
-    "name": "Construção > Materiais de Obra > Adesivos e Selantes",
     "count": 2
   },
   {
@@ -384,11 +388,11 @@
     "count": 2
   },
   {
-    "name": "Ferramentas > Ferramentas Elétricas > Soldagem",
+    "name": "Ferramentas > Medições e Instrumentação > Medidores Ambientais",
     "count": 2
   },
   {
-    "name": "Ferramentas > Medições e Instrumentação > Medidores Ambientais",
+    "name": "Ferramentas > Medições e Instrumentação > Medidores de Comprimento",
     "count": 2
   },
   {
@@ -400,19 +404,19 @@
     "count": 2
   },
   {
-    "name": "Pet Shop > Cães > Viagem e Passeio",
-    "count": 2
-  },
-  {
     "name": "Saúde > Cuidado da Saúde > Tratamentos para Piolhos",
     "count": 2
   },
   {
-    "name": "Saúde > Massagem",
+    "name": "Saúde > Equipamento Médico",
     "count": 2
   },
   {
     "name": "Acessórios para Veículos > Acessórios Náuticos > Interior da Cabine",
+    "count": 1
+  },
+  {
+    "name": "Acessórios para Veículos > Ferramentas para Veículos > Escaneio",
     "count": 1
   },
   {
@@ -460,6 +464,14 @@
     "count": 1
   },
   {
+    "name": "Casa, Móveis e Decoração > Banheiros",
+    "count": 1
+  },
+  {
+    "name": "Casa, Móveis e Decoração > Cozinha > Artigos para Compras",
+    "count": 1
+  },
+  {
     "name": "Casa, Móveis e Decoração > Cozinha > Cozimento > Isqueiros de Cozinha",
     "count": 1
   },
@@ -468,19 +480,11 @@
     "count": 1
   },
   {
-    "name": "Casa, Móveis e Decoração > Cuidado da Casa e Lavanderia > Produtos de Lavanderia",
-    "count": 1
-  },
-  {
     "name": "Casa, Móveis e Decoração > Enfeites e Decoração da Casa > Quadros, Letreiros e Espelhos",
     "count": 1
   },
   {
     "name": "Casa, Móveis e Decoração > Iluminação Residencial > Acessórios",
-    "count": 1
-  },
-  {
-    "name": "Casa, Móveis e Decoração > Jardim e Ar Livre > Churrasqueiras e Acessórios > Acessórios",
     "count": 1
   },
   {
@@ -501,6 +505,10 @@
   },
   {
     "name": "Construção > Energia > Energia Solar",
+    "count": 1
+  },
+  {
+    "name": "Construção > Materiais de Obra > Adesivos e Selantes",
     "count": 1
   },
   {
@@ -608,10 +616,6 @@
     "count": 1
   },
   {
-    "name": "Informática > Cabos e Hubs USB",
-    "count": 1
-  },
-  {
     "name": "Informática > Leitores e Scanners",
     "count": 1
   },
@@ -624,15 +628,15 @@
     "count": 1
   },
   {
+    "name": "Joias e Relógios > Artigos de Joalharia",
+    "count": 1
+  },
+  {
+    "name": "Pet Shop > Cães > Viagem e Passeio",
+    "count": 1
+  },
+  {
     "name": "Pet Shop > Peixes > Acessórios para Aquários",
-    "count": 1
-  },
-  {
-    "name": "Saúde > Cuidado da Saúde > Tratamentos Respiratórios",
-    "count": 1
-  },
-  {
-    "name": "Saúde > Equipamento Médico",
     "count": 1
   },
   {
@@ -641,6 +645,10 @@
   },
   {
     "name": "Saúde > Equipamento Médico > Ensino e Treinamento",
+    "count": 1
+  },
+  {
+    "name": "Saúde > Massagem",
     "count": 1
   }
 ]

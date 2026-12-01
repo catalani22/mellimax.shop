@@ -14,7 +14,7 @@ const PIX_FACTOR = 0.95;
 const MAX_CATALOG_IMAGES = 4;
 const DELIVERY = { BR: "4 a 8 dias úteis", CN: "12 a 22 dias úteis" };
 const FALLBACK_CATEGORY = "Importados";
-const INACTIVE_STATUS = new Set(["inactive_deleted", "closed"]);
+const QUARANTINE_FLAG = /anvisa|anatel|\bbpp\b|marca famosa/i;
 const RESTRICTED = /medicamento|rem[eé]dio|anvisa|r[eé]plica|falsificado|cigarro|vape|(?<![\p{L}])armas?(?![\p{L}])/iu;
 const MAIN_FILE = "aliexpress_produtos.json";
 const STORE_FILES = [
@@ -37,7 +37,7 @@ const positive = (v) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 const cleanText = (s) => text(s).replace(/\u0000/g, "").replace(/\n{3,}/g, "\n\n");
-const stripSizeSuffix = (u) => u.replace(/_\d+x\d+(?=\.[a-z]+$)/i, "");
+const stripSizeSuffix = (u) => u.replace(/_\d+x\d+\.[a-z]+$/i, "");
 const slugify = (s) =>
   s
     .normalize("NFD")
@@ -67,6 +67,7 @@ function fromMain(r) {
     supplierUrl: text(r.url_aliexpress),
     images,
     status: text(r.status_anuncio),
+    quarantine: QUARANTINE_FLAG.test(`${text(r.bloqueio_motivo)} ${text(r.motivo_risco_politica_ml)}`) || r.marca_famosa_quarentena === true,
   };
 }
 
@@ -87,6 +88,7 @@ function fromStore(r, supplier, country) {
     supplierUrl: itemId ? `https://www.aliexpress.com/item/${itemId}.html` : "",
     images,
     status: "",
+    quarantine: false,
   };
 }
 
@@ -170,8 +172,9 @@ function main() {
       pix_price_brl: round2(price * PIX_FACTOR),
       images_json: JSON.stringify(p.images),
       images: p.images.slice(0, MAX_CATALOG_IMAGES),
-      active: !INACTIVE_STATUS.has(p.status) && p.images.length > 0 ? 1 : 0,
-      merchant_eligible: RESTRICTED.test(p.title) ? 0 : 1,
+      active: p.quarantine || !p.images.length ? 0 : 1,
+      merchant_eligible: p.quarantine || RESTRICTED.test(p.title) ? 0 : 1,
+      quarantine: p.quarantine,
     });
   }
 
@@ -216,6 +219,7 @@ function main() {
   console.log(`fontes: main=${mainItems.length} lojas=${storeRows} | candidatos=${candidates.length}`);
   console.log(`total único: ${products.length} (descartados sem sku/id=${droppedInvalid}, sem custo/título=${droppedUnpriceable})`);
   console.log(`origem: BR=${count((p) => p.origin_badge === "BR")} CN=${count((p) => p.origin_badge === "CN")} (lojas brutas com país inferido BR=${storeInferredBR})`);
+  console.log(`quarentena ANVISA/Anatel/BPP: ${count((p) => p.quarantine)} (active=0 e merchant_eligible=0)`);
   console.log(`merchant_eligible: 1=${count((p) => p.merchant_eligible === 1)} 0=${count((p) => p.merchant_eligible === 0)}`);
   console.log(`active: 1=${active.length} 0=${count((p) => p.active === 0)}`);
   console.log(`preço mínimo aplicado (piso 79.90): ${count((p) => round2(p.cost_brl * MULTIPLIER) < MIN_PRICE)}`);

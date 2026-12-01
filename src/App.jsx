@@ -1,5 +1,50 @@
+import { useEffect, useRef } from "react";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
+import Header from "./components/Header";
+import Footer from "./components/Footer";
+import ErrorBoundary from "./components/ErrorBoundary";
 import Home from "./pages/Home";
+import Product from "./pages/Product";
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+function NotFound() {
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-20 text-center">
+      <h1 className="text-2xl font-black text-azul-marinho">Página não encontrada</h1>
+      <Link to="/" className="mt-4 inline-block font-semibold text-azul-vibrante hover:underline">
+        Voltar para a loja
+      </Link>
+    </main>
+  );
+}
 
 export default function App() {
-  return <Home />;
+  return (
+    <div className="flex min-h-screen flex-col bg-fundo text-azul-logo">
+      <ScrollToTop />
+      <Header />
+      <div className="flex-1">
+        <ErrorBoundary>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/produto/:slug" element={<Product />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </ErrorBoundary>
+      </div>
+      <Footer />
+    </div>
+  );
 }
