@@ -1,12 +1,15 @@
 import { useEffect } from "react";
+import { STORE } from "./store";
 
-const DEFAULT_TITLE = "MeLLi Max Shop";
+export function useDocumentMeta(title, description, extra) {
+  const image = extra?.image;
+  const type = extra?.type;
+  const url = extra?.url;
 
-export function useDocumentMeta(title, description) {
   useEffect(() => {
     const meta = document.querySelector('meta[name="description"]');
     const previous = meta?.getAttribute("content") ?? null;
-    document.title = title ? `${title} | ${DEFAULT_TITLE}` : DEFAULT_TITLE;
+    document.title = title ? `${title} | ${STORE.name}` : STORE.name;
     if (description) {
       if (meta) meta.setAttribute("content", description);
       else {
@@ -16,9 +19,45 @@ export function useDocumentMeta(title, description) {
         document.head.appendChild(created);
       }
     }
-    return () => {
-      document.title = DEFAULT_TITLE;
-      if (meta && previous != null) meta.setAttribute("content", previous);
+
+    const tags = [];
+    const setTag = (attr, key, content) => {
+      let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+      const before = el ? el.getAttribute("content") : null;
+      if (!el) {
+        el = document.createElement("meta");
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute("content", content);
+      tags.push({ el, before });
     };
-  }, [title, description]);
+    setTag("property", "og:title", document.title);
+    setTag("property", "og:site_name", STORE.name);
+    if (description) setTag("property", "og:description", description);
+    if (type) setTag("property", "og:type", type);
+    if (url) setTag("property", "og:url", url);
+    if (image) {
+      setTag("property", "og:image", image);
+      setTag("name", "twitter:card", "summary_large_image");
+      setTag("name", "twitter:image", image);
+    }
+    let canonical = null;
+    if (url) {
+      canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      canonical.href = url;
+      document.head.appendChild(canonical);
+    }
+
+    return () => {
+      document.title = STORE.name;
+      if (meta && previous != null) meta.setAttribute("content", previous);
+      for (const { el, before } of tags) {
+        if (before == null) el.remove();
+        else el.setAttribute("content", before);
+      }
+      canonical?.remove();
+    };
+  }, [title, description, image, type, url]);
 }

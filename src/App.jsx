@@ -5,6 +5,8 @@ import Footer from "./components/Footer";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Home from "./pages/Home";
 import Product from "./pages/Product";
+import Blog from "./pages/Blog";
+import BlogPost from "./pages/BlogPost";
 import Faq from "./pages/Faq";
 import Envios from "./pages/Envios";
 import Trocas from "./pages/Trocas";
@@ -43,6 +45,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/produto/:slug" element={<Product />} />
+            <Route path="/blog" element={<Blog />} />
+            <Route path="/blog/:slug" element={<BlogPost />} />
             <Route path="/faq" element={<Faq />} />
             <Route path="/envios" element={<Envios />} />
             <Route path="/trocas" element={<Trocas />} />

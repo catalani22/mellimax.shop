@@ -5,6 +5,8 @@ import ProductFilters from "../components/ProductFilters";
 import ProductCard from "../components/ProductCard";
 import Pagination from "../components/Pagination";
 import { normalizeText, useCatalog } from "../lib/useCatalog";
+import { STORE } from "../lib/store";
+import { useDocumentMeta } from "../lib/useDocumentMeta";
 
 const PER_PAGE = 24;
 const ORIGINS = ["BR", "CN"];
@@ -48,6 +50,11 @@ function StateBox({ title, text, action }) {
 export default function Home() {
   const { status, products = [], categories = [], retry } = useCatalog();
   const [params, setParams] = useSearchParams();
+  useDocumentMeta(null, "MeLLi Max Shop — importação direta e estoque no Brasil com frete grátis.", {
+    url: `${STORE.url}/`,
+    image: `${STORE.url}/brand/capa-1-1600.webp`,
+    type: "website",
+  });
 
   const q = (params.get("q") ?? "").trim();
   const category = params.get("categoria") ?? "";

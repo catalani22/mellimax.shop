@@ -1,23 +1,23 @@
 [
   {
     "name": "Casa, Móveis e Decoração > Utilidades Domésticas",
-    "count": 407
+    "count": 406
   },
   {
     "name": "Informática",
-    "count": 328
+    "count": 322
   },
   {
     "name": "Casa, Móveis e Decoração > Utilidades e Acessórios",
     "count": 312
   },
   {
-    "name": "Importados",
-    "count": 200
-  },
-  {
     "name": "Celulares e Telefones > Acessórios para Celulares",
     "count": 163
+  },
+  {
+    "name": "Importados",
+    "count": 157
   },
   {
     "name": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
@@ -33,7 +33,7 @@
   },
   {
     "name": "Ferramentas",
-    "count": 74
+    "count": 73
   },
   {
     "name": "Calçados, Roupas e Bolsas > Acessórios de Moda",
@@ -65,7 +65,7 @@
   },
   {
     "name": "Acessórios para Veículos > Acessórios de Carros e Caminhonetes",
-    "count": 48
+    "count": 47
   },
   {
     "name": "Construção",
@@ -73,7 +73,7 @@
   },
   {
     "name": "Beleza e Cuidado Pessoal > Artefatos para Cabelo",
-    "count": 38
+    "count": 36
   },
   {
     "name": "Eletrodomésticos > Pequenos Eletrodomésticos > Para a Cozinha",
@@ -97,7 +97,7 @@
   },
   {
     "name": "Casa, Móveis e Decoração > Organização para Casa",
-    "count": 26
+    "count": 25
   },
   {
     "name": "Pet Shop > Cães",
@@ -132,10 +132,6 @@
     "count": 18
   },
   {
-    "name": "Esportes e Fitness > Ciclismo",
-    "count": 15
-  },
-  {
     "name": "Arte, Papelaria e Armarinho > Materiais Escolares > Comercial e Organização",
     "count": 14
   },
@@ -144,11 +140,15 @@
     "count": 14
   },
   {
-    "name": "Esportes e Fitness > Fitness e Musculação > Funcional, Pilates e Yoga",
-    "count": 13
+    "name": "Esportes e Fitness > Ciclismo",
+    "count": 14
   },
   {
     "name": "Casa, Móveis e Decoração > Cuidado da Casa e Lavanderia > Acessórios de Lavanderia",
+    "count": 12
+  },
+  {
+    "name": "Esportes e Fitness > Fitness e Musculação > Funcional, Pilates e Yoga",
     "count": 12
   },
   {
@@ -165,7 +165,7 @@
   },
   {
     "name": "Casa, Móveis e Decoração > Cozinha > Armazenamento e Organização",
-    "count": 11
+    "count": 10
   },
   {
     "name": "Ferramentas > Medições e Instrumentação > Medidores de Eletricidade",
@@ -280,10 +280,6 @@
     "count": 3
   },
   {
-    "name": "Esportes e Fitness > Camping, Caça e Pesca > Pesca",
-    "count": 3
-  },
-  {
     "name": "Ferramentas > Ferramentas Elétricas > Lixado, Desbaste e Polimento",
     "count": 3
   },
@@ -381,6 +377,10 @@
   },
   {
     "name": "Eletrodomésticos > Lavadores",
+    "count": 2
+  },
+  {
+    "name": "Esportes e Fitness > Camping, Caça e Pesca > Pesca",
     "count": 2
   },
   {

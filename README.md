@@ -51,4 +51,6 @@ Mega Store em Cloudflare Pages + Pages Functions, D1 e R2. Domínio: mellimax.sh
 npm install
 npm run dev
 npm run build
+npm run catalog:import   # regenera public/data (catálogo + detalhes) a partir das fontes
+npm run seo:generate     # regenera merchant-feed.xml, sitemap.xml e robots.txt
 ```

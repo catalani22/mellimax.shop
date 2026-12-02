@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { STORE } from "../lib/store";
 
 const INSTITUTIONAL = [
+  { to: "/blog", label: "Blog" },
   { to: "/faq", label: "FAQ" },
   { to: "/envios", label: "Envios" },
   { to: "/trocas", label: "Trocas e Devoluções" },

@@ -70,7 +70,13 @@ export default function Header() {
           />
         </label>
 
-        <nav className="order-2 ml-auto flex items-center gap-1 md:order-3 md:ml-0" aria-label="Conta e carrinho">
+        <nav className="order-2 ml-auto flex items-center gap-1 md:order-3 md:ml-0" aria-label="Blog, conta e carrinho">
+          <Link
+            to="/blog"
+            className="rounded-full px-3 py-2 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            Blog
+          </Link>
           <span
             role="link"
             aria-disabled="true"

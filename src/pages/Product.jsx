@@ -32,37 +32,64 @@ function Check() {
   );
 }
 
-function Gallery({ images, title }) {
+function Gallery({ images, title, video }) {
+  const items = useMemo(
+    () => [...images.map((image) => ({ type: "image", image })), ...(video ? [{ type: "video", url: video }] : [])],
+    [images, video],
+  );
   const [index, setIndex] = useState(0);
-  const current = images[index] ?? images[0];
+  const current = items[index] ?? items[0];
 
   return (
     <div>
       <div className="aspect-square overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/5">
-        <ProductImage
-          key={current}
-          image={current}
-          alt={`${title} — foto ${index + 1} de ${images.length}`}
-          size={960}
-          loading="eager"
-          fetchPriority="high"
-          className="h-full w-full object-contain"
-        />
+        {current.type === "video" ? (
+          <video
+            controls
+            muted
+            playsInline
+            preload="none"
+            poster={productImage(images[0], 960)}
+            aria-label={`Vídeo de ${title}`}
+            className="h-full w-full bg-black object-contain"
+          >
+            <source src={current.url} type="video/mp4" />
+          </video>
+        ) : (
+          <ProductImage
+            key={current.image}
+            image={current.image}
+            alt={`${title} — foto ${index + 1} de ${images.length}`}
+            size={960}
+            loading="eager"
+            fetchPriority="high"
+            className="h-full w-full object-contain"
+          />
+        )}
       </div>
-      {images.length > 1 && (
+      {items.length > 1 && (
         <div className="mt-3 flex gap-2" role="group" aria-label="Fotos do produto">
-          {images.map((image, i) => (
+          {items.map((item, i) => (
             <button
-              key={image}
+              key={item.type === "video" ? item.url : item.image}
               type="button"
               onClick={() => setIndex(i)}
-              aria-label={`Ver foto ${i + 1} de ${images.length}`}
+              aria-label={item.type === "video" ? "Assistir vídeo do produto" : `Ver foto ${i + 1} de ${images.length}`}
               aria-pressed={i === index}
               className={`aspect-square w-16 overflow-hidden rounded-lg bg-white ring-2 transition sm:w-20 ${
                 i === index ? "ring-azul-vibrante" : "ring-black/10 hover:ring-azul-vibrante/50"
               }`}
             >
-              <ProductImage image={image} alt="" size={200} className="h-full w-full object-cover" />
+              {item.type === "video" ? (
+                <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-azul-marinho text-white">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5.5v13l11-6.5z" />
+                  </svg>
+                  <span className="text-[10px] font-bold leading-none sm:text-[11px]">Vídeo</span>
+                </span>
+              ) : (
+                <ProductImage image={item.image} alt="" size={200} className="h-full w-full object-cover" />
+              )}
             </button>
           ))}
         </div>
@@ -154,7 +181,11 @@ export default function Product() {
     };
   }, [product, description, details]);
 
-  useDocumentMeta(product?.title, metaDescription || undefined);
+  useDocumentMeta(product?.title, metaDescription || undefined, {
+    url: product ? `${STORE.url}/produto/${product.slug}` : undefined,
+    image: product?.images[0],
+    type: "website",
+  });
 
   const share = async () => {
     const requested = params.get("ref");
@@ -218,7 +249,7 @@ export default function Product() {
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Gallery images={product.images} title={product.title} />
+        <Gallery images={product.images} title={product.title} video={product.video_url} />
 
         <div>
           <span className={`inline-block rounded-lg px-3 py-1.5 text-sm font-bold leading-snug text-white ${origin.className}`}>{origin.full}</span>

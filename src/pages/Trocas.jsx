@@ -4,14 +4,14 @@ import { STORE } from "../lib/store";
 const SUMMARY = [
   { value: "7 dias", label: "direito de arrependimento após receber o produto" },
   { value: "30 dias", label: "garantia contra defeitos de fabricação" },
-  { value: "Sem custo", label: "devolução por defeito é custeada pela loja" },
+  { value: "Sem custo", label: "frete de devolução custeado pela loja, em qualquer caso" },
 ];
 
 export default function Trocas() {
   return (
     <InstitutionalPage
       title="Trocas e devoluções"
-      description="Política da MeLLi Max Shop: 7 dias para se arrepender, 30 dias de garantia contra defeitos e reembolso pelo meio de pagamento usado na compra."
+      description="Política da MeLLi Max Shop: 7 dias para se arrepender com frete de devolução por conta da loja, 30 dias de garantia contra defeitos e reembolso pelo meio de pagamento usado na compra."
       intro="Nossa política segue o Código de Defesa do Consumidor (CDC). Resumimos abaixo os prazos e o passo a passo para trocar ou devolver um produto."
     >
       <ul className="grid gap-3 sm:grid-cols-3">
@@ -28,7 +28,7 @@ export default function Trocas() {
         <ul className="list-disc space-y-2 pl-5 marker:text-azul-vibrante">
           <li>O produto deve ser devolvido sem sinais de uso, com embalagem original, lacres e todos os acessórios.</li>
           <li>O valor pago pelo produto é devolvido por inteiro.</li>
-          <li>O custo de envio da devolução por desistência é do cliente.</li>
+          <li>O frete da devolução por desistência é custeado pela MeLLi Max Shop: você não paga nada para devolver, conforme o art. 49 do CDC.</li>
         </ul>
       </Section>
 
@@ -54,7 +54,7 @@ export default function Trocas() {
             </a>{" "}
             com o número do pedido, o SKU do produto e o motivo (com fotos, quando houver defeito ou avaria).
           </li>
-          <li>Nossa equipe responde com as instruções de devolução.</li>
+          <li>Nossa equipe responde com as instruções de devolução e envia a etiqueta de postagem paga pela loja.</li>
           <li>Depois de recebermos e conferirmos o produto, processamos a troca ou o reembolso.</li>
         </ol>
       </Section>

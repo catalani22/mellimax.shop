@@ -1,8 +1,10 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { STORE } from "../lib/store";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 
 export default function InstitutionalPage({ title, description, intro, children }) {
-  useDocumentMeta(title, description);
+  const { pathname } = useLocation();
+  useDocumentMeta(title, description, { url: `${STORE.url}${pathname}`, type: "website" });
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
