@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import HeroBanner from "../components/HeroBanner";
+import DepartmentCards from "../components/DepartmentCards";
 import ProductFilters from "../components/ProductFilters";
 import ProductCard from "../components/ProductCard";
 import Pagination from "../components/Pagination";
+import { departmentOf, departmentParam } from "../lib/departments";
+import { inPriceRange } from "../lib/filters";
 import { normalizeText, useCatalog } from "../lib/useCatalog";
 import { STORE } from "../lib/store";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
@@ -11,6 +14,7 @@ import { useDocumentMeta } from "../lib/useDocumentMeta";
 const PER_PAGE = 24;
 const ORIGINS = ["BR", "CN"];
 const SORTS = ["relevancia", "menor", "maior"];
+const PRICE_RANGES = ["ate-100", "100-200", "acima-200"];
 
 function SkeletonGrid() {
   return (
@@ -58,23 +62,33 @@ export default function Home() {
 
   const q = (params.get("q") ?? "").trim();
   const category = params.get("categoria") ?? "";
+  const department = departmentParam(params.get("departamento"));
   const requestedOrigin = params.get("origem");
   const origin = ORIGINS.includes(requestedOrigin) ? requestedOrigin : "";
   const requestedSort = params.get("ordenar");
   const sort = SORTS.includes(requestedSort) ? requestedSort : "relevancia";
+  const requestedPrice = params.get("preco");
+  const price = PRICE_RANGES.includes(requestedPrice) ? requestedPrice : "";
   const requestedPage = Number.parseInt(params.get("pagina") ?? "1", 10);
+
+  const departmentCategories = useMemo(
+    () => new Set(categories.filter((c) => departmentOf(c.name).id === department).map((c) => c.name)),
+    [categories, department],
+  );
 
   const result = useMemo(() => {
     const tokens = normalizeText(q).split(/\s+/).filter(Boolean);
     const list = products.filter(
       (p) =>
         (!category || p.category === category) &&
+        (!department || departmentCategories.has(p.category)) &&
         (!origin || p.origin_badge === origin) &&
+        inPriceRange(price, p.price_brl) &&
         (!tokens.length || tokens.every((t) => p.search.includes(t))),
     );
     if (sort === "relevancia") return list;
     return [...list].sort((a, b) => (sort === "menor" ? a.price_brl - b.price_brl : b.price_brl - a.price_brl));
-  }, [products, q, category, origin, sort]);
+  }, [products, q, category, department, departmentCategories, origin, price, sort]);
 
   const totalPages = Math.max(1, Math.ceil(result.length / PER_PAGE));
   const page = Math.min(Math.max(1, Number.isFinite(requestedPage) ? requestedPage : 1), totalPages);
@@ -106,17 +120,31 @@ export default function Home() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [page]);
 
+  const scope = `${department}|${category}`;
+  const previousScope = useRef(scope);
+  const firstScope = useRef(true);
+  useEffect(() => {
+    const changed = previousScope.current !== scope;
+    const initial = firstScope.current;
+    previousScope.current = scope;
+    firstScope.current = false;
+    if (!scope.replace("|", "") || (!changed && !initial)) return;
+    const id = requestAnimationFrame(() => document.getElementById("vitrine")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    return () => cancelAnimationFrame(id);
+  }, [scope]);
+
   return (
     <main>
       <h1 className="sr-only">MeLLi Max Shop — importação direta e estoque no Brasil com frete grátis</h1>
-      <HeroBanner />
-      <section id="vitrine" aria-label="Produtos" className="mx-auto w-full max-w-7xl px-4 py-6 sm:py-8">
+      <HeroBanner products={products} />
+      <DepartmentCards />
+      <section id="vitrine" aria-label="Produtos" className="mx-auto w-full max-w-7xl scroll-mt-2 px-4 py-6 sm:py-8">
         {status === "ready" && (
           <ProductFilters
             categories={categories}
             allCount={products.length}
             total={result.length}
-            filters={{ q, category, origin, sort }}
+            filters={{ q, category, department, origin, price, sort }}
             onChange={update}
           />
         )}

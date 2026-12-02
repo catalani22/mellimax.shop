@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from "react";
+import { loadCategories } from "./useCategories";
 
 let resolved = null;
 let pending = null;
@@ -13,11 +14,11 @@ export const normalizeText = (value) =>
 function loadCatalog() {
   if (resolved) return Promise.resolve(resolved);
   if (!pending) {
-    pending = Promise.all([fetch("/data/catalog.json"), fetch("/data/categories.json")])
-      .then(async ([a, b]) => {
-        if (!a.ok || !b.ok) throw new Error("Falha ao carregar o catálogo.");
-        const [products, categories] = await Promise.all([a.json(), b.json()]);
-        resolved = { products: products.map((p) => ({ ...p, search: normalizeText(p.title) })), categories };
+    pending = Promise.all([fetch("/data/catalog.json"), loadCategories()])
+      .then(async ([a, data]) => {
+        if (!a.ok) throw new Error("Falha ao carregar o catálogo.");
+        const products = await a.json();
+        resolved = { products: products.map((p) => ({ ...p, search: normalizeText(p.title) })), categories: data.categories };
         return resolved;
       })
       .catch((err) => {
@@ -28,12 +29,14 @@ function loadCatalog() {
   return pending;
 }
 
-export function useCatalog() {
+export function useCatalog({ enabled = true } = {}) {
   const [attempt, retry] = useReducer((n) => n + 1, 0);
-  const [state, setState] = useState(() => (resolved ? { status: "ready", ...resolved } : { status: "loading" }));
+  const [state, setState] = useState(() => (resolved ? { status: "ready", ...resolved } : { status: enabled ? "loading" : "idle" }));
 
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
+    if (!resolved) setState({ status: "loading" });
     loadCatalog().then(
       (data) => alive && setState({ status: "ready", ...data }),
       (err) => alive && setState({ status: "error", message: err.message }),
@@ -41,7 +44,7 @@ export function useCatalog() {
     return () => {
       alive = false;
     };
-  }, [attempt]);
+  }, [attempt, enabled]);
 
   return { ...state, retry };
 }

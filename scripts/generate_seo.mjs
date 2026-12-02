@@ -139,9 +139,10 @@ function main() {
     process.exit(1);
   }
 
-  const products = catalog.filter((p) => p.active === 1 && p.merchant_eligible === 1 && p.images.length);
+  const active = catalog.filter((p) => p.active === 1);
+  const products = active.filter((p) => p.merchant_eligible === 1 && p.images.length);
   const feed = buildFeed(products);
-  const sitemap = buildSitemap(products, posts);
+  const sitemap = buildSitemap(active, posts);
   const robots = buildRobots();
 
   fs.writeFileSync(path.join(ROOT, "public", "merchant-feed.xml"), feed);
@@ -149,8 +150,8 @@ function main() {
   fs.writeFileSync(path.join(ROOT, "public", "robots.txt"), robots);
 
   const kb = (s) => `${(Buffer.byteLength(s) / 1024).toFixed(0)} KB`;
-  console.log(`merchant-feed.xml: ${products.length} itens (catálogo ativo=${catalog.length}, excluídos=${catalog.length - products.length}) | ${kb(feed)}`);
-  console.log(`sitemap.xml: ${1 + 1 + posts.length + 3 + products.length} URLs (home, blog, ${posts.length} posts, 3 institucionais, ${products.length} produtos) | ${kb(sitemap)}`);
+  console.log(`merchant-feed.xml: ${products.length} itens (catálogo ativo=${active.length}, excluídos=${active.length - products.length}) | ${kb(feed)}`);
+  console.log(`sitemap.xml: ${1 + 1 + posts.length + 3 + active.length} URLs (home, blog, ${posts.length} posts, 3 institucionais, ${active.length} produtos) | ${kb(sitemap)}`);
   console.log(`robots.txt: ${kb(robots)} | sitemap=${STORE.url}/sitemap.xml`);
 }
 

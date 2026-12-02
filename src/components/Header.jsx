@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import CategoriesDrawer from "./CategoriesDrawer";
+import SearchSuggestions from "./SearchSuggestions";
+import { normalizeText, useCatalog } from "../lib/useCatalog";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 
 const CART_COUNT = 0;
+const MIN_QUERY = 2;
 
 const withSearch = (prev, value) => {
   const next = new URLSearchParams(prev);
@@ -20,25 +24,123 @@ export default function Header() {
   const [value, setValue] = useState(q);
   const pushed = useRef(q);
   const debounced = useDebouncedValue(value, 250);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const query = debounced.trim();
+  const searching = value.trim().length >= MIN_QUERY;
+  const { status, products = [], categories = [] } = useCatalog({ enabled: searching });
+
+  const suggestions = useMemo(() => {
+    const normalized = normalizeText(query);
+    if (normalized.length < MIN_QUERY || status !== "ready") return { products: [], categories: [], total: 0 };
+    const tokens = normalized.split(/\s+/).filter(Boolean);
+    const matches = products.filter((p) => tokens.every((t) => p.search.includes(t)));
+    const ranked = matches
+      .map((p) => ({ p, boost: p.search.startsWith(normalized) ? 0 : 1 }))
+      .sort((a, b) => a.boost - b.boost || a.p.id - b.p.id)
+      .map((x) => x.p);
+    const cats = categories
+      .filter((c) => tokens.every((t) => normalizeText(c.name).includes(t)))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 3);
+    return { products: ranked.slice(0, 5), categories: cats, total: matches.length };
+  }, [query, status, products, categories]);
+
+  const targets = useMemo(
+    () => [
+      ...suggestions.products.map((p) => ({ type: "product", to: `/produto/${p.slug}` })),
+      ...suggestions.categories.map((c) => ({ type: "category", to: `/?categoria=${encodeURIComponent(c.name)}` })),
+    ],
+    [suggestions],
+  );
+
+  const latest = useRef({ q, pathname: location.pathname, setParams, navigate });
+  latest.current = { q, pathname: location.pathname, setParams, navigate };
+  const dirty = useRef(false);
+
+  const applySearch = (next) => {
+    pushed.current = next;
+    if (latest.current.pathname === "/") latest.current.setParams((prev) => withSearch(prev, next), { replace: true });
+    else latest.current.navigate(next ? `/?${new URLSearchParams({ q: next })}` : "/", { replace: true });
+  };
 
   useEffect(() => {
+    if (!dirty.current) return;
+    dirty.current = false;
     const next = debounced.trim();
-    if (next === q) return;
-    pushed.current = next;
-    if (location.pathname === "/") setParams((prev) => withSearch(prev, next), { replace: true });
-    else navigate(next ? `/?${new URLSearchParams({ q: next })}` : "/", { replace: true });
-  }, [debounced, q, setParams, location.pathname, navigate]);
+    if (next !== latest.current.q) applySearch(next);
+  }, [debounced]);
 
   useEffect(() => {
     if (q !== pushed.current) {
       pushed.current = q;
+      dirty.current = false;
       setValue(q);
     }
   }, [q]);
 
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [query]);
+
+  const close = () => {
+    setOpen(false);
+    setActiveIndex(-1);
+  };
+
+  const select = (target) => {
+    setValue("");
+    close();
+    navigate(target.to);
+  };
+
+  const submit = () => {
+    close();
+    applySearch(value.trim());
+  };
+
+  const onKeyDown = (event) => {
+    if (event.key === "Escape") {
+      close();
+      return;
+    }
+    if (event.key === "Enter" && open && !targets.length) {
+      event.preventDefault();
+      submit();
+      return;
+    }
+    if (!open || !targets.length) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setActiveIndex((i) => (i + (event.key === "ArrowDown" ? 1 : -1) + targets.length) % targets.length);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (activeIndex >= 0) select(targets[activeIndex]);
+      else submit();
+    }
+  };
+
+  const hasSuggestions = suggestions.products.length > 0 || suggestions.categories.length > 0;
+  const showSuggestions = open && searching && status === "ready" && hasSuggestions;
+
   return (
-    <header className="bg-azul-marinho">
+    <header className="relative z-40 bg-azul-marinho">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
+        <button
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="menu-categorias"
+          aria-haspopup="dialog"
+          onClick={() => setMenuOpen(true)}
+          className="flex shrink-0 items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm font-bold text-white transition-colors hover:bg-white/20"
+        >
+          <span aria-hidden="true" className="text-base leading-none">
+            ☰
+          </span>
+          <span className="sr-only sm:not-sr-only sm:inline">Categorias</span>
+        </button>
+
         <Link to="/" aria-label="MeLLi Max Shop — início" className="flex shrink-0 items-center gap-2">
           <img src="/brand/logo-512.webp" alt="" width="44" height="44" className="h-11 w-11 rounded-md" />
           <span className="hidden leading-tight tracking-tight text-amarelo sm:block">
@@ -47,10 +149,9 @@ export default function Header() {
           </span>
         </Link>
 
-        <label className="relative order-3 block w-full md:order-2 md:w-auto md:flex-1">
-          <span className="sr-only">Buscar produtos</span>
+        <div className="relative order-3 block w-full md:order-2 md:w-auto md:flex-1">
           <svg
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-azul-logo"
+            className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-azul-logo"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -63,12 +164,35 @@ export default function Header() {
           </svg>
           <input
             type="search"
+            role="combobox"
+            aria-label="Buscar produtos"
+            aria-expanded={showSuggestions}
+            aria-controls="search-suggestions"
+            aria-autocomplete="list"
+            aria-activedescendant={showSuggestions && activeIndex >= 0 ? `sug-${activeIndex}` : undefined}
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => {
+              dirty.current = true;
+              setValue(e.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setTimeout(close, 150)}
+            onKeyDown={onKeyDown}
             placeholder="Buscar produtos…"
             className="w-full rounded-full border-0 bg-white py-2.5 pl-10 pr-4 text-sm text-azul-logo placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-amarelo"
           />
-        </label>
+          {showSuggestions && (
+            <SearchSuggestions
+              query={query}
+              products={suggestions.products}
+              categories={suggestions.categories}
+              total={suggestions.total}
+              activeIndex={activeIndex}
+              onClose={close}
+            />
+          )}
+        </div>
 
         <nav className="order-2 ml-auto flex items-center gap-1 md:order-3 md:ml-0" aria-label="Blog, conta e carrinho">
           <Link
@@ -114,6 +238,8 @@ export default function Header() {
       <p className="bg-amarelo px-4 py-1.5 text-center text-[11px] font-bold uppercase tracking-wide text-azul-marinho sm:text-xs">
         Frete Grátis Brasil • 5% OFF no Pix ou Cripto • Estoque Brasil e Importação Direta
       </p>
+
+      <CategoriesDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>
   );
 }

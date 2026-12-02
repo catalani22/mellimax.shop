@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import Header from "./components/Header";
+import DepartmentBar from "./components/DepartmentBar";
 import Footer from "./components/Footer";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Home from "./pages/Home";
@@ -40,6 +41,7 @@ export default function App() {
     <div className="flex min-h-screen flex-col bg-fundo text-azul-logo">
       <ScrollToTop />
       <Header />
+      <DepartmentBar />
       <div className="flex-1">
         <ErrorBoundary>
           <Routes>

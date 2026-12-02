@@ -1,0 +1,53 @@
+const ICONS = {
+  tecnologia: (
+    <>
+      <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+      <rect x="3" y="14" width="4" height="6" rx="1.5" />
+      <rect x="17" y="14" width="4" height="6" rx="1.5" />
+    </>
+  ),
+  "casa-cozinha": <path d="M3 11.5 12 4l9 7.5M5 10v10h14V10M10 20v-6h4v6" />,
+  ferramentas: <path d="m14.7 6.3 2.4 2.4a4 4 0 0 0-5.4-5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.7-.7-2.6z" />,
+  beleza: (
+    <>
+      <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+      <path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />
+    </>
+  ),
+  moda: <path d="M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2" />,
+  iluminacao: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.6 1 1.4 1 2.5h6c0-1.1.3-1.9 1-2.5A6 6 0 0 0 12 3z" />,
+  esporte: <path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12" />,
+  pets: (
+    <>
+      <circle cx="7" cy="9" r="1.8" />
+      <circle cx="12" cy="6.5" r="1.8" />
+      <circle cx="17" cy="9" r="1.8" />
+      <path d="M8.5 15.5a3.5 3.5 0 0 1 7 0c0 2-1.5 3.5-3.5 3.5s-3.5-1.5-3.5-3.5z" />
+    </>
+  ),
+  automotivo: (
+    <>
+      <path d="M3 13l2-5a2 2 0 0 1 1.8-1.2h10.4A2 2 0 0 1 19 8l2 5v5h-2.5M3 18v-5M8.8 18h6.4" />
+      <circle cx="7" cy="18" r="1.8" />
+      <circle cx="17" cy="18" r="1.8" />
+    </>
+  ),
+  "bebes-brinquedos": (
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="7" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+      <rect x="13" y="13" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  papelaria: <path d="m4 20 4-1L19 8l-3-3L5 16zM14 6l3 3" />,
+  importados: <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" />,
+};
+
+export default function DepartmentIcon({ id, className = "h-6 w-6" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICONS[id] ?? ICONS.importados}
+    </svg>
+  );
+}

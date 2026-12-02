@@ -23,12 +23,34 @@
   }
 }
 
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
 .toast-in {
   animation: toast-in 0.2s ease-out;
 }
 
+.drawer-in {
+  animation: drawer-in 0.22s ease-out;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .toast-in {
+  .toast-in,
+  .drawer-in {
     animation: none;
   }
 }

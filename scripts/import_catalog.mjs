@@ -33,6 +33,13 @@ const FALLBACK_CATEGORY = "Importados";
 const MIN_TITLE_KEY = 20;
 const QUARANTINE_FLAG = /anvisa|anatel|\bbpp\b|marca famosa/i;
 const RESTRICTED = /medicamento|rem[eé]dio|anvisa|r[eé]plica|falsificado|cigarro|vape|(?<![\p{L}])armas?(?![\p{L}])/iu;
+const FEED_EXCLUDE = [
+  ["TENS/choque elétrico", /(?<![\p{L}])tens(?![\p{L}])|choque el[eé]tric|electrotherap|el[eé]tro ?estimul|estimula[çc][ãa]o (el[eé]tric|neuromuscular)/iu],
+  ["mini câmera/A9", /mini\s*c[aâ]mera|\ba9\b/iu, /c[aâ]mera/iu, /selfie|obturador|controle remoto/iu],
+  ["isqueiro/maçarico", /isqueiro|ma[çc]arico|acendedor/iu],
+];
+const feedExclusion = (title) =>
+  FEED_EXCLUDE.find(([label, pattern, require, except]) => (!require || require.test(title)) && pattern.test(title) && !(except && except.test(title)))?.[0] ?? "";
 const MAIN_FILE = "aliexpress_produtos.json";
 const STORE_FILES = [
   ["cssv_store_catalog.json", "CSSV SHOP Store"],
@@ -182,6 +189,7 @@ const completeness = (p) =>
   (p.cost > 0 ? 30 : 0) +
   (p.supplierUrl ? 10 : 0) +
   (p.supplierName ? 5 : 0) +
+  (p.video ? 20 : 0) +
   Math.min(p.images.length, MAX_CATALOG_IMAGES) +
   (p.source === "main" ? 1 : 0);
 
@@ -233,15 +241,21 @@ function main() {
   const keptKeys = [];
   const titleCollisions = new Set();
   let droppedByTitle = 0;
+  let videosRecovered = 0;
   for (const p of [...byKey.values()].sort((a, b) => rank(b) - rank(a) || a.cost - b.cost)) {
     const key = titleKey(p.title);
-    const dup = key && keptKeys.find((k) => sameTitle(k, key));
-    if (dup) {
+    const keeper = key && keptKeys.find((k) => sameTitle(k.key, key));
+    if (keeper) {
       droppedByTitle++;
-      titleCollisions.add(dup);
+      titleCollisions.add(keeper.key);
+      if (p.video && !keeper.p.video) {
+        keeper.p.video = p.video;
+        videosRecovered++;
+      }
+      keeper.p.quarantine ||= p.quarantine;
       continue;
     }
-    if (key) keptKeys.push(key);
+    if (key) keptKeys.push({ key, p });
     kept.add(p);
   }
   const byTitle = [...byKey.values()].filter((p) => kept.has(p));
@@ -266,6 +280,7 @@ function main() {
     const brand = p.brand && !/^(gen[ée]rica?|sem marca|-)$/i.test(p.brand) ? p.brand : "";
     const model = p.model && !/^(padr[ãa]o|gen[ée]ric[oa]|-)$/i.test(p.model) ? p.model : "";
     const video = isHttpUrl(p.video) ? p.video : "";
+    const excludedBy = feedExclusion(p.title);
     products.push({
       id: products.length + 1,
       sku,
@@ -284,12 +299,21 @@ function main() {
       price_brl: price,
       pix_price_brl: round2(price * PIX_FACTOR),
       images_json: JSON.stringify(p.images),
-    images: p.images.slice(0, MAX_CATALOG_IMAGES),
-    video_url: video,
-    active: p.quarantine || !p.images.length ? 0 : 1,
-      merchant_eligible: p.quarantine || RESTRICTED.test(p.title) ? 0 : 1,
+      images: p.images.slice(0, MAX_CATALOG_IMAGES),
+      video_url: video,
+      active: p.quarantine || !p.images.length ? 0 : 1,
+      merchant_eligible: p.quarantine || RESTRICTED.test(p.title) || excludedBy ? 0 : 1,
+      feedExclusion: excludedBy,
       quarantine: p.quarantine,
     });
+  }
+
+  const sourceVideos = new Map(mainItems.filter((p) => isHttpUrl(p.video)).map((p) => [p.itemId, p.video]));
+  const missingVideos = products.filter((p) => sourceVideos.has(p.itemId) && !p.video_url);
+  console.log(`cobertura de vídeo: ${sourceVideos.size} itens com vídeo na fonte | ${products.filter((p) => p.video_url).length} importados com video_url (${videosRecovered} herdado de duplicata) | perdidos=${missingVideos.length}`);
+  if (missingVideos.length) {
+    console.error(`ERRO: itens com vídeo na fonte sem video_url: ${missingVideos.slice(0, 5).map((p) => p.slug).join(", ")}`);
+    process.exit(1);
   }
 
   const active = products.filter((p) => p.active === 1);
@@ -346,6 +370,7 @@ function main() {
   console.log(`origem: BR=${count((p) => p.origin_badge === "BR")} CN=${count((p) => p.origin_badge === "CN")} (lojas brutas com país inferido BR=${storeInferredBR})`);
   console.log(`quarentena ANVISA/Anatel/BPP: ${count((p) => p.quarantine)} (active=0 e merchant_eligible=0)`);
   console.log(`merchant_eligible: 1=${count((p) => p.merchant_eligible === 1)} 0=${count((p) => p.merchant_eligible === 0)}`);
+  console.log(`blindagem feed (active=1, merchant_eligible=0): ${count((p) => p.feedExclusion && p.active === 1)} itens | ${FEED_EXCLUDE.map(([label]) => `${label}=${count((p) => p.feedExclusion === label && p.active === 1)}`).join("; ")}`);
   console.log(`active: 1=${active.length} 0=${count((p) => p.active === 0)}`);
   console.log(`preço mínimo aplicado (piso 79.90): ${count((p) => round2(p.cost_brl * MULTIPLIER) < MIN_PRICE)}`);
   console.log(`imagens: 0=${count((p) => !p.images.length)} 1=${count((p) => p.images.length === 1)} 2-4=${count((p) => p.images.length >= 2 && p.images.length <= 4)} >4=${count((p) => p.images.length > 4)}`);

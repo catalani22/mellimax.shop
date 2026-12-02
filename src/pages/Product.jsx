@@ -39,10 +39,34 @@ function Gallery({ images, title, video }) {
   );
   const [index, setIndex] = useState(0);
   const current = items[index] ?? items[0];
+  const count = items.length;
+  const touchX = useRef(null);
+
+  const go = (delta) => setIndex((i) => (i + delta + count) % count);
+
+  const onKeyDown = (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    go(event.key === "ArrowRight" ? 1 : -1);
+  };
+
+  const onTouchStart = (event) => {
+    touchX.current = event.touches[0]?.clientX ?? null;
+  };
+  const onTouchEnd = (event) => {
+    const start = touchX.current;
+    touchX.current = null;
+    if (start == null) return;
+    const delta = (event.changedTouches[0]?.clientX ?? start) - start;
+    if (Math.abs(delta) >= 40) go(delta < 0 ? 1 : -1);
+  };
+
+  const arrow =
+    "absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-azul-marinho shadow-md ring-1 ring-black/10 backdrop-blur transition hover:bg-white";
 
   return (
-    <div>
-      <div className="aspect-square overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/5">
+    <div onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div className="relative aspect-square overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/5">
         {current.type === "video" ? (
           <video
             controls
@@ -66,8 +90,25 @@ function Gallery({ images, title, video }) {
             className="h-full w-full object-contain"
           />
         )}
+        {count > 1 && (
+          <>
+            <button type="button" onClick={() => go(-1)} aria-label="Anterior" className={`${arrow} left-2`}>
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m15 6-6 6 6 6" />
+              </svg>
+            </button>
+            <button type="button" onClick={() => go(1)} aria-label="Próxima" className={`${arrow} right-2`}>
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </button>
+            <span className="absolute right-3 top-3 rounded-full bg-black/55 px-2 py-0.5 text-xs font-bold tabular-nums text-white" aria-live="polite">
+              {index + 1} / {count}
+            </span>
+          </>
+        )}
       </div>
-      {items.length > 1 && (
+      {count > 1 && (
         <div className="mt-3 flex gap-2" role="group" aria-label="Fotos do produto">
           {items.map((item, i) => (
             <button
