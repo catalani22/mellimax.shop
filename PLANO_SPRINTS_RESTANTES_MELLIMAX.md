@@ -1,0 +1,253 @@
+# Plano Completo de Execução — Sprints Restantes (`mellimax.shop`)
+
+- **Repositório:** `https://github.com/catalani22/mellimax.shop` (branch `main`)
+- **Base atual publicada:** Commit `5e48545` (Sprint 1 + Fatia 5B concluídos; 3.114 produtos ativos, 391 com vídeo, 3.089 no `merchant-feed.xml`, 3.122 URLs no `sitemap.xml`, 84/84 testes headless verdes)
+- **Stack:** Vite `6.4.6` + React `19.3.1` + Tailwind `4.3.5` + `react-router-dom` `7.18.7` + Cloudflare Pages + Pages Functions + D1 (`DB`) + R2 (`MEDIA`)
+- **Executor:** OpenCode (`GLM 5.4 Coding Plan`) em micro-sessões curtas (2.000 tokens de saída por sessão, sempre rodando `/compact` antes de cada nova fatia)
+
+---
+
+## Regras Invioláveis de Arquitetura e Operação
+
+1. **Zero consumo de D1 na navegação pública:** `Home`, `Product`, `Blog`, `Header`, `CategoriesDrawer` e buscas leem exclusivamente os arquivos estáticos em `/data/*` com cache em memória (`0` leituras D1, `0` polling, `0` `setInterval`). O D1 só é acionado em rotas autenticadas/transacionais (`/api/auth/*`, `/api/genius/*`, `/api/orders/*`, `/api/webhooks/*`, `/api/admin/*`).
+2. **Mídia leve:** Vídeos sempre com `preload="none"` ou montagem sob ativação do slide (`0` `.mp4` baixado no load inicial). Nunca armazenar binários no D1.
+3. **Limites Cloudflare Free:** Manter bundle e arquivos estáticos bem abaixo de 20.000 arquivos e 25 MiB por arquivo; quando entrarem os ~3.000 itens da China, aplicar *sharding* nos JSONs de detalhes.
+4. **Segurança e Git:** Nunca gravar tokens, chaves de API ou senhas em arquivos versionados; usar token GitHub apenas na URL do `git push` (nunca em logs ou commits); autor Git `catalani22 <peritocatalani@gmail.com>`; sem emojis no código.
+5. **Validação obrigatória por fatia:** `npm run build` verde + testes automatizados no Chrome headless + commit + push + verificação `git ls-remote == git rev-parse HEAD`.
+
+---
+
+## Pendências Pontuais da Fatia 5B (Absorvidas na Fatia 6)
+
+- [x] Isentar `"Mini Câmera Digital Infantil com Capa de Silicone"` da regra `FEED_EXCLUDE` em `scripts/import_catalog.mjs` (brinquedo infantil, não câmera espiã). — Feito na Fatia 6.
+- [x] Revisar agrupamento de departamentos em `src/lib/departments.js`: mover `"Utilidades Domésticas/ e Acessórios"` de `Ferramentas & Utilidades` para `Casa & Cozinha`; revisar `Antiguidades e Coleções` e `Agro / Indústria e Comércio`. — Feito na Fatia 6.
+- [x] Encadear `npm run seo:generate` ao final de `npm run catalog:import` e adicionar `<g:google_product_category>` no `scripts/generate_seo.mjs`. — Encadeamento feito na Fatia 6; `google_product_category` fica para a Fatia 14 (já previsto lá).
+- [ ] Confirmar texto jurídico de `/trocas` (7 dias arrependimento pelo Art. 49 do CDC com frete de devolução custeado pela loja, 30 dias de garantia e estorno Pix/cripto em até 5 dias úteis). — Depende do dono.
+
+---
+
+## SPRINT 2 — Banco D1, Autenticação, Programa Genius, Carrinho e Gateways (Fatias 6 a 10)
+
+### Fatia 6 — Ativação D1 + Ajustes 5B + Autenticação de Clientes + `/minha-conta`
+
+- **Pré-requisito manual (1 min no painel Cloudflare):** Criar o banco D1 `mellimax-shop-db` (Workers & Pages -> D1 -> Create), copiar o `database_id` e colar no `wrangler.toml` (descomentando `[[d1_databases]]`).
+- **Escopo técnico:**
+  - Aplicar os 3 ajustes pendentes da Fatia 5B (`Mini Câmera Infantil` no feed, `Utilidades Domésticas` em `Casa & Cozinha`, encadear `seo:generate` no `catalog:import`).
+  - Executar `db/schema.sql` no D1 local e remoto (`wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql`).
+  - Criar `functions/api/_lib/auth.js` (JWT HMAC-SHA256 via Web Crypto API, hash de senha PBKDF2, cookie `HttpOnly; Secure; SameSite=Lax`, validação de CPF).
+  - Criar endpoints em `functions/api/auth/`:
+    - `POST /api/auth/register` (nome, e-mail, CPF, senha, `referral_code` único gerado automaticamente).
+    - `POST /api/auth/login` (e-mail + senha).
+    - `GET /api/auth/google` e `GET /api/auth/google/callback` (Google OAuth2).
+    - `GET /api/auth/me` e `POST /api/auth/logout`.
+  - Criar página `/minha-conta` (`src/pages/Account.jsx`) com abas: **Meus Dados & Endereço**, **Cupons Genius** (placeholder para Fatia 7) e **Meus Pedidos** (placeholder para Fatia 10); conectar o botão **Área do Cliente** do `Header.jsx`.
+- **Prompt pronto para o OpenCode (após `/compact`):**
+
+```text
+FATIA 6 — AJUSTES 5B + CLOUDFLARE D1 + AUTH CLIENTES + /MINHA-CONTA (em /home/netuno/mellimax.shop):
+1. Ajustes 5B: em scripts/import_catalog.mjs isente "Mini Camera Digital Infantil" do FEED_EXCLUDE e encadeie generate_seo.mjs ao final; em src/lib/departments.js mova "Utilidades Domesticas" para Casa & Cozinha; rode npm run catalog:import.
+2. Configure functions/api/_lib/auth.js (Web Crypto JWT + PBKDF2 + validacao CPF) e endpoints functions/api/auth/{register,login,google,callback,me,logout}.js usando env.DB (tabelas users e coupons_genius de db/schema.sql).
+3. Crie src/pages/Account.jsx (/minha-conta) com login/cadastro, botao Google OAuth e edicao de perfil/endereco/CPF; conecte o link no Header.jsx. Zero chamadas D1 nas paginas publicas.
+4. Rode npm run build, valide no Chrome headless (harness CDP em tests/e2e/cdp.mjs), commit "feat: d1 auth clientes, minha conta e ajustes 5b (fatia 6)" e push para main.
+```
+
+### Fatia 7 — Programa de Fidelidade e Indicação Cupons Genius
+
+- **Escopo técnico:**
+  - Captura persistente de `?ref=CODIGO` na URL (salvo em localStorage por 30 dias) e incremento de cliques via `POST /api/genius/track-click` (com debounce/dedupe por sessão para evitar abuso).
+  - Regras progressivas nas tabelas `coupons_genius` e `shares`:
+    - Nível 1 (Cadastro / 1ª compra ou 3 compartilhamentos validados): Cupom pessoal de 10% OFF vinculado ao CPF.
+    - Nível 2 (2 compras concluídas ou 1 indicação convertida): Cupom pessoal de 15% OFF vinculado ao CPF.
+    - Nível 3 (5+ compras ou 3+ indicações convertidas): Cupom VIP 20% OFF vinculado ao CPF.
+  - Endpoints em `functions/api/genius/`:
+    - `GET /api/genius/summary` (nível atual, link `?ref=`, total de cliques, conversões e lista de cupons ativos/usados).
+    - `POST /api/genius/validate-coupon` (valida código + CPF no checkout, retornando percentual de desconto sem queimar o cupom antes do pagamento).
+  - Atualizar o botão "Compartilhar e ganhe desconto Genius" na `Product.jsx` para usar o `referral_code` do usuário logado (ou abrir modal rápido de cadastro/login) e preencher a aba Cupons Genius em `/minha-conta`.
+- **Prompt pronto para o OpenCode (após `/compact`):**
+
+```text
+FATIA 7 — PROGRAMA DE INDICACAO E CUPONS GENIUS (em /home/netuno/mellimax.shop):
+1. Implemente captura global de ?ref= (30 dias em localStorage) e endpoints functions/api/genius/{track-click,summary,validate-coupon}.js integrados as tabelas users, coupons_genius e shares no D1.
+2. Regras: cupons progressivos vinculados ao CPF (10% Nivel 1, 15% Nivel 2, 20% Nivel 3), validacao anti-reuso e calculo cumulativo limpo com Pix/Cripto.
+3. Conecte o botao Compartilhar Genius em src/pages/Product.jsx (usando referral_code do cliente logado) e complete a aba Cupons Genius em src/pages/Account.jsx.
+4. Rode npm run build, teste no Chrome headless, commit "feat: programa genius, rastreio ref e cupons por cpf (fatia 7)" e push para main.
+```
+
+### Fatia 8 — Carrinho Persistente + Checkout Determinístico (Endereço, CPF, CEP e Resumo)
+
+- **Escopo técnico:**
+  - Criar `src/lib/cart.jsx` (Context + localStorage, zero D1 enquanto navega): adicionar, remover, alterar quantidade, badge dinâmico no `Header.jsx` e botões "Comprar agora" / "Adicionar ao carrinho" funcionais em `Product.jsx` e `ProductCard.jsx`.
+  - Criar `/carrinho` (`src/pages/Cart.jsx`) e `/checkout` (`src/pages/Checkout.jsx`):
+    - Dados obrigatórios do recebedor (trava determinística para dropshipping nacional/internacional): Nome completo, CPF válido (dígitos verificadores), Data de Nascimento (exigida pelas transportadoras/AliExpress Brasil), Telefone/WhatsApp com DDD, CEP com preenchimento automático via ViaCEP, Logradouro, Número, Complemento obrigatório/explícito (apto/bloco/casa ou "Sem complemento"), Bairro, Cidade e UF.
+    - Campo para aplicar Cupom Genius (`/api/genius/validate-coupon`).
+    - Seletor de forma de pagamento exibindo cálculo transparente:
+      - Pix (5% OFF automático)
+      - Cripto USDT/BTC (5% OFF automático)
+      - Cartão de Crédito (até 12x)
+    - Exibir prazo consolidado do carrinho (4–8 dias úteis se 100% Selo Verde BR; 12–22 dias úteis se houver Selo Vermelho CN).
+  - Endpoint `POST /api/orders/create`: valida preços reais no servidor contra o catálogo/D1 (nunca confia no preço enviado pelo front-end), grava `orders` + `order_items` com `status = 'pending'` e devolve `order_id` + resumo para pagamento.
+- **Prompt pronto para o OpenCode (após `/compact`):**
+
+```text
+FATIA 8 — CARRINHO PERSISTENTE + CHECKOUT DETERMINISTICO (em /home/netuno/mellimax.shop):
+1. Crie src/lib/cart.jsx (localStorage, 0 D1) e conecte contador no Header.jsx e botoes em Product.jsx.
+2. Crie /carrinho e /checkout com formulario completo para despacho sem erro: Nome, CPF validado, Data de Nascimento, Telefone, CEP (ViaCEP), Endereco, Numero, Complemento explicito, Bairro, Cidade/UF, campo Cupom Genius e seletor Pix (5% OFF), Cripto (5% OFF) ou Cartao (12x).
+3. Crie functions/api/orders/create.js recalculando precos no servidor e gravando orders + order_items no D1 com status pending.
+4. Rode npm run build, teste fluxo completo no Chrome headless, commit "feat: carrinho persistente e checkout deterministico (fatia 8)" e push para main.
+```
+
+### Fatia 9 — Gateway Mercado Pago (Pix Dinâmico + Cartão + Webhook HMAC)
+
+- **Escopo técnico:**
+  - Configurar variáveis/secrets no Cloudflare Pages: `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`.
+  - Criar `functions/api/payments/mercadopago.js`:
+    - Para Pix: cria pagamento via POST `https://api.mercadopago.com/v1/payments` (`payment_method_id: "pix"`), retorna `qr_code`, `qr_code_base64` e `ticket_url`.
+    - Para Cartão de Crédito: processa token gerado pelo Mercado Pago SDK/Bricks no checkout em até 12x.
+  - Criar `functions/api/webhooks/mercadopago.js`:
+    - Valida assinatura `x-signature` com `MP_WEBHOOK_SECRET`.
+    - Consulta o status oficial na API do Mercado Pago; quando `approved`, atualiza `orders.status = 'paid'`, incrementa `used_count` do cupom Genius (se usado) e promove nível Genius do cliente se atingir meta.
+  - Na tela do pedido (`/pedido/:id/pagamento`), exibir QR Code Pix com botão Copiar código Pix e verificação de status apenas sob clique ("Já paguei / Verificar pagamento") ou SSE leve, sem polling agressivo.
+- **Prompt pronto para o OpenCode (após `/compact`):**
+
+```text
+FATIA 9 — GATEWAY MERCADO PAGO PIX + CARTAO + WEBHOOK (em /home/netuno/mellimax.shop):
+1. Crie functions/api/payments/mercadopago.js suportando Pix (QR Code + copia-e-cola com 5% OFF) e Cartao (token MP Bricks ate 12x) vinculados ao order_id no D1.
+2. Crie functions/api/webhooks/mercadopago.js validando assinatura x-signature, confirmando status na API do MP e atualizando orders.status='paid' + contagem de cupom/nivel Genius.
+3. Crie tela /pedido/:id/pagamento exibindo QR Code Pix, botao copiar e botao manual de conferir status (sem setInterval agressivo).
+4. Rode npm run build, teste mocks no Chrome headless, commit "feat: pagamento mercado pago pix, cartao e webhook (fatia 9)" e push para main.
+```
+
+### Fatia 10 — Gateway Cripto (NOWPayments) + Meus Pedidos + Tickets de Pós-Venda
+
+- **Escopo técnico:**
+  - Configurar secrets no Cloudflare Pages: `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`.
+  - Criar `functions/api/payments/nowpayments.js` (cria cobrança cripto com 5% OFF aplicado sobre `price_brl`, retornando `invoice_url` / endereço + valor em USDT/BTC) e `functions/api/webhooks/nowpayments.js` (valida assinatura HMAC-SHA512 `x-nowpayments-sig` e marca pedido como `paid`).
+  - Completar a aba Meus Pedidos em `/minha-conta` (`GET /api/orders/my`): lista pedidos do cliente logado, itens, status (`pending`, `paid`, `shipped`, `delivered`, `cancelled`), código de rastreio clicável (J&T Express / Correios / 17TRACK) e formulário para abrir Ticket de Suporte/Troca (`POST /api/tickets/create`, gravando na tabela `tickets`).
+- **Prompt pronto para o OpenCode (após `/compact`):**
+
+```text
+FATIA 10 — PAGAMENTO CRIPTO NOWPAYMENTS + MEUS PEDIDOS E TICKETS (em /home/netuno/mellimax.shop):
+1. Crie functions/api/payments/nowpayments.js e functions/api/webhooks/nowpayments.js (validacao HMAC x-nowpayments-sig) para pagamentos em cripto com 5% OFF.
+2. Crie functions/api/orders/my.js e functions/api/tickets/create.js no D1.
+3. Complete a aba Meus Pedidos e Tickets em src/pages/Account.jsx com exibicao de status, codigo de rastreio e abertura de chamado pos-venda.
+4. Rode npm run build, teste no Chrome headless, commit "feat: gateway cripto nowpayments, meus pedidos e tickets (fatia 10)" e push para main.
+```
+
+---
+
+## SPRINT 3 — Painel Admin Determinístico, R2 Mídia, Catálogo China (CN) e Automação (Fatias 11 a 15)
+
+### Fatia 11 — Painel Administrativo Protegido (`/admin`) + Despacho Determinístico
+
+- **Escopo técnico:**
+  - Rota `/admin` totalmente desacoplada dos menus públicos (acesso direto por URL + autenticação via `ADMIN_TOKEN` / usuário `role admin` com cookie HttpOnly).
+  - Endpoints em `functions/api/admin/`:
+    - `GET /api/admin/orders` (filtros por status: `paid` aguardando envio, `shipped`, `pending`, `cancelled`).
+    - `POST /api/admin/orders/:id/ship` (grava `tracking_code`, transportadora e muda status para `shipped`).
+    - `GET /api/admin/tickets` e `POST /api/admin/tickets/:id/reply` (responder e encerrar chamados).
+    - `GET /api/admin/kpis` (faturamento do dia/mês, lucro líquido estimado, ticket médio, pedidos pagos vs pendentes).
+  - Card de Despacho Determinístico (à prova de erro humano):
+    - Exibe foto, SKU, quantidade exata e botão "Abrir Fornecedor no AliExpress" (`supplier_url` direto).
+    - Blocos individuais com botão "Copiar" 1-clique para: Nome Completo, CPF, Data de Nascimento, Telefone, CEP, Endereço + Número, Complemento, Bairro, Cidade/UF.
+    - Checklist visual obrigatório (4 caixas: 1. Carrinho AliExpress vazio, 2. Origem BR/CN conferida, 3. Endereço/Complemento/CPF batendo 100%, 4. Pix pago) + campo para colar o código de rastreio e salvar envio.
+- **Prompt pronto para o OpenCode (após `/compact`):**
+
+```text
+FATIA 11 — PAINEL ADMIN PROTEGIDO E DESPACHO DETERMINISTICO (em /home/netuno/mellimax.shop):
+1. Crie middleware admin em functions/api/admin/_middleware.js (validando ADMIN_SECRET_TOKEN) e endpoints orders, ship, tickets e kpis no D1.
+2. Crie src/pages/Admin.jsx (/admin, sem links no Header/Footer publicos) com KPIs, fila de pedidos pagos, botao abrir supplier_url, botoes de copia rapida campo a campo (Nome, CPF, Nascimento, Endereco, Complemento, CEP, Telefone), checklist visual de conferencia dupla e registro de rastreio + resposta de tickets.
+3. Rode npm run build, teste /admin no Chrome headless, commit "feat: painel admin protegido e despacho deterministico (fatia 11)" e push para main.
+```
+
+### Fatia 12 — Cloudflare R2 (MEDIA) + Vídeos Cinematográficos Próprios no Mega Banner
+
+- **Pré-requisito manual (1 min no painel Cloudflare):** Criar bucket R2 `mellimax-shop-media` e descomentar `[[r2_buckets]]` no `wrangler.toml`.
+- **Escopo técnico:**
+  - Criar `functions/media/[[path]].js` servindo objetos do bucket R2 `MEDIA` com `Cache-Control: public, max-age=31536000, immutable` e suporte a Range requests para streaming leve de MP4.
+  - Criar script local `scripts/prepare_hero_videos.mjs` (usando ffmpeg instalado na máquina) que pega os 9 produtos virais selecionados para os 3 grupos semanais, corta trechos de 20s, aplica filtro cinematográfico leve (720p, H.264, `-movflags +faststart`, ~1,5–2,5 MB por vídeo) e faz upload direto para o R2 (`hero/w0-1.mp4` ... `hero/w2-3.mp4`).
+  - Atualizar `src/lib/heroCampaign.js` para apontar os 9 vídeos semanais e os banners sazonais para `/media/hero/...` (eliminando dependência de hotlink externo no banner principal).
+- **Prompt pronto para o OpenCode (após `/compact`):**
+
+```text
+FATIA 12 — CLOUDFLARE R2 MEDIA E VIDEOS DO MEGA BANNER NO R2 (em /home/netuno/mellimax.shop):
+1. Ative binding MEDIA no wrangler.toml e crie functions/media/[[path]].js com cache imutavel e suporte a Range para MP4/WebP.
+2. Crie scripts/prepare_hero_videos.mjs (ffmpeg local 720p faststart 20s) + upload via wrangler r2 object put para os 9 videos semanais do Mega Banner.
+3. Atualize src/lib/heroCampaign.js para usar as URLs proprias /media/hero/* e banner sazonal no R2.
+4. Rode npm run build, valide no Chrome headless, commit "feat: cloudflare r2 media e videos proprios no mega banner (fatia 12)" e push para main.
+```
+
+### Fatia 13 — Expansão Catálogo Importação Direta China (CN — Selo Vermelho ~3.000 itens) + Sharding Estático
+
+- **Escopo técnico:**
+  - Atualizar `scripts/import_catalog.mjs` para ingerir a base de produtos internacionais (`origin_badge = 'CN'`, prazo "12 a 22 dias úteis • Tributos inclusos", Selo Vermelho #DC2626), mantendo o mesmo filtro rigoroso de quarentena (ANVISA, Anatel, Marcas Famosas/BPP) e `FEED_EXCLUDE`.
+  - Sharding estático anti-estouro (crucial ao dobrar para ~6.000+ produtos):
+    - Em vez de 6.000 arquivos individuais em `public/data/produtos/*.json` (que aproximariam do teto de arquivos do Cloudflare Pages), agrupar detalhes/descrições em shards por prefixo/bucket (ex.: `public/data/details/shard-00.json` a `shard-31.json`, ~200 produtos por arquivo, < 150 KB cada) e atualizar `useProductDetails.js` para ler o shard correspondente por hash determinístico do slug.
+    - Manter `catalog.json` compacto (< 3 MB / ~600 KB Brotli) para a vitrine abrir instantânea no 4G.
+  - Reexecutar `npm run catalog:import` e `npm run seo:generate` (atualizando `merchant-feed.xml` e `sitemap.xml`).
+- **Prompt pronto para o OpenCode (após `/compact`):**
+
+```text
+FATIA 13 — EXPANSAO CATALOGO CHINA SELO VERMELHO + SHARDING ESTATICO (em /home/netuno/mellimax.shop):
+1. Atualize scripts/import_catalog.mjs para importar o catalogo CN (origin_badge='CN', prazo 12-22 dias uteis, Selo Vermelho) aplicando a mesma quarentena ANVISA/Anatel/BPP.
+2. Substitua os milhares de JSONs individuais de produto por 32 shards deterministicos (public/data/details/shard-00..31.json) e atualize src/lib/useProductDetails.js para ler o shard pelo hash do slug (mantendo total de arquivos < 500).
+3. Execute npm run catalog:import && npm run seo:generate, valide build e Chrome headless, commit "feat: catalogo china selo vermelho e sharding estatico (fatia 13)" e push para main.
+```
+
+### Fatia 14 — Motor Automático de Blog SEO Diário (2 Posts/Dia) + Feed Google Merchant Completo
+
+- **Escopo técnico:**
+  - Criar `scripts/generate_daily_posts.mjs` (Node ESM puro usando as 10 chaves gratuitas do Groq em rotação):
+    - Escolhe 2 produtos de alta margem/vídeo ainda não publicados no blog, gera 2 artigos-notícia/guias de compra em português natural (título SEO, subtítulo, 3–4 parágrafos objetivos, destaques reais do produto sem promessas médicas/proibidas, tags e `product_slugs`), anexa em `public/data/posts.json` e roda `npm run seo:generate`.
+  - Melhorar `scripts/generate_seo.mjs`:
+    - Adicionar `<g:google_product_category>` mapeado por departamento/categoria no `merchant-feed.xml`.
+    - Suporte automático a `sitemap-index.xml` caso passe de 50.000 URLs no futuro.
+  - Criar comando único `npm run publish:daily` (`generate_daily_posts.mjs` + `seo:generate` + `git commit` + `git push`) para publicar 2 notícias diárias em 10 segundos.
+- **Prompt pronto para o OpenCode (após `/compact`):**
+
+```text
+FATIA 14 — GERADOR AUTOMATICO DE BLOG SEO DIARIO + GOOGLE PRODUCT CATEGORY (em /home/netuno/mellimax.shop):
+1. Crie scripts/generate_daily_posts.mjs usando o pool Groq para gerar 2 artigos-noticia SEO por execucao vinculados a produtos reais de catalog.json (priorizando itens com video), salvando em public/data/posts.json sem duplicar slugs.
+2. Atualize scripts/generate_seo.mjs incluindo <g:google_product_category> mapeado por departamento no merchant-feed.xml e adicione script npm run publish:daily no package.json.
+3. Teste geracao de 2 posts, rode npm run seo:generate && npm run build, valide no Chrome headless, commit "feat: gerador automatico blog seo diario e categorias google merchant (fatia 14)" e push para main.
+```
+
+### Fatia 15 — Micro-Extensão Chrome de Despacho Determinístico + Checklist Go-Live PJ (CNPJ)
+
+- **Escopo técnico:**
+  - Criar pasta local fora do deploy público (`tools/chrome-dispatch-helper/`, ignorada no build do Vite):
+    - Extensão Chrome Manifest V3 100% local (sem credenciais salvas, comunicação apenas entre a aba `https://mellimax.shop/admin` e a aba de checkout do AliExpress).
+  - Travas de segurança da extensão:
+    - Alerta vermelho e bloqueia preenchimento se o carrinho do AliExpress tiver mais de 1 item ou item diferente do `aliexpress_item_id` do pedido.
+    - Preenche automaticamente o formulário de endereço do AliExpress com os dados exatos do cliente (Nome, CPF, Data de Nascimento, Telefone, CEP, Rua, Número, Complemento, Bairro, Cidade/UF).
+    - Executa leitura reversa (DOM check) comparando cada campo preenchido na tela do AliExpress contra o pedido do Admin; exibe banner VERDE 100% CONFERIDO somente quando todos os campos batem antes de você apontar o celular para pagar o Pix.
+  - Checklist final de Go-Live PJ (assim que o CNPJ sair):
+    - Atualizar Razão Social, CNPJ e endereço comercial em `src/lib/store.js` (reflete automaticamente no `Footer.jsx`, `/faq`, `/envios` e `/trocas`).
+    - Inserir chaves de produção PJ (`MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_SECRET_TOKEN`) nas variáveis de ambiente do Cloudflare Pages.
+    - Cadastrar `https://mellimax.shop/merchant-feed.xml` no Google Merchant Center (ativando Melhorias automáticas de imagem e listagens gratuitas).
+- **Prompt pronto para o OpenCode (após `/compact`):** NÃO RECEBIDO — a mensagem do dono foi cortada exatamente neste ponto em 04/12/2026. Reenviar o texto para completar este bloco.
+
+---
+
+## Estado de Execução
+
+Maintained by the executor. Atualizar ao fechar cada fatia.
+
+| Fatia | Status | Commit | Observações |
+| --- | --- | --- | --- |
+| 1 a 5 | Concluída | `6c07abe` | Sprint 1; deploy Cloudflare/Dynadot pendente |
+| 5B | Concluída | `5e48545` | Pendências pontuais absorvidas na Fatia 6 |
+| 6 | Veja o registro abaixo | — | — |
+| 7 a 15 | Não iniciada | — | — |
+
+### Itens que dependem do dono
+
+- [ ] Login na Cloudflare nesta máquina (`npx wrangler login`) e nameservers do `mellimax.shop` apontados para a Cloudflare na Dynadot.
+- [ ] Criar o banco D1 `mellimax-shop-db`, colar o `database_id` no `wrangler.toml` e descomentar o bloco.
+- [ ] Secrets no painel do Cloudflare Pages: `AUTH_SECRET` e, se for usar login Google, `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`.
+- [ ] Confirmar o texto jurídico de `/trocas`.
+- [ ] Contas/credenciais para as Fatias 9, 10 e 11: Mercado Pago, NOWPayments e Google Merchant Center.
+- [ ] Localização da base de produtos China (Fatia 13) e das chaves do Groq (Fatia 14).
+
+### Registro de execução
+
+- **04/12/2026 — Fatia 6:** ver commit "feat: d1 auth clientes, minha conta e ajustes 5b (fatia 6)".
