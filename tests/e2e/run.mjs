@@ -1,5 +1,6 @@
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import { launchChrome, newPage } from "./cdp.mjs";
 
@@ -8,8 +9,9 @@ const PORT = Number(process.env.E2E_PORT ?? 8798);
 const CHROME_PORT = Number(process.env.E2E_CHROME_PORT ?? 9334);
 const BASE = `http://127.0.0.1:${PORT}`;
 const STATE = path.join(ROOT, ".wrangler", "e2e");
+const PRODUCTS = path.join(ROOT, ".wrangler", "e2e-products.sql");
 const SHOTS = process.env.E2E_SHOTS ?? "";
-const SUITES = ["public.mjs", "account.mjs"];
+const SUITES = ["public.mjs", "account.mjs", "genius.mjs"];
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false" };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const results = [];
@@ -18,13 +20,38 @@ const check = (name, ok, detail = "") => {
   results.push({ name, ok: Boolean(ok), detail: ok ? "" : String(detail).slice(0, 300) });
 };
 
+const quote = (value) => `'${String(value).replace(/'/g, "''")}'`;
+
+function writeProducts(count = 60) {
+  const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
+  const rows = catalog.slice(0, count).map((product) => {
+    const price = Number(product.price_brl);
+    return `(${Number(product.id)}, ${quote(product.sku)}, ${quote(product.sku)}, ${quote(product.slug)}, ${quote(product.title)}, ${quote(product.category)}, ${(price / 2.8).toFixed(2)}, ${price}, ${Number(product.pix_price_brl)}, ${product.active ? 1 : 0}, ${product.merchant_eligible ? 1 : 0})`;
+  });
+  fs.writeFileSync(
+    PRODUCTS,
+    `BEGIN TRANSACTION;\nINSERT INTO products (id, sku, aliexpress_item_id, slug, title, category, cost_brl, price_brl, pix_price_brl, active, merchant_eligible) VALUES\n${rows.join(",\n")};\nCOMMIT;\n`,
+  );
+}
+
+const portFree = () =>
+  new Promise((resolve) => {
+    const socket = net.connect(PORT, "127.0.0.1");
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once("error", () => resolve(true));
+  });
+
 async function startServer() {
   fs.rmSync(STATE, { recursive: true, force: true });
-  execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--config", "wrangler.local.toml", "--persist-to", STATE, "--file=db/schema.sql"], {
-    cwd: ROOT,
-    env,
-    stdio: "ignore",
-  });
+  const base = ["d1", "execute", "DB", "--local", "--config", "wrangler.local.toml", "--persist-to", STATE];
+  writeProducts();
+  for (const file of ["db/schema.sql", PRODUCTS]) {
+    execFileSync("npx", ["wrangler", ...base, `--file=${file}`], { cwd: ROOT, env, stdio: "ignore" });
+  }
+  for (let i = 0; i < 20 && !(await portFree()); i++) await sleep(250);
   const child = spawn(
     "npx",
     ["wrangler", "pages", "dev", "dist", "--d1", "DB=mellimax-shop-db", "--persist-to", STATE, "--port", String(PORT), "--ip", "127.0.0.1"],
@@ -82,14 +109,19 @@ async function runSuite(browser, file) {
 
 async function main() {
   if (!fs.existsSync(path.join(ROOT, "dist", "index.html"))) throw new Error("Rode npm run build antes dos testes e2e.");
-  const server = await startServer();
   let chrome;
   try {
     chrome = await launchChrome({ port: CHROME_PORT });
-    for (const file of SUITES) await runSuite(chrome.browser, file);
+    for (const file of SUITES) {
+      const server = await startServer();
+      try {
+        await runSuite(chrome.browser, file);
+      } finally {
+        stopServer(server);
+      }
+    }
   } finally {
     chrome?.close();
-    stopServer(server);
   }
   const failed = results.filter((r) => !r.ok);
   if (process.env.E2E_VERBOSE === "1") for (const r of results) console.log(`${r.ok ? "ok    " : "FALHOU"} ${r.name}${r.detail ? ` — ${r.detail}` : ""}`);

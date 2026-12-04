@@ -5,5 +5,6 @@ export const onRequestGet = async ({ request, env }) => {
   const config = googleConfig(env);
   const secret = typeof env.AUTH_SECRET === "string" ? env.AUTH_SECRET : "";
   if (!config || secret.length < 32) return googleFailure(request, "indisponivel");
-  return startGoogle(secret, request, config, new URL(request.url).searchParams.get("next"));
+  const params = new URL(request.url).searchParams;
+  return startGoogle(secret, request, config, params.get("next"), params.get("ref"));
 };

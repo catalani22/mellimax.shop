@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { getReferral } from "./referral";
 
 const AuthContext = createContext(null);
 const HINT = "mm_ui=1";
 const SIGN_IN = new Set(["/api/auth/login", "/api/auth/register"]);
 
-async function api(path, options, onExpired) {
+export async function api(path, options, onExpired) {
   let response;
   try {
     response = await fetch(path, {
@@ -54,7 +55,10 @@ export function AuthProvider({ children }) {
   );
 
   const register = useCallback(
-    async (payload) => accept(await api("/api/auth/register", { method: "POST", body: JSON.stringify(payload) }, expire)),
+    async (payload) => {
+      const ref = getReferral();
+      accept(await api("/api/auth/register", { method: "POST", body: JSON.stringify(ref ? { ...payload, ref } : payload) }, expire));
+    },
     [accept, expire],
   );
 

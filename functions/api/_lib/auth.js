@@ -1,13 +1,13 @@
-const SESSION_COOKIE = "mm_session";
+export const SESSION_COOKIE = "mm_session";
 const HINT_COOKIE = "mm_ui";
 const SESSION_SECONDS = 30 * 86400;
 const PBKDF2_ITERATIONS = 100000;
-const MAX_ITERATIONS = 1000000;
+const MAX_ITERATIONS = 100000;
 const LOGIN_WINDOW_MINUTES = 15;
 const LOGIN_MAX_FAILURES = 10;
 const REGISTER_WINDOW_MINUTES = 60;
 const REGISTER_MAX_PER_WINDOW = 10;
-const REFERRAL_ALPHABET = "abcdefghjklmnpqrstuvwxyz23456789";
+const REFERRAL_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const USER_COLUMNS = "id, name, email, cpf, birth_date, phone, address_json, referral_code, genius_level, token_version";
 const encode = (value) => new TextEncoder().encode(value);

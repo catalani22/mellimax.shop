@@ -1,19 +1,25 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import JsonLd from "../components/JsonLd";
 import ProductCard from "../components/ProductCard";
 import ProductImage from "../components/ProductImage";
 import Toast from "../components/Toast";
-import { copyText } from "../lib/clipboard";
 import { formatBRL } from "../lib/format";
 import { productImage } from "../lib/images";
+import { useAuth } from "../lib/auth";
 import { originOf } from "../lib/origin";
+import { trackReferralClick } from "../lib/referral";
 import { STORE } from "../lib/store";
 import { useCatalog } from "../lib/useCatalog";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { useProductDetails } from "../lib/useProductDetails";
 
-const GENIUS_REF = "genius";
+const AuthModal = lazy(() => import("../components/AuthModal"));
+const ShareDialog = lazy(() => import("../components/ShareDialog"));
+const preloadShare = () => {
+  import("../components/AuthModal");
+  import("../components/ShareDialog");
+};
 const INSTALLMENTS = 12;
 const WARRANTY_DAYS = 30;
 const COMING_SOON = `Carrinho e checkout entram no ar em breve. Dúvidas? Fale com a gente em ${STORE.supportEmail}.`;
@@ -157,15 +163,40 @@ function Skeleton() {
 
 export default function Product() {
   const { slug } = useParams();
-  const [params] = useSearchParams();
+  const { user, status: authStatus } = useAuth();
   const { status, products = [], retry } = useCatalog();
   const product = products.find((p) => p.slug === slug);
-  const { status: detailsStatus, details } = useProductDetails(product?.id);
+  const productId = product?.id ?? 0;
+  const { status: detailsStatus, details } = useProductDetails(productId);
   const [toast, setToast] = useState(null);
   const toastId = useRef(0);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareAfterLogin = useRef(false);
+
+  useEffect(() => {
+    if (productId) trackReferralClick(productId, { delay: 0 });
+  }, [productId]);
+
+  useEffect(() => {
+    if (authStatus !== "authenticated" || !authOpen) return;
+    setAuthOpen(false);
+    if (shareAfterLogin.current) {
+      shareAfterLogin.current = false;
+      setShareOpen(true);
+    }
+  }, [authStatus, authOpen]);
 
   const notify = useCallback((message) => setToast({ id: ++toastId.current, message }), []);
   const closeToast = useCallback(() => setToast(null), []);
+
+  const share = () => {
+    if (authStatus === "authenticated") setShareOpen(true);
+    else {
+      shareAfterLogin.current = true;
+      setAuthOpen(true);
+    }
+  };
 
   const body = useMemo(() => {
     if (detailsStatus === "ready" && details) return details;
@@ -228,17 +259,6 @@ export default function Product() {
     type: "website",
   });
 
-  const share = async () => {
-    const requested = params.get("ref");
-    const ref = requested && /^[\w-]{1,64}$/.test(requested) ? requested : GENIUS_REF;
-    const ok = await copyText(`${window.location.origin}${window.location.pathname}?ref=${ref}`);
-    notify(
-      ok
-        ? "Link copiado! Compartilhe e ganhe desconto Genius nas compras feitas por ele."
-        : "Não foi possível copiar automaticamente. Copie o link pela barra de endereço do navegador.",
-    );
-  };
-
   if (status === "loading") return <Skeleton />;
   if (status === "error") {
     return (
@@ -268,6 +288,20 @@ export default function Product() {
     <main className="mx-auto max-w-7xl px-4 py-6 sm:py-10">
       <JsonLd data={jsonLd} />
       <Toast toast={toast} onClose={closeToast} />
+
+      <Suspense fallback={null}>
+        {authOpen && <AuthModal open onClose={() => setAuthOpen(false)} />}
+      </Suspense>
+      <Suspense fallback={null}>
+        {shareOpen && (
+          <ShareDialog
+            open
+            onClose={() => setShareOpen(false)}
+            code={user.referral_code}
+            product={{ id: product.id, title: product.title, path: `/produto/${product.slug}` }}
+          />
+        )}
+      </Suspense>
 
       <nav aria-label="Breadcrumb" className="mb-4 text-xs text-azul-logo">
         <ol className="flex flex-wrap items-center gap-1.5">
@@ -330,7 +364,10 @@ export default function Product() {
             </button>
             <button
               type="button"
+              id="share-genius"
               onClick={share}
+              onPointerEnter={preloadShare}
+              onFocus={preloadShare}
               className="flex items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-bold text-azul-marinho ring-1 ring-black/10 transition hover:bg-fundo sm:col-span-2"
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

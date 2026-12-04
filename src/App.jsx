@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import Header from "./components/Header";
 import { AuthProvider } from "./lib/auth";
+import { captureReferral, stripReferralParam, trackReferralClick } from "./lib/referral";
 import DepartmentBar from "./components/DepartmentBar";
 import Footer from "./components/Footer";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -32,6 +33,16 @@ function PageLoader() {
   return <p className="mx-auto max-w-7xl px-4 py-20 text-center text-azul-logo">Carregando…</p>;
 }
 
+function ReferralTracker() {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    const { code } = captureReferral(search);
+    stripReferralParam();
+    if (code) trackReferralClick();
+  }, [pathname, search]);
+  return null;
+}
+
 function NotFound() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-20 text-center">
@@ -48,6 +59,7 @@ export default function App() {
     <AuthProvider>
       <div className="flex min-h-screen flex-col bg-fundo text-azul-logo">
         <ScrollToTop />
+        <ReferralTracker />
         <Header />
         <DepartmentBar />
         <div className="flex-1">

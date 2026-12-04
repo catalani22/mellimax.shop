@@ -1,7 +1,7 @@
 # Plano Completo de Execução — Sprints Restantes (`mellimax.shop`)
 
 - **Repositório:** `https://github.com/catalani22/mellimax.shop` (branch `main`)
-- **Base atual publicada:** Commit `5e48545` (Sprint 1 + Fatia 5B concluídos; 3.114 produtos ativos, 391 com vídeo, 3.089 no `merchant-feed.xml`, 3.122 URLs no `sitemap.xml`, 84/84 testes headless verdes)
+- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6 e 7 no ar; 3.114 produtos ativos, 3.089 no `merchant-feed.xml`, 3.122 URLs no `sitemap.xml`; 34 testes de API e 113 checagens headless verdes
 - **Stack:** Vite `6.4.6` + React `19.3.1` + Tailwind `4.3.5` + `react-router-dom` `7.18.7` + Cloudflare Pages + Pages Functions + D1 (`DB`) + R2 (`MEDIA`)
 - **Executor:** OpenCode (`GLM 5.4 Coding Plan`) em micro-sessões curtas (2.000 tokens de saída por sessão, sempre rodando `/compact` antes de cada nova fatia)
 
@@ -236,15 +236,18 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 | --- | --- | --- | --- |
 | 1 a 5 | Concluída | `6c07abe` | Sprint 1; deploy Cloudflare/Dynadot pendente |
 | 5B | Concluída | `5e48545` | Pendências pontuais absorvidas na Fatia 6 |
-| 6 | Código pronto e testado no local; falta o D1 remoto | commit "feat: d1 auth clientes, minha conta e ajustes 5b (fatia 6)" | Veja "Itens que dependem do dono" |
-| 7 a 15 | Não iniciada | — | — |
+| 6 | Código em produção; login e conta dependem do D1 remoto | `a878f21` | Veja "Itens que dependem do dono" |
+| 7 | Código em produção; depende do D1 remoto | commit "feat: programa genius, rastreio ref e cupons por cpf (fatia 7)" | Interpretações a confirmar no registro |
+| 8 a 15 | Não iniciada | — | — |
 
 ### Itens que dependem do dono
 
-- [ ] Login na Cloudflare nesta máquina (`npx wrangler login`) e nameservers do `mellimax.shop` apontados para a Cloudflare na Dynadot.
-- [ ] Criar o banco D1 `mellimax-shop-db`, colar o `database_id` no `wrangler.toml` e descomentar o bloco; depois rodar `npx wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql` e `--file=db/seed_products.sql`.
-- [ ] Secrets no painel do Cloudflare Pages: `AUTH_SECRET` (32+ caracteres aleatórios) e, para usar login Google, `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` (redirect autorizado: `https://mellimax.shop/api/auth/google/callback`).
-- [ ] Em produção, criar uma conta de teste e medir se o cadastro/login passa do limite de 10 ms de CPU do plano Free do Workers (o hash de senha usa PBKDF2 com 100.000 iterações; o ajuste é a constante `PBKDF2_ITERATIONS` em `functions/api/_lib/auth.js`).
+- [x] Domínios na Cloudflare: `mellimax.shop` e `www.mellimax.shop` no projeto Pages, e `melimax.shop` redirecionando 301 para o principal. Conferido em 04/12.
+- [x] Deploy automático a cada commit (projeto Pages conectado ao GitHub, branch `main`). Conferido em 04/12.
+- [x] `AUTH_SECRET` gravado nas variáveis do Cloudflare Pages em 04/12, com cópia guardada em arquivo local fora do repositório. Não trocar: invalida sessões e senhas.
+- [x] Limite de CPU do hash de senha: medido na borda em 04/12, PBKDF2 com 100.000 iterações usa cerca de 18 a 21 ms de CPU e passa; um teste com 1 bilhão de iterações de laço também passou, então a conta não está no limite de 10 ms do plano Free. O runtime recusa mais de 100.000 iterações.
+- [ ] D1 remoto: o token atual não tem permissão de D1 (a API responde 401). Criar o banco `mellimax-shop-db` no painel e informar o `database_id`, ou dar a permissão "D1: Edit" ao token. Sem o banco, login, conta e Genius respondem 503 em produção.
+- [ ] Confirmar as seis interpretações da Fatia 7 listadas no registro.
 - [ ] Decidir o destino de "Mini Câmera Digital Infantil com Capa de Silicone": na fonte ela está em quarentena (`motivo_risco_politica_ml`: "Política ML / ANVISA / Fotos"), portanto continua inativa e fora do feed mesmo isenta da regra `FEED_EXCLUDE`.
 - [ ] Escolher o provedor de e-mail transacional: sem ele não há recuperação de senha nem confirmação de e-mail no cadastro.
 - [ ] Confirmar o texto jurídico de `/trocas`.
@@ -262,3 +265,10 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
   - Frontend: `/minha-conta` em bloco próprio carregado sob demanda (15 KB), com Entrar / Criar conta, botão do Google só quando configurado, abas "Meus dados e endereço", "Cupons Genius" (em breve, Fatia 7) e "Meus pedidos" (em breve, Fatia 10); CEP preenchido pelo ViaCEP; header com link "Área do Cliente" / primeiro nome, inclusive no celular; página com `noindex`.
   - Testes: 21 testes de API no Node (`npm test`, com D1 simulado) e 69 checagens no Chrome headless (`npm run test:e2e`), todos verdes. O harness antigo em `/tmp/opencode` foi perdido com a limpeza do `/tmp`; o novo mora em `tests/e2e/` e cobre só uma parte das 84 checagens da Fatia 5B (não refeitos: tempo dos slides do banner, botão de som, swipe da galeria e laço sazonal).
   - Não testado de verdade: login Google (só com respostas simuladas do Google) e os limites de CPU do Cloudflare.
+- **04/12/2026 — Fatia 7** (commit "feat: programa genius, rastreio ref e cupons por cpf (fatia 7)"):
+  - Indicação: `?ref=CÓDIGO` fica guardado no navegador por 30 dias (o link mais recente vale) e sai da barra de endereço. A chegada pelo link dispara um único `POST /api/genius/track-click` por sessão de aba. O cadastro (e-mail ou Google) registra quem indicou.
+  - Banco: `users` ganhou `referred_by_user_id` e `referral_clicks`; `orders` ganhou `coupon_code`; `coupons_genius` ganhou `used_at` e um índice que garante um só cupom ativo por conta; `shares` passou a guardar as redes e a quantidade de compartilhamentos validados; nova tabela `referral_clicks`. Bancos criados na Fatia 6 recebem `db/migrations/0002_genius.sql`.
+  - API em `functions/api/genius/`: `track-click` (público), `share`, `summary` e `validate-coupon` (com login). Cupom de uso único, gasto só no pagamento (`burnCoupon`), calculado em centavos por cima do desconto de Pix/Cripto (`priceBreakdown`).
+  - Site: o botão "Compartilhar e ganhe desconto Genius" abre um login rápido para quem não tem conta e, depois de entrar, um diálogo com WhatsApp, Facebook, X, Telegram, copiar link e o menu do aparelho. A aba "Cupons Genius" da `/minha-conta` mostra nível, cupom, progresso, link de indicação, cliques, cadastros, indicações convertidas e os produtos compartilhados. FAQ atualizado. `_routes.json` faz só `/api/*` passar pelas Functions.
+  - Testes: 34 testes de API e regras no Node e 113 checagens no Chrome headless, todos verdes. Corrigido um erro da Fatia 6: o gerador de código de indicação podia incluir a letra "l", que o validador recusava.
+  - Interpretações que dependem de confirmação: (1) "Cadastro / 1ª compra" foi lido como "1ª compra aprovada", porque cadastro sozinho tornaria inútil a alternativa dos 3 compartilhamentos; (2) "2 compras com compartilhamentos validados" foi lido como "2 compras aprovadas e 3 compartilhamentos" (o texto deste plano dizia apenas "2 compras concluídas"); (3) "compartilhamento validado" é o clique registrado por usuário logado, uma vez por rede e por produto, sem como confirmar a publicação na rede; (4) ao subir de nível, o cupom anterior não usado é substituído, e o nível não volta; (5) o cupom vale para 1 compra, com validade de 10 anos (na prática, sem expiração); (6) "copiar link" não conta como compartilhamento.

@@ -60,12 +60,33 @@ npm run preview:full    # o build de dist + Pages Functions + D1 local em http:/
 npm run catalog:import   # regenera public/data (catálogo + detalhes) e roda seo:generate
 npm run seo:generate     # regenera merchant-feed.xml, sitemap.xml e robots.txt
 npm test                 # testes da API no Node, com D1 simulado
-npm run test:e2e         # Chrome headless contra o build, servido pelo wrangler pages dev
+npm run test:e2e         # Chrome headless contra o build, servido pelo wrangler pages dev (D1 zerado a cada suíte)
 ```
 
-O D1 local usa `wrangler.local.toml` (somente para `wrangler d1 execute`). Em produção, o banco é o bloco `[[d1_databases]]` do `wrangler.toml`, com o `database_id` real, e o schema é aplicado com `npx wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql`.
+O D1 local usa `wrangler.local.toml` (somente para `wrangler d1 execute`). Em produção, o banco é o bloco `[[d1_databases]]` do `wrangler.toml`, com o `database_id` real, e o schema é aplicado com `npx wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql` e depois `--file=db/seed_products.sql`. Bancos criados com o schema de uma fatia anterior recebem `db/migrations/*.sql` (um arquivo por fatia, na ordem); banco novo usa só `db/schema.sql`.
 
 Variáveis do Cloudflare Pages usadas pelas Functions:
 
-- `AUTH_SECRET`: obrigatória, com 32 caracteres aleatórios ou mais; assina a sessão e o hash de senha.
+- `AUTH_SECRET`: obrigatória, com 32 caracteres aleatórios ou mais; assina a sessão e o hash de senha. Trocar esse valor invalida todas as sessões e todas as senhas, então guarde uma cópia fora do repositório.
 - `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`: opcionais; sem elas o botão do Google fica oculto. Redirect autorizado: `https://mellimax.shop/api/auth/google/callback`.
+
+## Deploy
+
+O projeto `mellimax-shop` no Cloudflare Pages está conectado ao GitHub. Cada push para `main` entra automaticamente em produção em `https://mellimax.shop`; as outras branches ganham um endereço de preview (`<branch>.mellimax-shop.pages.dev`). Um build que falha não troca a versão que está no ar, e o `fail_open` do projeto mantém as páginas estáticas no ar mesmo quando uma Function dá erro.
+
+- `public/_routes.json` faz só `/api/*` passar pelas Functions; todo o resto é servido como arquivo estático.
+- `melimax.shop` (grafia com um L) redireciona 301 para `mellimax.shop`.
+- Sem o binding `DB`, as rotas que precisam do banco respondem 503 com aviso; o resto da loja funciona normalmente.
+
+## Programa Genius
+
+Regras em `src/lib/geniusRules.js` (compartilhadas entre o site e as Functions):
+
+- Nível 1, 10% OFF: 1 compra aprovada ou 3 compartilhamentos validados.
+- Nível 2, 15% OFF: 2 compras aprovadas com os 3 compartilhamentos, ou 1 indicação convertida.
+- Nível 3 (VIP), 20% OFF: 5 compras aprovadas com os 3 compartilhamentos, ou 3 indicações convertidas.
+- Compra aprovada é `orders.status` em `paid`, `shipped` ou `delivered`. Compartilhamento validado é um clique em rede social (WhatsApp, Facebook, X, Telegram ou o menu do aparelho) por usuário logado, contado uma vez por rede e por produto; não há como confirmar no site da rede se a publicação aconteceu. Indicação convertida é um cadastro feito por `?ref=` que tem compra aprovada.
+- Um cupom ativo por conta. Ao subir de nível, o cupom anterior não usado é substituído. O nível alcançado não volta.
+- O desconto é cumulativo com Pix e Cripto: `priceBreakdown()` aplica o cupom sobre o subtotal e os 5% do pagamento sobre o que sobrou, sempre em centavos.
+
+Endpoints em `functions/api/genius/`: `POST /track-click` (público; 1 clique por IP, aparelho e código a cada 24 h, teto de 50 por IP por dia), `POST /share`, `GET /summary` e `POST /validate-coupon` (estes três exigem login). `validate-coupon` não gasta o cupom: ele só é usado quando o pagamento é confirmado, por meio de `burnCoupon()` em `functions/api/_lib/genius.js`.

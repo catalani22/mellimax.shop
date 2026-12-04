@@ -13,6 +13,7 @@ import {
   sessionCookies,
   timingSafeEqual,
 } from "./auth.js";
+import { attachReferrer, normalizeReferral } from "./genius.js";
 import { textField, withHeaders } from "./http.js";
 
 const OAUTH_COOKIE = "mm_oauth";
@@ -40,12 +41,13 @@ const callbackUrl = (request) => `${new URL(request.url).origin}/api/auth/google
 
 const oauthCookie = (request, value, maxAge) => cookie(request, OAUTH_COOKIE, value, maxAge, "; HttpOnly");
 
-export async function startGoogle(secret, request, config, next) {
+export async function startGoogle(secret, request, config, next, referral = "") {
   const { session } = await getKeys(secret);
   const state = b64url(crypto.getRandomValues(new Uint8Array(24)));
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(await crypto.subtle.digest("SHA-256", encode(verifier)));
-  const payload = b64url(encode(JSON.stringify({ state, verifier, next: safeNextPath(next) })));
+  const ref = normalizeReferral(referral);
+  const payload = b64url(encode(JSON.stringify({ state, verifier, next: safeNextPath(next), ...(ref ? { ref } : {}) })));
   const url = new URL(AUTH_URL);
   url.search = new URLSearchParams({
     client_id: config.clientId,
@@ -82,7 +84,6 @@ export async function finishGoogle(secret, request, config, db, fetchImpl = fetc
   const code = url.searchParams.get("code") ?? "";
   const ticket = await readTicket(secret, request, url.searchParams.get("state") ?? "");
   if (!code || !ticket) throw new ApiError(400, "state");
-
   const tokenResponse = await fetchImpl(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -120,6 +121,7 @@ export async function finishGoogle(secret, request, config, db, fetchImpl = fetc
           .prepare("INSERT INTO users (email, name, google_id, referral_code) VALUES (?, ?, ?, ?)")
           .bind(email, name, googleId, await uniqueReferralCode(db))
           .run();
+        if (typeof ticket.ref === "string") await attachReferrer(db, created.meta.last_row_id, ticket.ref);
         user = await db.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`).bind(created.meta.last_row_id).first();
       } catch (error) {
         if (!/UNIQUE constraint failed: users\.email/.test(error?.message ?? "")) throw error;

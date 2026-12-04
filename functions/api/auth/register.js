@@ -13,6 +13,7 @@ import {
   requireSecret,
   uniqueReferralCode,
 } from "../_lib/auth.js";
+import { attachReferrer } from "../_lib/genius.js";
 import { authed, handle, readJson, textField } from "../_lib/http.js";
 
 export const onRequestPost = handle(async ({ request, env }) => {
@@ -45,7 +46,9 @@ export const onRequestPost = handle(async ({ request, env }) => {
     if (/UNIQUE constraint failed: users\.cpf/.test(error?.message ?? "")) throw new ApiError(409, "Este CPF já tem conta. Faça login.");
     throw error;
   }
+  const userId = result.meta.last_row_id;
+  if (body.ref) await attachReferrer(env.DB, userId, body.ref);
   await env.DB.batch([recordAttempt(env.DB, key), pruneAttempts(env.DB)]);
 
-  return authed(request, secret, await loadUser(env.DB, result.meta.last_row_id), 201);
+  return authed(request, secret, await loadUser(env.DB, userId), 201);
 });

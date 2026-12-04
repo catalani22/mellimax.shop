@@ -109,8 +109,12 @@ export default async function run({ newPage, check, shots }) {
   check("sessão: exatamente uma leitura /api/auth/me por carregamento", meApi === 1, meApi);
 
   await page.click("#tab-genius");
-  await page.waitFor("document.querySelector('#tab-genius').getAttribute('aria-selected') === 'true'", { label: "aba Genius" });
-  check("aba Cupons Genius mostra o aviso de em breve", /Em breve/.test(await page.text("#account-panel")) && /Genius/.test(await page.text("#account-panel")));
+  await page.waitFor("document.querySelector('#tab-genius').getAttribute('aria-selected') === 'true' && !!document.querySelector('#genius-referral-link')", { label: "aba Genius" });
+  const geniusTab = await page.evaluate(`(() => ({
+    text: document.querySelector('#account-panel').textContent,
+    link: document.querySelector('#genius-referral-link').value
+  }))()`);
+  check("aba Cupons Genius mostra o painel do programa com o link de indicação", /Nível|cupom Genius/i.test(geniusTab.text) && /Seu link de indicação/.test(geniusTab.text) && !/Em breve/.test(geniusTab.text) && /ref=[a-hjkmnp-z2-9]{8}$/.test(geniusTab.link), geniusTab.link);
   await page.evaluate(`(() => { document.querySelector('#tab-genius').focus(); return true; })()`);
   await page.press("ArrowRight");
   await page.waitFor("document.querySelector('#tab-pedidos').getAttribute('aria-selected') === 'true'", { label: "aba pedidos pela seta" });

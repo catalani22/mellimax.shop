@@ -9,8 +9,12 @@ const login = await member("../../functions/api/auth/login.js");
 
 const GOOGLE = { GOOGLE_CLIENT_ID: "cliente-id.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "cliente-segredo" };
 
-const startLogin = async (env, next) => {
-  const response = await start({ request: get(`/api/auth/google${next ? `?next=${encodeURIComponent(next)}` : ""}`), env });
+const startLogin = async (env, next, ref = "") => {
+  const query = new URLSearchParams();
+  if (next) query.set("next", next);
+  if (ref) query.set("ref", ref);
+  const suffix = query.toString() ? `?${query}` : "";
+  const response = await start({ request: get(`/api/auth/google${suffix}`), env });
   const location = new URL(response.headers.get("location"), "https://mellimax.shop");
   return { response, location, state: location.searchParams.get("state"), ticket: pickCookie(response, "mm_oauth")?.split(";")[0] };
 };
@@ -151,4 +155,19 @@ test("nome curto do Google cai para o usuário do e-mail", async () => {
   const { response } = await finish(env, state, ticket, { sub: "777", email: "cao@exemplo.com", name: "C" });
   assert.equal(response.status, 302);
   assert.equal((await env.DB.prepare("SELECT name FROM users WHERE google_id = ?").bind("777").first()).name, "cao");
+});
+
+test("cadastro Google aberto por um link de indicação registra quem indicou", async () => {
+  const env = setup(GOOGLE);
+  await env.DB.prepare("INSERT INTO users (email, name, referral_code) VALUES ('dono@exemplo.com', 'Dono da Indicação', 'abcd2345')").run();
+  const owner = (await env.DB.prepare("SELECT id FROM users WHERE referral_code = 'abcd2345'").first()).id;
+
+  const valid = await startLogin(env, "/faq", " ABCD2345 ");
+  const { response } = await finish(env, valid.state, valid.ticket, { sub: "888", email: "indicado@exemplo.com", name: "Indicado" });
+  assert.equal(response.headers.get("location"), "/faq");
+  assert.equal((await env.DB.prepare("SELECT referred_by_user_id AS ref FROM users WHERE google_id = ?").bind("888").first()).ref, owner);
+
+  const invalid = await startLogin(env, "/faq", "nao-existe");
+  await finish(env, invalid.state, invalid.ticket, { sub: "889", email: "outro@exemplo.com", name: "Outro" });
+  assert.equal((await env.DB.prepare("SELECT referred_by_user_id AS ref FROM users WHERE google_id = ?").bind("889").first()).ref, null);
 });

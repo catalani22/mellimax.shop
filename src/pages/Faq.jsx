@@ -30,9 +30,11 @@ const FAQ = [
   {
     q: "Como funciona o programa Genius (compartilhar e ganhar desconto)?",
     a: [
-      "Na página de qualquer produto, clique em “Compartilhar e ganhe desconto Genius” para copiar um link com seu código de indicação.",
-      "Quando alguém compra pelo seu link, você acumula desconto para usar na próxima compra.",
-      "O acompanhamento dos descontos fica na Área do Cliente (em breve).",
+      "Entre na sua conta e use o botão “Compartilhar e ganhe desconto Genius” em qualquer produto: o link sai com o seu código de indicação.",
+      "Cada compartilhamento por WhatsApp, Facebook, X, Telegram ou pelo menu do aparelho conta uma vez por rede e por produto. Com 3 compartilhamentos validados, ou com a sua primeira compra aprovada, você libera um cupom pessoal de 10% OFF.",
+      "Com 2 compras aprovadas (mais os 3 compartilhamentos) ou 1 indicado que comprou, o cupom sobe para 15% OFF. Com 5 compras aprovadas (mais os 3 compartilhamentos) ou 3 indicados que compraram, ele vira VIP de 20% OFF.",
+      "Os cupons são pessoais, ficam vinculados ao seu CPF, valem para 1 compra e somam com os 5% do Pix ou Cripto. Quem compra pelo seu link não paga nada a mais: o desconto sai da loja.",
+      "Acompanhe seus cupons, cliques e indicações em Minha conta › Cupons Genius.",
     ],
   },
   {

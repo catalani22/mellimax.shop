@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS users (
   genius_level INTEGER NOT NULL DEFAULT 0 CHECK (genius_level BETWEEN 0 AND 3),
   genius_expires_at TEXT,
   referral_code TEXT NOT NULL UNIQUE,
+  referred_by_user_id INTEGER REFERENCES users(id),
+  referral_clicks INTEGER NOT NULL DEFAULT 0,
   phone TEXT NOT NULL DEFAULT '',
   birth_date TEXT NOT NULL DEFAULT '',
   address_json TEXT NOT NULL DEFAULT '{}',
@@ -45,6 +47,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE INDEX IF NOT EXISTS idx_users_cpf ON users(cpf);
 CREATE INDEX IF NOT EXISTS idx_users_genius ON users(genius_level, genius_expires_at);
+CREATE INDEX IF NOT EXISTS idx_users_referred_by ON users(referred_by_user_id);
 
 CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -55,6 +58,7 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_id TEXT,
   subtotal_brl REAL NOT NULL DEFAULT 0,
   discount_genius_brl REAL NOT NULL DEFAULT 0,
+  coupon_code TEXT NOT NULL DEFAULT '',
   discount_pix_brl REAL NOT NULL DEFAULT 0,
   total_brl REAL NOT NULL DEFAULT 0,
   shipping_address_json TEXT NOT NULL DEFAULT '{}',
@@ -94,25 +98,42 @@ CREATE TABLE IF NOT EXISTS coupons_genius (
   max_uses INTEGER NOT NULL DEFAULT 1 CHECK (max_uses >= 1),
   expires_at TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  used_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_coupons_user ON coupons_genius(user_id, active);
 CREATE INDEX IF NOT EXISTS idx_coupons_cpf ON coupons_genius(cpf);
 CREATE INDEX IF NOT EXISTS idx_coupons_active_expires ON coupons_genius(active, expires_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_coupons_one_active ON coupons_genius(user_id) WHERE active = 1;
 
 CREATE TABLE IF NOT EXISTS shares (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  networks TEXT NOT NULL DEFAULT '',
+  validated INTEGER NOT NULL DEFAULT 0,
   clicks INTEGER NOT NULL DEFAULT 0,
   conversions INTEGER NOT NULL DEFAULT 0,
+  last_shared_at TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE(user_id, product_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_shares_product ON shares(product_id);
 CREATE INDEX IF NOT EXISTS idx_shares_user ON shares(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS referral_clicks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  click_key TEXT NOT NULL,
+  ip_key TEXT NOT NULL DEFAULT '',
+  owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_referral_clicks_key ON referral_clicks(click_key, created_at);
+CREATE INDEX IF NOT EXISTS idx_referral_clicks_ip ON referral_clicks(ip_key, created_at);
+CREATE INDEX IF NOT EXISTS idx_referral_clicks_created ON referral_clicks(created_at);
 
 CREATE TABLE IF NOT EXISTS banners (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

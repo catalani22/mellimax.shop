@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import AddressFields from "../components/AddressFields";
+import AuthForm, { Field } from "../components/AuthForm";
+import GeniusPanel from "../components/GeniusPanel";
 import Toast from "../components/Toast";
 import { emptyAddress, hasAddress } from "../lib/address";
 import { useAuth } from "../lib/auth";
 import { formatCep, formatCpf, formatPhone, isValidCpf, onlyDigits } from "../lib/documents";
-import { ERROR, INPUT, LABEL, PRIMARY } from "../lib/formStyles";
+import { ERROR, INPUT, PRIMARY } from "../lib/formStyles";
 import { STORE } from "../lib/store";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 
@@ -15,27 +17,11 @@ const TABS = [
   { id: "pedidos", label: "Meus pedidos" },
 ];
 const REQUIRED_ADDRESS = ["cep", "street", "number", "neighborhood", "city", "state"];
-const GOOGLE_ERRORS = {
-  indisponivel: "O login pelo Google ainda não está disponível nesta loja. Entre com e-mail e senha.",
-  state: "A confirmação do Google expirou ou é inválida. Tente de novo.",
-  unverified: "Confirme seu e-mail no Google antes de continuar.",
-  falha: "Não foi possível entrar com o Google. Tente novamente.",
-};
 const firstName = (name) => String(name ?? "").trim().split(/\s+/)[0] || "cliente";
 const today = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
-
-function Field({ label, hint, className = "", children }) {
-  return (
-    <label className={`block ${className}`}>
-      <span className={LABEL}>{label}</span>
-      {children}
-      {hint && <span className="mt-1 block text-xs text-gray-500">{hint}</span>}
-    </label>
-  );
-}
 
 export default function Account() {
   useDocumentMeta("Minha conta", "Acesse sua conta MeLLi Max Shop para ver seus dados, endereço, cupons Genius e pedidos.", {
@@ -53,149 +39,15 @@ export default function Account() {
 }
 
 function AuthPanel() {
-  const { login, register } = useAuth();
-  const [params] = useSearchParams();
-  const [mode, setMode] = useState("login");
-  const [google, setGoogle] = useState(false);
-  const [cpf, setCpf] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const googleError = GOOGLE_ERRORS[params.get("erro")?.replace(/^google_/, "")];
-
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/auth/config", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((data) => {
-        if (alive) setGoogle(Boolean(data.google));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const submit = async (event) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const password = String(form.get("password") ?? "");
-    setError("");
-    if (mode === "register" && !isValidCpf(cpf)) {
-      setError("Informe um CPF válido.");
-      return;
-    }
-    if (mode === "register" && password !== form.get("confirm")) {
-      setError("As senhas não conferem.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const payload = { email: String(form.get("email") ?? ""), password };
-      await (mode === "login" ? login : register)(mode === "login" ? payload : { ...payload, name: String(form.get("name") ?? ""), cpf });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <div className="mx-auto max-w-md">
       <h1 className="text-3xl font-black text-azul-marinho">Minha conta</h1>
       <p className="mt-2 leading-relaxed text-azul-logo">
         Entre para acompanhar pedidos, cupons Genius e seus dados de entrega.
       </p>
-
-      <div role="tablist" aria-label="Entrar ou criar conta" className="mt-6 grid grid-cols-2 gap-1 rounded-lg bg-white p-1 ring-1 ring-black/5">
-        {[
-          ["login", "Entrar"],
-          ["register", "Criar conta"],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            id={`tab-${id}`}
-            type="button"
-            role="tab"
-            aria-selected={mode === id}
-            onClick={() => {
-              setMode(id);
-              setCpf("");
-              setError("");
-            }}
-            className={`rounded-md px-4 py-2 text-sm font-bold transition ${
-              mode === id ? "bg-azul-vibrante text-white shadow-sm" : "text-azul-logo hover:bg-black/5"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="mt-6">
+        <AuthForm />
       </div>
-
-      {googleError && (
-        <p role="alert" className={`${ERROR} mt-4`}>
-          {googleError}
-        </p>
-      )}
-
-      {google && (
-        <a
-          href="/api/auth/google"
-          className="mt-4 flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-3 text-sm font-bold text-azul-logo transition hover:bg-gray-50"
-        >
-          Entrar com Google
-        </a>
-      )}
-      {google && <p className="my-3 text-center text-xs font-semibold uppercase tracking-wide text-gray-500">ou com e-mail e senha</p>}
-
-      <form key={mode} onSubmit={submit} noValidate className="mt-4 space-y-4">
-        {mode === "register" && (
-          <Field label="Nome completo">
-            <input name="name" autoComplete="name" maxLength={120} className={INPUT} required />
-          </Field>
-        )}
-        <Field label="E-mail">
-          <input name="email" type="email" inputMode="email" autoComplete="email" maxLength={254} className={INPUT} required />
-        </Field>
-        {mode === "register" && (
-          <Field label="CPF" hint="Identifica seus cupons Genius e seus pedidos.">
-            <input
-              name="cpf"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="000.000.000-00"
-              maxLength={14}
-              value={cpf}
-              onChange={(event) => setCpf(formatCpf(event.target.value))}
-              className={INPUT}
-              required
-            />
-          </Field>
-        )}
-        <Field label="Senha">
-          <input
-            name="password"
-            type="password"
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            className={INPUT}
-            required
-            minLength={8}
-            maxLength={128}
-          />
-        </Field>
-        {mode === "register" && (
-          <Field label="Confirmar senha">
-            <input name="confirm" type="password" autoComplete="new-password" className={INPUT} required minLength={8} maxLength={128} />
-          </Field>
-        )}
-        {error && (
-          <p role="alert" className={ERROR}>
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={busy} className={`${PRIMARY} w-full`}>
-          {busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta"}
-        </button>
-      </form>
       <p className="mt-4 text-xs leading-relaxed text-azul-logo">
         Seus dados são usados apenas para entregas, pedidos e o programa Genius. Dúvidas? Escreva para{" "}
         <a href={`mailto:${STORE.supportEmail}`} className="font-semibold text-azul-vibrante hover:underline">
@@ -294,13 +146,7 @@ function Dashboard() {
 
       <div id="account-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="mt-6">
         {tab === "dados" && <ProfileForm user={user} onSaved={(message) => setToast({ id: Date.now(), message })} />}
-        {tab === "genius" && (
-          <ComingSoon title="Cupons Genius" text="Compartilhe produtos com o seu link e acumule descontos de 10%, 15% e 20% para a próxima compra, vinculados ao seu CPF. Seus cupons e o seu link vão aparecer aqui.">
-            <Link to="/faq" className="mt-4 inline-block text-sm font-semibold text-azul-vibrante hover:underline">
-              Como funciona o programa Genius
-            </Link>
-          </ComingSoon>
-        )}
+        {tab === "genius" && <GeniusPanel />}
         {tab === "pedidos" && (
           <ComingSoon title="Meus pedidos" text="Seus pedidos, códigos de rastreio e chamados de suporte vão aparecer aqui depois da primeira compra.">
             <Link to="/" className="mt-4 inline-block text-sm font-semibold text-azul-vibrante hover:underline">

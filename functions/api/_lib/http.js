@@ -49,12 +49,17 @@ function assertSameOrigin(request) {
   if (origin && origin !== new URL(request.url).origin) throw new ApiError(403, "Origem não permitida.");
 }
 
+const missingDatabase = () => {
+  throw new ApiError(503, "Recurso temporariamente indisponível. Tente novamente em instantes.");
+};
+const NO_DATABASE = { prepare: missingDatabase, batch: missingDatabase };
+
 export const handle =
   (fn) =>
   async (context) => {
     try {
       assertSameOrigin(context.request);
-      return await fn(context);
+      return await fn(context.env?.DB ? context : { ...context, env: { ...context.env, DB: NO_DATABASE } });
     } catch (error) {
       if (error instanceof ApiError) return json({ error: error.message }, error.status, error.headers);
       console.error(error?.stack || error);
