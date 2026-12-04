@@ -2,8 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DISCOUNTS,
-  RULES,
+  KEEP,
+  REACH,
   geniusLevel,
+  keepLevel,
+  keepProgress,
   levelOfDiscount,
   nextLevel,
   normalizeCoupon,
@@ -33,30 +36,61 @@ test("nível Genius segue as regras de compartilhamentos, compras e indicações
   ];
   for (const [stats, level] of cases) assert.equal(geniusLevel(stats), level, JSON.stringify(stats));
   assert.equal(geniusLevel({ shares: "3", purchases: "1" }), 1);
-  assert.deepEqual(RULES, { sharesRequired: 3, purchases: { 1: 1, 2: 2, 3: 5 }, referrals: { 1: 0, 2: 1, 3: 3 } });
+  assert.deepEqual(REACH, {
+    1: { purchases: 1, shares: 3, sharesAlone: true, purchasesNeedShares: false, referrals: 0 },
+    2: { purchases: 2, shares: 3, sharesAlone: false, purchasesNeedShares: true, referrals: 1 },
+    3: { purchases: 5, shares: 3, sharesAlone: false, purchasesNeedShares: true, referrals: 3 },
+  });
   assert.deepEqual(DISCOUNTS, { 1: 10, 2: 15, 3: 20 });
   assert.equal(levelOfDiscount(10), 1);
   assert.equal(levelOfDiscount(20), 3);
   assert.equal(levelOfDiscount(12), 0);
 });
 
-test("próximo nível informa o que falta", () => {
+test("manutenção é mais fácil que o caminho para alcançar", () => {
+  assert.deepEqual(KEEP, {
+    1: { purchases: 1, shares: 1, sharesAlone: true, purchasesNeedShares: false, referrals: 0 },
+    2: { purchases: 1, shares: 1, sharesAlone: false, purchasesNeedShares: true, referrals: 1 },
+    3: { purchases: 2, shares: 1, sharesAlone: false, purchasesNeedShares: true, referrals: 2 },
+  });
+  assert.equal(keepLevel(1, { shares: 1 }), true);
+  assert.equal(keepLevel(1, { purchases: 1 }), true);
+  assert.equal(keepLevel(1, {}), false);
+  assert.equal(keepLevel(1, { referrals: 9 }), false, "indicação sozinha não mantém o nível 1");
+  assert.equal(keepLevel(2, { purchases: 1, shares: 1 }), true);
+  assert.equal(keepLevel(2, { purchases: 3 }), false, "nível 2 exige compartilhamento junto com as compras");
+  assert.equal(keepLevel(2, { referrals: 1 }), true);
+  assert.equal(keepLevel(3, { purchases: 2, shares: 1 }), true);
+  assert.equal(keepLevel(3, { purchases: 1, shares: 9 }), false);
+  assert.equal(keepLevel(3, { referrals: 1 }), false);
+  assert.equal(keepLevel(3, { referrals: 2 }), true);
+  assert.equal(keepLevel(0, { purchases: 9, shares: 9 }), false);
+});
+
+test("próximo nível e manutenção informam o que falta", () => {
   assert.deepEqual(nextLevel(0, { shares: 1, purchases: 0, referrals: 0 }), {
     level: 1,
     discount: 10,
     shares: { have: 1, need: 3 },
-    purchases: { have: 0, need: 1 },
+    purchases: { have: 0, need: 1, needsShares: false },
     referrals: { have: 0, need: 0 },
   });
   assert.deepEqual(nextLevel(1, { shares: 3, purchases: 1, referrals: 0 }), {
     level: 2,
     discount: 15,
     shares: { have: 3, need: 3 },
-    purchases: { have: 1, need: 2 },
+    purchases: { have: 1, need: 2, needsShares: true },
     referrals: { have: 0, need: 1 },
   });
   assert.equal(nextLevel(2, {}).purchases.need, 5);
   assert.equal(nextLevel(3, {}), null);
+  assert.deepEqual(keepProgress(2, { shares: 0, purchases: 1, referrals: 0 }), {
+    level: 2,
+    shares: { have: 0, need: 1 },
+    purchases: { have: 1, need: 1, needsShares: true },
+    referrals: { have: 0, need: 1 },
+  });
+  assert.equal(keepProgress(0, {}), null);
 });
 
 test("preço: cupom Genius soma com Pix ou Cripto sem erro de arredondamento", () => {

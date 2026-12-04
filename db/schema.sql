@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS users (
   google_id TEXT UNIQUE,
   genius_level INTEGER NOT NULL DEFAULT 0 CHECK (genius_level BETWEEN 0 AND 3),
   genius_expires_at TEXT,
+  genius_since TEXT,
+  genius_granted_at TEXT,
   referral_code TEXT NOT NULL UNIQUE,
   referred_by_user_id INTEGER REFERENCES users(id),
   referral_clicks INTEGER NOT NULL DEFAULT 0,
@@ -59,6 +61,7 @@ CREATE TABLE IF NOT EXISTS orders (
   subtotal_brl REAL NOT NULL DEFAULT 0,
   discount_genius_brl REAL NOT NULL DEFAULT 0,
   coupon_code TEXT NOT NULL DEFAULT '',
+  paid_at TEXT,
   discount_pix_brl REAL NOT NULL DEFAULT 0,
   total_brl REAL NOT NULL DEFAULT 0,
   shipping_address_json TEXT NOT NULL DEFAULT '{}',
@@ -134,6 +137,34 @@ CREATE TABLE IF NOT EXISTS referral_clicks (
 CREATE INDEX IF NOT EXISTS idx_referral_clicks_key ON referral_clicks(click_key, created_at);
 CREATE INDEX IF NOT EXISTS idx_referral_clicks_ip ON referral_clicks(ip_key, created_at);
 CREATE INDEX IF NOT EXISTS idx_referral_clicks_created ON referral_clicks(created_at);
+
+CREATE TABLE IF NOT EXISTS share_flows (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  network TEXT NOT NULL,
+  token TEXT NOT NULL UNIQUE,
+  ip_key TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'validated', 'duplicate', 'expired')),
+  started_at TEXT NOT NULL,
+  completed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_share_flows_user ON share_flows(user_id, started_at);
+CREATE INDEX IF NOT EXISTS idx_share_flows_user_status ON share_flows(user_id, status, completed_at);
+
+CREATE TABLE IF NOT EXISTS coupon_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  coupon_code TEXT NOT NULL DEFAULT '',
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_coupon_events_user ON coupon_events(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_coupon_events_coupon ON coupon_events(coupon_code, created_at);
 
 CREATE TABLE IF NOT EXISTS banners (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

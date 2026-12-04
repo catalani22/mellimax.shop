@@ -80,13 +80,19 @@ O projeto `mellimax-shop` no Cloudflare Pages está conectado ao GitHub. Cada pu
 
 ## Programa Genius
 
-Regras em `src/lib/geniusRules.js` (compartilhadas entre o site e as Functions):
+Regras em `src/lib/geniusRules.js` (compartilhadas entre o site e as Functions).
 
 - Nível 1, 10% OFF: 1 compra aprovada ou 3 compartilhamentos validados.
-- Nível 2, 15% OFF: 2 compras aprovadas com os 3 compartilhamentos, ou 1 indicação convertida.
-- Nível 3 (VIP), 20% OFF: 5 compras aprovadas com os 3 compartilhamentos, ou 3 indicações convertidas.
-- Compra aprovada é `orders.status` em `paid`, `shipped` ou `delivered`. Compartilhamento validado é um clique em rede social (WhatsApp, Facebook, X, Telegram ou o menu do aparelho) por usuário logado, contado uma vez por rede e por produto; não há como confirmar no site da rede se a publicação aconteceu. Indicação convertida é um cadastro feito por `?ref=` que tem compra aprovada.
-- Um cupom ativo por conta. Ao subir de nível, o cupom anterior não usado é substituído. O nível alcançado não volta.
-- O desconto é cumulativo com Pix e Cripto: `priceBreakdown()` aplica o cupom sobre o subtotal e os 5% do pagamento sobre o que sobrou, sempre em centavos.
+- Nível 2, 15% OFF: 2 compras aprovadas com 3 compartilhamentos validados, ou 1 indicação convertida.
+- Nível 3 (VIP), 20% OFF: 5 compras aprovadas com 3 compartilhamentos validados, ou 3 indicações convertidas.
+- Cada nível vale 12 meses a partir do dia em que foi alcançado, com desconto em todas as compras do período. Ao subir de nível, o cupom anterior é trocado pelo novo.
+- Para manter o nível por mais 12 meses, contando só o que foi feito depois de alcançá-lo: Nível 1, 1 compra ou 1 compartilhamento; Nível 2, 1 compra com 1 compartilhamento, ou 1 indicação convertida; VIP, 2 compras com 1 compartilhamento, ou 2 indicações convertidas. Sem a manutenção, nível e cupom expiram juntos.
+- Compra aprovada é `orders.status` em `paid`, `shipped` ou `delivered` com `paid_at` preenchido. Indicação convertida é um cadastro feito por `?ref=` que tem compra aprovada.
+- Compartilhamento validado é a conclusão do nosso próprio fluxo, sem integrar com a rede social: o usuário logado clica na rede na página do produto (o clique abre a rede) e a conclusão só é aceita `SHARE_MIN_SECONDS` depois (padrão 12) e até 24 horas depois. Cada rede conta uma vez por produto, um novo fluxo só começa depois da espera do anterior e há teto de 30 fluxos por conta a cada 24 horas.
+- Um cupom ativo por conta, vinculado à conta e ao CPF, com o percentual e a validade do nível. Não acumula com outro cupom. O desconto soma com Pix e Cripto: `priceBreakdown()` aplica o cupom sobre o subtotal e os 5% do pagamento sobre o que sobrou, sempre em centavos.
 
-Endpoints em `functions/api/genius/`: `POST /track-click` (público; 1 clique por IP, aparelho e código a cada 24 h, teto de 50 por IP por dia), `POST /share`, `GET /summary` e `POST /validate-coupon` (estes três exigem login). `validate-coupon` não gasta o cupom: ele só é usado quando o pagamento é confirmado, por meio de `burnCoupon()` em `functions/api/_lib/genius.js`.
+Endpoints em `functions/api/genius/`: `POST /track-click` (público; 1 clique por IP, aparelho e código a cada 24 h, teto de 50 por IP por dia), `POST /share` (inicia o fluxo), `POST /share/complete` (conclui), `GET /summary` e `POST /validate-coupon`; estes quatro exigem login. `validate-coupon` não gasta o cupom: cada pedido pago registra um uso por meio de `burnCoupon()` em `functions/api/_lib/genius.js`.
+
+Registro para auditoria: `share_flows` guarda o início e a conclusão de cada compartilhamento; `coupon_events` guarda emissão, renovação, substituição, validação, uso e expiração de cupons.
+
+`SHARE_MIN_SECONDS` é opcional. Em produção fica o padrão de 12 segundos; os testes e2e usam 2.

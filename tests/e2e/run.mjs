@@ -54,7 +54,7 @@ async function startServer() {
   for (let i = 0; i < 20 && !(await portFree()); i++) await sleep(250);
   const child = spawn(
     "npx",
-    ["wrangler", "pages", "dev", "dist", "--d1", "DB=mellimax-shop-db", "--persist-to", STATE, "--port", String(PORT), "--ip", "127.0.0.1"],
+    ["wrangler", "pages", "dev", "dist", "--d1", "DB=mellimax-shop-db", "--persist-to", STATE, "--binding", "SHARE_MIN_SECONDS=2", "--port", String(PORT), "--ip", "127.0.0.1"],
     { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], detached: true },
   );
   let log = "";

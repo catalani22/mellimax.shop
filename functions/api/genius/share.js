@@ -1,5 +1,5 @@
 import { ApiError, isThrottled, limitKey, pruneAttempts, recordAttempt, requireSecret, requireUser } from "../_lib/auth.js";
-import { RULES, couponView, nextLevel, recordShare, syncGenius } from "../_lib/genius.js";
+import { shareSettings, startShareFlow } from "../_lib/genius.js";
 import { handle, json, readJson } from "../_lib/http.js";
 
 const SHARE_WINDOW_MINUTES = 10;
@@ -17,17 +17,7 @@ export const onRequestPost = handle(async ({ request, env }) => {
   if (await isThrottled(env.DB, key, SHARE_WINDOW_MINUTES, SHARE_MAX_PER_WINDOW)) {
     throw new ApiError(429, "Muitas ações em pouco tempo. Aguarde alguns minutos e tente novamente.");
   }
-  const counted = await recordShare(env.DB, user.id, productId, network);
+  const flow = await startShareFlow(env.DB, user.id, productId, network, { minSeconds: shareSettings(env).minSeconds, ipKey: await limitKey(secret, request, "share-ip") });
   await env.DB.batch([recordAttempt(env.DB, key), pruneAttempts(env.DB)]);
-
-  const { stats, level, active, issued } = await syncGenius(env.DB, user.id);
-  return json({
-    counted,
-    level,
-    shares: stats.shares,
-    required: RULES.sharesRequired,
-    coupon: active ? couponView(active) : null,
-    newCoupon: issued ? couponView(issued) : null,
-    next: nextLevel(level, stats),
-  });
+  return json({ ticket: flow.token, waitSeconds: flow.waitSeconds });
 });

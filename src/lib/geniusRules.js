@@ -4,31 +4,56 @@ export const RULES = {
   referrals: { 1: 0, 2: 1, 3: 3 },
 };
 
+export const REACH = {
+  1: { purchases: 1, shares: 3, sharesAlone: true, purchasesNeedShares: false, referrals: 0 },
+  2: { purchases: 2, shares: 3, sharesAlone: false, purchasesNeedShares: true, referrals: 1 },
+  3: { purchases: 5, shares: 3, sharesAlone: false, purchasesNeedShares: true, referrals: 3 },
+};
+
+export const KEEP = {
+  1: { purchases: 1, shares: 1, sharesAlone: true, purchasesNeedShares: false, referrals: 0 },
+  2: { purchases: 1, shares: 1, sharesAlone: false, purchasesNeedShares: true, referrals: 1 },
+  3: { purchases: 2, shares: 1, sharesAlone: false, purchasesNeedShares: true, referrals: 2 },
+};
+
+export const LEVEL_VALIDITY_MONTHS = 12;
+export const SHARE_MIN_SECONDS = 12;
+export const SHARE_MAX_HOURS = 24;
+
 export const DISCOUNTS = { 1: 10, 2: 15, 3: 20 };
 export const PAYMENT_DISCOUNTS = { card: 0, pix: 5, crypto: 5 };
 export const GENIUS_NETWORKS = ["whatsapp", "facebook", "x", "telegram", "share"];
 export const REFERRAL_PATTERN = /^[a-hjkmnp-z2-9]{8}$/;
-export const COUPON_VALIDITY = "+10 years";
 
-export function geniusLevel({ shares = 0, purchases = 0, referrals = 0 } = {}) {
-  const shared = shares >= RULES.sharesRequired;
-  if (referrals >= RULES.referrals[3] || (shared && purchases >= RULES.purchases[3])) return 3;
-  if (referrals >= RULES.referrals[2] || (shared && purchases >= RULES.purchases[2])) return 2;
-  if (purchases >= RULES.purchases[1] || shared) return 1;
+export function meets(rule, { shares = 0, purchases = 0, referrals = 0 } = {}) {
+  if (rule.referrals > 0 && referrals >= rule.referrals) return true;
+  if (rule.sharesAlone && shares >= rule.shares) return true;
+  if (purchases < rule.purchases) return false;
+  return !rule.purchasesNeedShares || shares >= rule.shares;
+}
+
+export function geniusLevel(stats) {
+  for (const level of [3, 2, 1]) if (meets(REACH[level], stats)) return level;
   return 0;
 }
+
+export const keepLevel = (level, stats) => level > 0 && meets(KEEP[level], stats);
+
+const progress = (rule, stats) => ({
+  shares: { have: stats.shares, need: rule.shares },
+  purchases: { have: stats.purchases, need: rule.purchases, needsShares: rule.purchasesNeedShares },
+  referrals: { have: stats.referrals, need: rule.referrals },
+});
 
 export function nextLevel(level, stats) {
   const current = level ?? 0;
   if (current >= 3) return null;
   const target = current + 1;
-  return {
-    level: target,
-    discount: DISCOUNTS[target],
-    shares: { have: stats.shares, need: RULES.sharesRequired },
-    purchases: { have: stats.purchases, need: RULES.purchases[target] },
-    referrals: { have: stats.referrals, need: RULES.referrals[target] },
-  };
+  return { level: target, discount: DISCOUNTS[target], ...progress(REACH[target], stats) };
+}
+
+export function keepProgress(level, stats) {
+  return level > 0 ? { level, ...progress(KEEP[level], stats) } : null;
 }
 
 const toCents = (value) => Math.round((Number(value) || 0) * 100);

@@ -237,7 +237,7 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 | 1 a 5 | Concluída | `6c07abe` | Sprint 1; deploy Cloudflare/Dynadot pendente |
 | 5B | Concluída | `5e48545` | Pendências pontuais absorvidas na Fatia 6 |
 | 6 | Código em produção; login e conta dependem do D1 remoto | `a878f21` | Veja "Itens que dependem do dono" |
-| 7 | Código em produção; depende do D1 remoto | commit "feat: programa genius, rastreio ref e cupons por cpf (fatia 7)" | Interpretações a confirmar no registro |
+| 7 | Código em produção; depende do D1 remoto | dois commits de 04/12, listados no registro | Regras confirmadas pelo dono em 04/12; manutenção a confirmar |
 | 8 a 15 | Não iniciada | — | — |
 
 ### Itens que dependem do dono
@@ -247,13 +247,21 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 - [x] `AUTH_SECRET` gravado nas variáveis do Cloudflare Pages em 04/12, com cópia guardada em arquivo local fora do repositório. Não trocar: invalida sessões e senhas.
 - [x] Limite de CPU do hash de senha: medido na borda em 04/12, PBKDF2 com 100.000 iterações usa cerca de 18 a 21 ms de CPU e passa; um teste com 1 bilhão de iterações de laço também passou, então a conta não está no limite de 10 ms do plano Free. O runtime recusa mais de 100.000 iterações.
 - [ ] D1 remoto: o token atual não tem permissão de D1 (a API responde 401). Criar o banco `mellimax-shop-db` no painel e informar o `database_id`, ou dar a permissão "D1: Edit" ao token. Sem o banco, login, conta e Genius respondem 503 em produção.
-- [ ] Confirmar as seis interpretações da Fatia 7 listadas no registro.
+- [ ] Confirmar os requisitos de manutenção de cada nível (escolhidos na revisão da Fatia 7 como mais fáceis que o caminho para alcançar) e o tempo de 12 segundos do fluxo de compartilhamento.
 - [ ] Decidir o destino de "Mini Câmera Digital Infantil com Capa de Silicone": na fonte ela está em quarentena (`motivo_risco_politica_ml`: "Política ML / ANVISA / Fotos"), portanto continua inativa e fora do feed mesmo isenta da regra `FEED_EXCLUDE`.
 - [ ] Escolher o provedor de e-mail transacional: sem ele não há recuperação de senha nem confirmação de e-mail no cadastro.
 - [ ] Confirmar o texto jurídico de `/trocas`.
 - [ ] Contas/credenciais para as Fatias 9, 10 e 11: Mercado Pago, NOWPayments e Google Merchant Center.
 - [ ] Localização da base de produtos China (Fatia 13) e das chaves do Groq (Fatia 14).
 - [ ] Reenviar o prompt da Fatia 15 (a mensagem foi cortada nesse ponto).
+
+### Decisões do dono em 04/12 (implementadas na revisão da Fatia 7)
+
+1. Compartilhamento validado é a conclusão do nosso próprio fluxo, sem integrar com a rede social: o clique final é nosso, um tempo mínimo depois dele separa quem concluiu de quem fingiu, e não vemos a publicação nem o alcance na rede.
+2. Cupons não acumulam entre si. São individuais e intransferíveis.
+3. Nível não é perpétuo: cada nível vale 12 meses a partir do dia em que foi alcançado, com o desconto em tudo nesse período. Para manter, há uma manutenção mais fácil que o caminho para alcançar.
+4. Anti-fraude: nenhum benefício além do definido (20% é 20%); nada circula ou vira permanente; os fluxos completos de compartilhamento ficam registrados.
+5. Para 05/12: novo token com permissão "D1: Edit" (o atual será revogado), criar o banco remoto e iniciar a Fatia 8.
 
 ### Registro de execução
 
@@ -265,10 +273,12 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
   - Frontend: `/minha-conta` em bloco próprio carregado sob demanda (15 KB), com Entrar / Criar conta, botão do Google só quando configurado, abas "Meus dados e endereço", "Cupons Genius" (em breve, Fatia 7) e "Meus pedidos" (em breve, Fatia 10); CEP preenchido pelo ViaCEP; header com link "Área do Cliente" / primeiro nome, inclusive no celular; página com `noindex`.
   - Testes: 21 testes de API no Node (`npm test`, com D1 simulado) e 69 checagens no Chrome headless (`npm run test:e2e`), todos verdes. O harness antigo em `/tmp/opencode` foi perdido com a limpeza do `/tmp`; o novo mora em `tests/e2e/` e cobre só uma parte das 84 checagens da Fatia 5B (não refeitos: tempo dos slides do banner, botão de som, swipe da galeria e laço sazonal).
   - Não testado de verdade: login Google (só com respostas simuladas do Google) e os limites de CPU do Cloudflare.
-- **04/12/2026 — Fatia 7** (commit "feat: programa genius, rastreio ref e cupons por cpf (fatia 7)"):
+- **04/12/2026 — Fatia 7** (commits "feat: programa genius, rastreio ref e cupons por cpf (fatia 7)" e "feat: genius com validade de 12 meses, manutencao de nivel e fluxo temporizado (fatia 7)"):
   - Indicação: `?ref=CÓDIGO` fica guardado no navegador por 30 dias (o link mais recente vale) e sai da barra de endereço. A chegada pelo link dispara um único `POST /api/genius/track-click` por sessão de aba. O cadastro (e-mail ou Google) registra quem indicou.
-  - Banco: `users` ganhou `referred_by_user_id` e `referral_clicks`; `orders` ganhou `coupon_code`; `coupons_genius` ganhou `used_at` e um índice que garante um só cupom ativo por conta; `shares` passou a guardar as redes e a quantidade de compartilhamentos validados; nova tabela `referral_clicks`. Bancos criados na Fatia 6 recebem `db/migrations/0002_genius.sql`.
-  - API em `functions/api/genius/`: `track-click` (público), `share`, `summary` e `validate-coupon` (com login). Cupom de uso único, gasto só no pagamento (`burnCoupon`), calculado em centavos por cima do desconto de Pix/Cripto (`priceBreakdown`).
-  - Site: o botão "Compartilhar e ganhe desconto Genius" abre um login rápido para quem não tem conta e, depois de entrar, um diálogo com WhatsApp, Facebook, X, Telegram, copiar link e o menu do aparelho. A aba "Cupons Genius" da `/minha-conta` mostra nível, cupom, progresso, link de indicação, cliques, cadastros, indicações convertidas e os produtos compartilhados. FAQ atualizado. `_routes.json` faz só `/api/*` passar pelas Functions.
-  - Testes: 34 testes de API e regras no Node e 113 checagens no Chrome headless, todos verdes. Corrigido um erro da Fatia 6: o gerador de código de indicação podia incluir a letra "l", que o validador recusava.
-  - Interpretações que dependem de confirmação: (1) "Cadastro / 1ª compra" foi lido como "1ª compra aprovada", porque cadastro sozinho tornaria inútil a alternativa dos 3 compartilhamentos; (2) "2 compras com compartilhamentos validados" foi lido como "2 compras aprovadas e 3 compartilhamentos" (o texto deste plano dizia apenas "2 compras concluídas"); (3) "compartilhamento validado" é o clique registrado por usuário logado, uma vez por rede e por produto, sem como confirmar a publicação na rede; (4) ao subir de nível, o cupom anterior não usado é substituído, e o nível não volta; (5) o cupom vale para 1 compra, com validade de 10 anos (na prática, sem expiração); (6) "copiar link" não conta como compartilhamento.
+  - Regras: Nível 1 (10% OFF) com 1 compra aprovada ou 3 compartilhamentos validados; Nível 2 (15% OFF) com 2 compras aprovadas e 3 compartilhamentos, ou 1 indicação convertida; VIP (20% OFF) com 5 compras aprovadas e 3 compartilhamentos, ou 3 indicações convertidas. Cada nível vale 12 meses a partir do dia em que foi alcançado, com desconto em todas as compras do período. Para manter por mais 12 meses só conta o que foi feito depois de alcançar o nível: Nível 1, 1 compra ou 1 compartilhamento; Nível 2, 1 compra com 1 compartilhamento, ou 1 indicação convertida; VIP, 2 compras com 1 compartilhamento, ou 2 indicações convertidas. Sem manutenção, nível e cupom expiram juntos.
+  - Compartilhamento validado: o clique final (que abre a rede) inicia o fluxo, e a conclusão só é aceita 12 segundos depois e até 24 horas depois. Se o cliente fechar o diálogo, a validação acontece em segundo plano quando ele volta ao site. Cada rede conta uma vez por produto, um novo fluxo só começa depois da espera do anterior e há teto de 30 fluxos por conta a cada 24 horas.
+  - Cupom: um ativo por conta, vinculado à conta e ao CPF, com o percentual e a validade do nível. Não acumula com outro cupom e soma com os 5% do Pix/Cripto (`priceBreakdown`, em centavos). `validate-coupon` não gasta; cada pedido pago registra um uso (`burnCoupon`).
+  - Banco: `users` ganhou `referred_by_user_id`, `referral_clicks`, `genius_since` e `genius_granted_at`; `orders` ganhou `coupon_code` e `paid_at`; `coupons_genius` ganhou `used_at` e um índice que garante um só cupom ativo por conta; `shares` guarda as redes e a quantidade validada por produto; novas tabelas `referral_clicks`, `share_flows` (cada início e conclusão de compartilhamento) e `coupon_events` (emissão, renovação, substituição, validação, uso e expiração). Bancos criados na Fatia 6 recebem `db/migrations/0002_genius.sql` e `0003_genius_cycles.sql`.
+  - Site: o botão "Compartilhar e ganhe desconto Genius" abre um login rápido para quem não tem conta e, depois de entrar, um diálogo com WhatsApp, Facebook, X, Telegram, copiar link e o menu do aparelho, com contagem durante a espera. A aba "Cupons Genius" da `/minha-conta` mostra nível, validade, cupom, metas de manutenção e de progresso, link de indicação, cliques, cadastros, indicações convertidas e os produtos compartilhados. FAQ atualizado. `_routes.json` faz só `/api/*` passar pelas Functions.
+  - Testes: 37 testes de API e regras no Node e 118 checagens no Chrome headless, todos verdes. Corrigido um erro da Fatia 6: o gerador de código de indicação podia incluir a letra "l", que o validador recusava.
+  - A confirmar pelo dono: os requisitos de manutenção de cada nível e o tempo de 12 segundos do fluxo (dentro da faixa de 10 a 15 segundos sugerida por ele).

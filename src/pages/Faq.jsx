@@ -31,10 +31,11 @@ const FAQ = [
     q: "Como funciona o programa Genius (compartilhar e ganhar desconto)?",
     a: [
       "Entre na sua conta e use o botão “Compartilhar e ganhe desconto Genius” em qualquer produto: o link sai com o seu código de indicação.",
-      "Cada compartilhamento por WhatsApp, Facebook, X, Telegram ou pelo menu do aparelho conta uma vez por rede e por produto. Com 3 compartilhamentos validados, ou com a sua primeira compra aprovada, você libera um cupom pessoal de 10% OFF.",
-      "Com 2 compras aprovadas (mais os 3 compartilhamentos) ou 1 indicado que comprou, o cupom sobe para 15% OFF. Com 5 compras aprovadas (mais os 3 compartilhamentos) ou 3 indicados que compraram, ele vira VIP de 20% OFF.",
-      "Os cupons são pessoais, ficam vinculados ao seu CPF, valem para 1 compra e somam com os 5% do Pix ou Cripto. Quem compra pelo seu link não paga nada a mais: o desconto sai da loja.",
-      "Acompanhe seus cupons, cliques e indicações em Minha conta › Cupons Genius.",
+      "Cada compartilhamento por WhatsApp, Facebook, X, Telegram ou pelo menu do aparelho conta uma vez por rede e por produto. Ele é validado alguns segundos depois do clique, quando você conclui a publicação e volta ao site.",
+      "Nível 1 (10% OFF): 1 compra aprovada ou 3 compartilhamentos validados. Nível 2 (15% OFF): 2 compras aprovadas com 3 compartilhamentos validados, ou 1 indicado que comprou. Nível VIP (20% OFF): 5 compras aprovadas com 3 compartilhamentos validados, ou 3 indicados que compraram.",
+      "Cada nível vale 12 meses a partir do dia em que foi alcançado, com desconto em todas as compras desse período. Para manter por mais 12 meses: Nível 1, 1 compra ou 1 compartilhamento; Nível 2, 1 compra com 1 compartilhamento, ou 1 indicado que comprou; VIP, 2 compras com 1 compartilhamento, ou 2 indicados que compraram.",
+      "O cupom é pessoal, fica vinculado ao seu CPF, não acumula com outros cupons e soma com os 5% do Pix ou Cripto. Quem compra pelo seu link não paga nada a mais: o desconto sai da loja.",
+      "Acompanhe seus cupons, metas, cliques e indicações em Minha conta › Cupons Genius.",
     ],
   },
   {

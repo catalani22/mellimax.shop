@@ -1,10 +1,12 @@
 import { requireUser } from "../_lib/auth.js";
-import { DISCOUNTS, couponView, nextLevel, syncGenius } from "../_lib/genius.js";
+import { couponView, geniusTotals, nextLevel, syncGenius } from "../_lib/genius.js";
+import { keepProgress } from "../../../src/lib/geniusRules.js";
 import { handle, json } from "../_lib/http.js";
 
 export const onRequestGet = handle(async ({ request, env }) => {
   const user = await requireUser(env, request);
-  const { stats, level, coupons, active } = await syncGenius(env.DB, user.id);
+  const { stats, keepStats, level, expiresAt, since, clicks, coupons, active } = await syncGenius(env.DB, user.id);
+  const totals = await geniusTotals(env.DB, user.id);
   const shared = await env.DB
     .prepare(
       `SELECT s.product_id, s.networks, s.validated, s.clicks, p.slug, p.title
@@ -15,14 +17,18 @@ export const onRequestGet = handle(async ({ request, env }) => {
     .all();
   return json({
     level,
-    discountPercent: DISCOUNTS[level] ?? 0,
+    discountPercent: active ? Number(active.discount_pct) : 0,
+    validUntil: expiresAt,
+    since,
     shares: stats.shares,
     purchases: stats.purchases,
-    referrals: { registered: stats.referralsRegistered, converted: stats.referralsConverted },
-    clicks: stats.clicks,
+    referrals: { registered: totals.referralsRegistered, converted: totals.referralsConverted },
+    cycle: { shares: stats.shares, purchases: stats.purchases, referralsConverted: stats.referralsConverted },
+    clicks,
     referral: { code: user.referral_code, url: `${new URL(request.url).origin}/?ref=${user.referral_code}` },
     coupon: active ? couponView(active) : null,
     next: nextLevel(level, stats),
+    keep: keepProgress(level, keepStats),
     coupons: coupons.map(couponView),
     shared: (shared.results ?? []).map((row) => ({
       productId: row.product_id,

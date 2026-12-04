@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import Header from "./components/Header";
 import { AuthProvider } from "./lib/auth";
+import { flushPendingShares, installShareFlusher } from "./lib/genius";
 import { captureReferral, stripReferralParam, trackReferralClick } from "./lib/referral";
 import DepartmentBar from "./components/DepartmentBar";
 import Footer from "./components/Footer";
@@ -36,6 +37,8 @@ function PageLoader() {
 function ReferralTracker() {
   const { pathname, search } = useLocation();
   useEffect(() => {
+    installShareFlusher();
+    flushPendingShares({ force: true }).catch(() => {});
     const { code } = captureReferral(search);
     stripReferralParam();
     if (code) trackReferralClick();

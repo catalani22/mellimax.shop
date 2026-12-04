@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Modal from "./Modal";
 import { copyText } from "../lib/clipboard";
-import { NETWORK_LABELS, canNativeShare, nativeShare, openShare, referralLink, reportShare, socialNetworks } from "../lib/genius";
-import { RULES } from "../lib/geniusRules";
+import { formatDateShort } from "../lib/format";
+import { NETWORK_LABELS, canNativeShare, flushPendingShares, nativeShare, openShare, referralLink, socialNetworks, startShareFlow } from "../lib/genius";
 import { STORE } from "../lib/store";
 
 const BUTTON =
@@ -14,41 +14,63 @@ const TONES = {
 };
 
 const describe = (data) => {
-  if (data.newCoupon) return { tone: "ok", text: `Você liberou o cupom ${data.newCoupon.code} (${data.newCoupon.discountPercent}% OFF)! Ele já está em Minha conta › Cupons Genius.` };
-  if (!data.counted) return { tone: "info", text: "Esse compartilhamento já contou. Use outra rede ou outro produto para somar." };
-  if (data.coupon) return { tone: "ok", text: `Compartilhamento validado. Seu cupom ${data.coupon.code} (${data.coupon.discountPercent}% OFF) continua ativo.` };
-  const left = data.required - data.shares;
-  return { tone: "ok", text: `Compartilhamento validado: ${data.shares} de ${data.required}. Faltam ${left} para o cupom de 10% OFF.` };
+  const until = data.validUntil ? ` até ${formatDateShort(data.validUntil)}` : "";
+  if (data.newCoupon) return { tone: "ok", text: `Você liberou o cupom ${data.newCoupon.code} (${data.newCoupon.discountPercent}% OFF em todas as compras${until}). Veja em Minha conta › Cupons Genius.` };
+  if (!data.counted) return { tone: "info", text: "Esse compartilhamento já contou para este produto. Use outra rede ou outro produto para somar." };
+  if (data.coupon) return { tone: "ok", text: `Compartilhamento validado. Seu cupom ${data.coupon.code} (${data.coupon.discountPercent}% OFF) segue ativo${until}.` };
+  return { tone: "ok", text: `Compartilhamento validado: ${data.shares} de ${data.required} para o cupom de 10% OFF.` };
 };
 
 export default function ShareDialog({ open, onClose, code, product, onSynced }) {
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState("idle");
+  const [countdown, setCountdown] = useState(0);
+  const busy = phase !== "idle";
   const [message, setMessage] = useState(null);
   const url = referralLink(code, product?.path ?? "/");
   const text = product?.title ?? `${STORE.name} — ${STORE.tagline}`;
 
-  const report = async (network) => {
-    if (!product?.id) return;
-    setBusy(true);
-    try {
-      const data = await reportShare(product.id, network);
-      onSynced?.();
+  const finish = useCallback(async () => {
+    const results = await flushPendingShares({ force: true });
+    const data = results[results.length - 1];
+    setPhase("idle");
+    setCountdown(0);
+    if (data) {
       setMessage(describe(data));
-    } catch (error) {
-      setMessage({ tone: "error", text: error.message });
-    } finally {
-      setBusy(false);
+      onSynced?.();
     }
-  };
+  }, [onSynced]);
 
-  const share = (network) => {
+  useEffect(() => {
+    if (!open || phase !== "counting") return undefined;
+    if (countdown > 0) {
+      const timer = setTimeout(() => setCountdown((value) => value - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+    finish().catch(() => {
+      setPhase("idle");
+      setMessage({ tone: "info", text: "Sua conexão falhou. Validamos este compartilhamento quando você voltar ao site." });
+    });
+    return undefined;
+  }, [open, phase, countdown, finish]);
+
+  const share = async (network) => {
     openShare(network, { url, title: text });
-    report(network);
+    if (!product?.id) return;
+    setPhase("starting");
+    setMessage({ tone: "info", text: "Compartilhamento iniciado. Publique na rede e volte para este site." });
+    try {
+      const { waitSeconds } = await startShareFlow(product.id, network);
+      setCountdown(waitSeconds);
+      setPhase("counting");
+    } catch (error) {
+      setPhase("idle");
+      setMessage({ tone: "error", text: error.message });
+    }
   };
 
   const more = async () => {
     try {
-      if (await nativeShare({ url, title: STORE.name, text })) await report("share");
+      if (await nativeShare({ url, title: STORE.name, text })) await share("share");
     } catch {
       setMessage({ tone: "error", text: "Não foi possível abrir o menu de compartilhar." });
     }
@@ -57,7 +79,7 @@ export default function ShareDialog({ open, onClose, code, product, onSynced }) 
   const copy = async () =>
     setMessage({
       tone: "info",
-      text: (await copyText(url)) ? "Link copiado! Cole onde quiser. Quando alguém compra pelo seu link, você sobe de nível." : "Não foi possível copiar. Selecione o link acima e copie manualmente.",
+      text: (await copyText(url)) ? "Link copiado! Cole onde quiser. Copiar o link não conta como compartilhamento validado." : "Não foi possível copiar. Selecione o link acima e copie manualmente.",
     });
 
   const close = () => {
@@ -101,11 +123,12 @@ export default function ShareDialog({ open, onClose, code, product, onSynced }) 
 
       <p className="mt-3 text-xs leading-relaxed text-gray-500">
         {product
-          ? `Cada rede conta uma vez por produto. Com ${RULES.sharesRequired} compartilhamentos você libera um cupom pessoal de 10% OFF, vinculado ao seu CPF e válido para uma compra.`
+          ? "Cada rede conta uma vez por produto. A validação sai alguns segundos depois do clique, quando você conclui a publicação e volta ao site. Com 3 compartilhamentos você libera um cupom pessoal de 10% OFF por 12 meses."
           : "Quem entra e compra pelo seu link conta como indicação convertida e sobe o seu nível de desconto."}
       </p>
       <div role="status" aria-live="polite">
         {message && <p className={TONES[message.tone]}>{message.text}</p>}
+        {countdown > 0 && <p className="mt-2 text-xs font-semibold tabular-nums text-gray-500">Validando em {countdown}s…</p>}
       </div>
     </Modal>
   );

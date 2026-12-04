@@ -3,18 +3,24 @@ import { Link } from "react-router-dom";
 import ShareDialog from "./ShareDialog";
 import { copyText } from "../lib/clipboard";
 import { formatCpf } from "../lib/documents";
-import { formatBRL, formatDate } from "../lib/format";
+import { formatBRL, formatDateShort } from "../lib/format";
 import { NETWORK_LABELS, geniusSummary } from "../lib/genius";
-import { DISCOUNTS, RULES, priceBreakdown } from "../lib/geniusRules";
+import { DISCOUNTS, priceBreakdown } from "../lib/geniusRules";
 import { PRIMARY } from "../lib/formStyles";
 import { useAuth } from "../lib/auth";
 
 const LEVEL_NAMES = { 1: "Nível 1", 2: "Nível 2", 3: "Nível VIP" };
-const STATUS = { active: "Ativo", used: "Usado", replaced: "Substituído" };
+const STATUS = { active: "Ativo", used: "Usado", replaced: "Substituído", expired: "Expirado" };
 const CARD = "rounded-xl bg-white p-5 ring-1 ring-black/5 sm:p-6";
 const EXAMPLE = priceBreakdown(100, { couponPercent: 10, method: "pix" });
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const day = (stamp) => (stamp ? formatDateShort(stamp) : "");
+const nameOf = (level) => LEVEL_NAMES[level] ?? `Nível ${level}`;
+const describeRule = (rule) =>
+  rule.level === 1
+    ? `${plural(rule.purchases.need, "compra aprovada", "compras aprovadas")} ou ${plural(rule.shares.need, "compartilhamento validado", "compartilhamentos validados")}`
+    : `${plural(rule.purchases.need, "compra aprovada", "compras aprovadas")} com ${plural(rule.shares.need, "compartilhamento validado", "compartilhamentos validados")} ou ${plural(rule.referrals.need, "indicação convertida", "indicações convertidas")}`;
 
 function Bar({ label, hint, have, need }) {
   const done = need > 0 && have >= need;
@@ -48,16 +54,16 @@ function CouponCard({ coupon }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="w-full min-w-64 flex-1 rounded-xl bg-azul-marinho p-4 text-white sm:max-w-xs">
-      <p className="text-xs font-bold uppercase tracking-wide text-amarelo">{LEVEL_NAMES[coupon.level]} · Cupom Genius</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-amarelo">{nameOf(coupon.level)} · Cupom Genius</p>
       <p className="mt-1 break-all font-mono text-2xl font-black tracking-wide">{coupon.code}</p>
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold">
-          {coupon.discountPercent}% OFF <span className="font-normal text-white/70">para {plural(coupon.usesLeft, "compra", "compras")}</span>
-        </p>
+      <p className="mt-2 text-sm font-semibold">
+        {coupon.discountPercent}% OFF <span className="font-normal text-white/70">em todas as compras até {day(coupon.expiresAt)}</span>
+      </p>
+      <div className="mt-3 flex items-center justify-end">
         <button
           type="button"
           onClick={async () => setCopied(await copyText(coupon.code))}
-          className="shrink-0 rounded-lg bg-amarelo px-3 py-2 text-xs font-black uppercase tracking-wide text-azul-marinho transition hover:bg-amarelo-capa"
+          className="rounded-lg bg-amarelo px-3 py-2 text-xs font-black uppercase tracking-wide text-azul-marinho transition hover:bg-amarelo-capa"
         >
           {copied ? "Copiado!" : "Copiar"}
         </button>
@@ -100,14 +106,13 @@ export default function GeniusPanel() {
     );
   }
 
-  const { level, next, coupon, shares, purchases, referrals, clicks } = data;
+  const { level, validUntil, since, coupon, referrals, clicks, next, keep } = data;
   const cpf = formatCpf(user.cpf ?? "");
-  const nextDiscount = next?.discount ?? DISCOUNTS[3];
-  const goal = next
-    ? next.level === 1
-      ? `Para liberar o cupom de ${nextDiscount}% OFF: faça ${plural(next.purchases.need, "compra aprovada", `${next.purchases.need} compras aprovadas`)} ou valide ${plural(next.shares.need, "compartilhamento", `${next.shares.need} compartilhamentos`)}.`
-      : `Para chegar ao ${next.level === 3 ? "Nível VIP" : `Nível ${next.level}`} (${nextDiscount}% OFF): ${plural(next.purchases.need, "compra aprovada", `${next.purchases.need} compras aprovadas`)} com ${plural(next.shares.need, "compartilhamento validado", `${next.shares.need} compartilhamentos validados`)} ou ${plural(next.referrals.need, "indicação convertida", `${next.referrals.need} indicações convertidas`)}.`
-    : "Você está no nível máximo. Seu cupom VIP continua valendo para a próxima compra.";
+  const cycleLine = next
+    ? `Você já tem neste ciclo: ${next.shares.have} de ${next.shares.need} compartilhamentos, ${next.purchases.have} de ${next.purchases.need} compras e ${next.referrals.have}${
+        next.referrals.need ? ` de ${next.referrals.need}` : ""
+      } indicação(ões) convertida(s).`
+    : "";
 
   return (
     <div className="space-y-6">
@@ -115,31 +120,58 @@ export default function GeniusPanel() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-56 flex-1">
             <h2 id="genius-level" className="text-lg font-bold text-azul-marinho">
-              {level > 0 ? `${LEVEL_NAMES[level]} · ${DISCOUNTS[level]}% OFF` : "Você ainda não tem cupom Genius"}
+              {level > 0 ? `${nameOf(level)} · ${DISCOUNTS[level]}% OFF` : "Você ainda não tem cupom Genius"}
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-azul-logo">
               {coupon
-                ? "No checkout, digite o código do cupom com o CPF da sua conta. Ele soma com os 5% do Pix ou Cripto e é usado só quando o pagamento é confirmado."
+                ? `${DISCOUNTS[level]}% em todas as compras até ${day(validUntil)}. No checkout, digite o código do cupom com o CPF da sua conta. Ele soma com os 5% do Pix ou Cripto e vale enquanto o nível estiver ativo.`
                 : level > 0
-                  ? "Seu cupom deste nível já foi usado. Suba de nível para ganhar um novo."
-                  : "Compartilhe produtos ou faça sua primeira compra para liberar o cupom de 10% OFF."}
+                  ? "Seu cupom deste nível não está ativo. Recarregue esta página ou fale com a gente."
+                  : "Faça 1 compra aprovada ou valide 3 compartilhamentos para liberar 10% OFF por 12 meses."}
             </p>
           </div>
           {coupon && <CouponCard coupon={coupon} />}
         </div>
       </section>
 
-      <section className={CARD} aria-labelledby="genius-progress">
-        <h2 id="genius-progress" className="text-lg font-bold text-azul-marinho">
-          Seu progresso
+      <section className={CARD} aria-labelledby="genius-goals">
+        <h2 id="genius-goals" className="text-lg font-bold text-azul-marinho">
+          Suas metas
         </h2>
-        <p className="mt-1 text-sm leading-relaxed text-azul-logo">{goal}</p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Bar label="Compartilhamentos validados" have={shares} need={next?.shares.need ?? RULES.sharesRequired} hint={level > 0 ? "junto com as compras" : ""} />
-          <Bar label="Compras aprovadas" have={purchases} need={next?.purchases.need ?? RULES.purchases[3]} />
-          <Bar label="Cadastros pelo seu link" have={referrals.registered} need={0} />
-          <Bar label="Indicações convertidas" have={referrals.converted} need={next?.referrals.need || 0} hint={next?.referrals.need ? "" : "indicados que compraram"} />
-        </div>
+        {level > 0 && keep ? (
+          <div className="mt-3" data-goal="keep">
+            <p className="text-sm leading-relaxed text-azul-logo">
+              Para <strong className="font-semibold text-azul-marinho">manter o {nameOf(level)}</strong> depois de {day(validUntil)}, conte com o que você fizer até lá:
+            </p>
+            <p className="mt-1 text-sm font-semibold text-azul-marinho">{describeRule(keep)}</p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Bar label="Compartilhamentos validados" have={keep.shares.have} need={keep.shares.need} hint={keep.purchases.needsShares ? "valem junto com as compras" : "valem sozinhos"} />
+              <Bar label="Compras aprovadas" have={keep.purchases.have} need={keep.purchases.need} hint={keep.purchases.needsShares ? "precisam dos compartilhamentos" : "valem sozinhas"} />
+              <Bar label="Indicações convertidas" have={keep.referrals.have} need={keep.referrals.need} hint={keep.referrals.need ? "caminho alternativo" : "não valem para manter este nível"} />
+            </div>
+          </div>
+        ) : null}
+        {next ? (
+          <div className={level > 0 ? "mt-6 border-t border-gray-100 pt-5" : "mt-3"} data-goal="next">
+            <p className="text-sm leading-relaxed text-azul-logo">
+              Para <strong className="font-semibold text-azul-marinho">{level > 0 ? `subir ao ${nameOf(next.level)} (${next.discount}% OFF)` : `liberar o ${nameOf(next.level)} (${next.discount}% OFF)`}</strong>
+              {level > 0 ? ", contando o ciclo inteiro:" : ":"}
+            </p>
+            <p className="mt-1 text-sm font-semibold text-azul-marinho">{describeRule(next)}</p>
+            {level > 0 ? (
+              <p className="mt-1 text-sm text-azul-logo">{cycleLine}</p>
+            ) : (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Bar label="Compartilhamentos validados" have={next.shares.have} need={next.shares.need} />
+                <Bar label="Compras aprovadas" have={next.purchases.have} need={next.purchases.need} hint="ou" />
+                <Bar label="Indicações convertidas" have={referrals.converted} need={0} hint="total" />
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-azul-logo">Você está no nível máximo. Mantenha o VIP com as metas acima.</p>
+        )}
+        <p className="mt-4 text-xs text-gray-500">Cada nível vale 12 meses. A contagem do ciclo começou em {day(since)}.</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link to="/" className="rounded-lg bg-white px-5 py-3 text-sm font-bold text-azul-vibrante ring-1 ring-azul-vibrante transition hover:bg-azul-vibrante/5">
             Escolher produtos para compartilhar
@@ -152,7 +184,8 @@ export default function GeniusPanel() {
           Seu link de indicação
         </h2>
         <p className="mt-1 text-sm text-azul-logo">
-          {plural(clicks, "clique recebido", `${clicks} cliques recebidos`)}. Cada pessoa que se cadastra pelo link e compra conta como indicação convertida.
+          {plural(clicks, "clique recebido", "cliques recebidos")}, {plural(referrals.registered, "cadastro", "cadastros")} e{" "}
+          {plural(referrals.converted, "indicação convertida", "indicações convertidas")} no total. Indicação convertida é alguém que se cadastrou pelo seu link e teve compra aprovada.
         </p>
         <input
           id="genius-referral-link"
@@ -195,8 +228,14 @@ export default function GeniusPanel() {
                 {item.code} <span className="font-sans font-bold text-azul-vibrante">{item.discountPercent}% OFF</span>
               </span>
               <span className="text-azul-logo">
-                {STATUS[item.status]}
-                {item.status === "used" && item.usedAt ? ` em ${formatDate(item.usedAt.slice(0, 10))}` : item.status === "active" ? "" : ` · emitido em ${formatDate(item.createdAt.slice(0, 10))}`}
+                {STATUS[item.status] ?? item.status}
+                {item.status === "active"
+                  ? ` até ${day(item.expiresAt)}`
+                  : item.status === "expired"
+                    ? ` em ${day(item.expiresAt)}`
+                    : item.status === "replaced"
+                      ? ` em ${day(item.createdAt)}`
+                      : ` · usado ${plural(item.timesUsed, "vez", "vezes")}`}
               </span>
             </li>
           ))}
@@ -215,7 +254,7 @@ export default function GeniusPanel() {
                   {item.title}
                 </Link>
                 <span className="text-azul-logo">
-                  {item.networks.map((network) => NETWORK_LABELS[network]).join(", ")} · {plural(item.clicks, "clique", `${item.clicks} cliques`)}
+                  {item.networks.map((network) => NETWORK_LABELS[network]).join(", ")} · {plural(item.clicks, "clique", "cliques")}
                 </span>
               </li>
             ))}
@@ -229,15 +268,23 @@ export default function GeniusPanel() {
         </h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-azul-logo marker:font-bold marker:text-azul-vibrante">
           <li>
-            <strong className="font-semibold text-azul-marinho">{LEVEL_NAMES[1]} (10% OFF):</strong> {plural(RULES.purchases[1], "compra aprovada", `${RULES.purchases[1]} compras aprovadas`)} ou {plural(RULES.sharesRequired, "compartilhamento validado", "compartilhamentos validados")} (uma vez por rede e por produto).
+            <strong className="font-semibold text-azul-marinho">Nível 1 (10% OFF):</strong> 1 compra aprovada ou 3 compartilhamentos validados.
           </li>
           <li>
-            <strong className="font-semibold text-azul-marinho">{LEVEL_NAMES[2]} (15% OFF):</strong> {plural(RULES.purchases[2], "compra aprovada", "compras aprovadas")} com os {plural(RULES.sharesRequired, "compartilhamento", "compartilhamentos")} ou {plural(RULES.referrals[2], "indicação convertida", "indicações convertidas")}.
+            <strong className="font-semibold text-azul-marinho">Nível 2 (15% OFF):</strong> 2 compras aprovadas com 3 compartilhamentos validados, ou 1 indicação convertida.
           </li>
           <li>
-            <strong className="font-semibold text-azul-marinho">{LEVEL_NAMES[3]} (20% OFF):</strong> {plural(RULES.purchases[3], "compra aprovada", "compras aprovadas")} com os {plural(RULES.sharesRequired, "compartilhamento", "compartilhamentos")} ou {plural(RULES.referrals[3], "indicação convertida", "indicações convertidas")}.
+            <strong className="font-semibold text-azul-marinho">Nível VIP (20% OFF):</strong> 5 compras aprovadas com 3 compartilhamentos validados, ou 3 indicações convertidas.
           </li>
-          <li>Ao subir de nível, o cupom anterior que ainda não foi usado é trocado pelo novo. O nível alcançado não volta.</li>
+          <li>
+            Cada nível vale <strong className="font-semibold text-azul-marinho">12 meses</strong> a partir do dia em que é alcançado, com desconto em todas as compras do período. Ao subir de nível, o cupom anterior é trocado pelo novo.
+          </li>
+          <li>
+            Para manter o nível por mais 12 meses: Nível 1, 1 compra ou 1 compartilhamento; Nível 2, 1 compra com 1 compartilhamento, ou 1 indicação convertida; VIP, 2 compras com 1 compartilhamento, ou 2 indicações convertidas. Sem a manutenção, o nível e o cupom expiram juntos.
+          </li>
+          <li>
+            O cupom é pessoal, vinculado ao seu CPF, não acumula com outros cupons e soma com os 5% do Pix ou Cripto. Compartilhamento validado é o que você conclui pela página do produto; a validação sai alguns segundos depois do clique.
+          </li>
         </ol>
         <p className="mt-3 rounded-lg bg-fundo px-3 py-2 text-xs leading-relaxed text-azul-logo">
           Exemplo: produto de {formatBRL(EXAMPLE.subtotal)} com cupom de 10% pagando no Pix = {formatBRL(EXAMPLE.coupon)} de cupom + {formatBRL(EXAMPLE.payment)} de desconto Pix, total {formatBRL(EXAMPLE.total)}.
