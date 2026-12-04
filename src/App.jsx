@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import Header from "./components/Header";
+import { AuthProvider } from "./lib/auth";
 import DepartmentBar from "./components/DepartmentBar";
 import Footer from "./components/Footer";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -11,6 +12,8 @@ import BlogPost from "./pages/BlogPost";
 import Faq from "./pages/Faq";
 import Envios from "./pages/Envios";
 import Trocas from "./pages/Trocas";
+
+const Account = lazy(() => import("./pages/Account"));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -23,6 +26,10 @@ function ScrollToTop() {
     window.scrollTo(0, 0);
   }, [pathname]);
   return null;
+}
+
+function PageLoader() {
+  return <p className="mx-auto max-w-7xl px-4 py-20 text-center text-azul-logo">Carregando…</p>;
 }
 
 function NotFound() {
@@ -38,25 +45,35 @@ function NotFound() {
 
 export default function App() {
   return (
-    <div className="flex min-h-screen flex-col bg-fundo text-azul-logo">
-      <ScrollToTop />
-      <Header />
-      <DepartmentBar />
-      <div className="flex-1">
-        <ErrorBoundary>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/produto/:slug" element={<Product />} />
-            <Route path="/blog" element={<Blog />} />
-            <Route path="/blog/:slug" element={<BlogPost />} />
-            <Route path="/faq" element={<Faq />} />
-            <Route path="/envios" element={<Envios />} />
-            <Route path="/trocas" element={<Trocas />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </ErrorBoundary>
+    <AuthProvider>
+      <div className="flex min-h-screen flex-col bg-fundo text-azul-logo">
+        <ScrollToTop />
+        <Header />
+        <DepartmentBar />
+        <div className="flex-1">
+          <ErrorBoundary>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/produto/:slug" element={<Product />} />
+              <Route path="/blog" element={<Blog />} />
+              <Route path="/blog/:slug" element={<BlogPost />} />
+              <Route path="/faq" element={<Faq />} />
+              <Route path="/envios" element={<Envios />} />
+              <Route path="/trocas" element={<Trocas />} />
+              <Route
+                path="/minha-conta"
+                element={
+                  <Suspense fallback={<PageLoader />}>
+                    <Account />
+                  </Suspense>
+                }
+              />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </ErrorBoundary>
+        </div>
+        <Footer />
       </div>
-      <Footer />
-    </div>
+    </AuthProvider>
   );
 }

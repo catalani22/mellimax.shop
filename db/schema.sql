@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS users (
   genius_level INTEGER NOT NULL DEFAULT 0 CHECK (genius_level BETWEEN 0 AND 3),
   genius_expires_at TEXT,
   referral_code TEXT NOT NULL UNIQUE,
+  phone TEXT NOT NULL DEFAULT '',
+  birth_date TEXT NOT NULL DEFAULT '',
+  address_json TEXT NOT NULL DEFAULT '{}',
+  token_version INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -139,3 +143,12 @@ CREATE TABLE IF NOT EXISTS tickets (
 CREATE INDEX IF NOT EXISTS idx_tickets_order ON tickets(order_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_tickets_status ON tickets(status, created_at);
+
+CREATE TABLE IF NOT EXISTS auth_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  key TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_attempts_key ON auth_attempts(key, created_at);
+CREATE INDEX IF NOT EXISTS idx_auth_attempts_created ON auth_attempts(created_at);

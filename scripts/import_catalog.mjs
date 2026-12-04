@@ -35,7 +35,7 @@ const QUARANTINE_FLAG = /anvisa|anatel|\bbpp\b|marca famosa/i;
 const RESTRICTED = /medicamento|rem[eé]dio|anvisa|r[eé]plica|falsificado|cigarro|vape|(?<![\p{L}])armas?(?![\p{L}])/iu;
 const FEED_EXCLUDE = [
   ["TENS/choque elétrico", /(?<![\p{L}])tens(?![\p{L}])|choque el[eé]tric|electrotherap|el[eé]tro ?estimul|estimula[çc][ãa]o (el[eé]tric|neuromuscular)/iu],
-  ["mini câmera/A9", /mini\s*c[aâ]mera|\ba9\b/iu, /c[aâ]mera/iu, /selfie|obturador|controle remoto/iu],
+  ["mini câmera/A9", /mini\s*c[aâ]mera|\ba9\b/iu, /c[aâ]mera/iu, /selfie|obturador|controle remoto|infantil/iu],
   ["isqueiro/maçarico", /isqueiro|ma[çc]arico|acendedor/iu],
 ];
 const feedExclusion = (title) =>

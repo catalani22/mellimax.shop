@@ -5,6 +5,7 @@ export function useDocumentMeta(title, description, extra) {
   const image = extra?.image;
   const type = extra?.type;
   const url = extra?.url;
+  const robots = extra?.robots;
 
   useEffect(() => {
     const meta = document.querySelector('meta[name="description"]');
@@ -37,6 +38,7 @@ export function useDocumentMeta(title, description, extra) {
     if (description) setTag("property", "og:description", description);
     if (type) setTag("property", "og:type", type);
     if (url) setTag("property", "og:url", url);
+    if (robots) setTag("name", "robots", robots);
     if (image) {
       setTag("property", "og:image", image);
       setTag("name", "twitter:card", "summary_large_image");
@@ -59,5 +61,5 @@ export function useDocumentMeta(title, description, extra) {
       }
       canonical?.remove();
     };
-  }, [title, description, image, type, url]);
+  }, [title, description, image, type, url, robots]);
 }

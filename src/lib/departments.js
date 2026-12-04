@@ -3,16 +3,16 @@ const rootOf = (category) => String(category ?? "").split(" > ")[0];
 export const DEPARTMENTS = [
   { id: "iluminacao", name: "Iluminação", paths: ["Iluminação Residencial"] },
   { id: "importados", name: "Importados", roots: ["Importados"], fallback: true },
-  { id: "ferramentas", name: "Ferramentas & Utilidades", paths: ["Utilidades Domésticas", "Utilidades e Acessórios"], roots: ["Ferramentas", "Construção", "Indústria e Comércio", "Agro"] },
+  { id: "ferramentas", name: "Ferramentas & Utilidades", roots: ["Ferramentas", "Construção", "Indústria e Comércio", "Agro"] },
   { id: "tecnologia", name: "Tecnologia & Áudio", roots: ["Informática", "Celulares e Telefones", "Eletrônicos, Áudio e Vídeo", "Games", "Instrumentos Musicais"] },
   { id: "beleza", name: "Beleza & Cuidados", roots: ["Beleza e Cuidado Pessoal", "Saúde"] },
-  { id: "moda", name: "Moda & Acessórios", roots: ["Calçados, Roupas e Bolsas", "Joias e Relógios", "Antiguidades e Coleções"] },
+  { id: "moda", name: "Moda & Acessórios", roots: ["Calçados, Roupas e Bolsas", "Joias e Relógios"] },
   { id: "esporte", name: "Esporte & Lazer", roots: ["Esportes e Fitness"] },
   { id: "pets", name: "Pets", roots: ["Animais", "Pet Shop"] },
   { id: "automotivo", name: "Automotivo", roots: ["Acessórios para Veículos"] },
   { id: "bebes-brinquedos", name: "Bebês & Brinquedos", roots: ["Bebês", "Brinquedos e Hobbies"] },
   { id: "papelaria", name: "Papelaria & Arte", roots: ["Arte, Papelaria e Armarinho"] },
-  { id: "casa-cozinha", name: "Casa & Cozinha", roots: ["Casa, Móveis e Decoração", "Eletrodomésticos"] },
+  { id: "casa-cozinha", name: "Casa & Cozinha", roots: ["Casa, Móveis e Decoração", "Eletrodomésticos", "Antiguidades e Coleções"] },
 ];
 
 const FALLBACK = DEPARTMENTS.find((d) => d.fallback);

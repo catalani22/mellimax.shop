@@ -4,6 +4,7 @@ import CategoriesDrawer from "./CategoriesDrawer";
 import SearchSuggestions from "./SearchSuggestions";
 import { normalizeText, useCatalog } from "../lib/useCatalog";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
+import { useAuth } from "../lib/auth";
 
 const CART_COUNT = 0;
 const MIN_QUERY = 2;
@@ -27,6 +28,7 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const { user, status: authStatus } = useAuth();
   const query = debounced.trim();
   const searching = value.trim().length >= MIN_QUERY;
   const { status, products = [], categories = [] } = useCatalog({ enabled: searching });
@@ -121,6 +123,7 @@ export default function Header() {
     }
   };
 
+  const accountName = authStatus === "authenticated" ? String(user.name ?? "").trim().split(/\s+/)[0] || "Minha conta" : "Área do Cliente";
   const hasSuggestions = suggestions.products.length > 0 || suggestions.categories.length > 0;
   const showSuggestions = open && searching && status === "ready" && hasSuggestions;
 
@@ -194,21 +197,33 @@ export default function Header() {
           )}
         </div>
 
-        <nav className="order-2 ml-auto flex items-center gap-1 md:order-3 md:ml-0" aria-label="Blog, conta e carrinho">
+        <nav className="order-2 ml-auto flex items-center gap-1 md:order-3 md:ml-0" aria-label="Blog, minha conta e carrinho">
           <Link
             to="/blog"
             className="rounded-full px-3 py-2 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
           >
             Blog
           </Link>
-          <span
-            role="link"
-            aria-disabled="true"
-            title="Em breve"
-            className="hidden cursor-not-allowed rounded-full px-3 py-2 text-sm font-medium text-white/60 sm:block"
+          <Link
+            to="/minha-conta"
+            aria-label={authStatus === "authenticated" ? `Minha conta de ${user.name}` : "Área do Cliente"}
+            className="flex items-center gap-1.5 rounded-full px-2 py-2 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-3"
           >
-            Área do Cliente
-          </span>
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span className="hidden sm:inline">{accountName}</span>
+          </Link>
           <button
             type="button"
             aria-label={`Carrinho: ${CART_COUNT} ${CART_COUNT === 1 ? "item" : "itens"}`}

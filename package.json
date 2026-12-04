@@ -7,7 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "catalog:import": "node scripts/import_catalog.mjs",
+    "preview:full": "wrangler pages dev --d1 DB=mellimax-shop-db --persist-to .wrangler/state dist",
+    "db:schema": "wrangler d1 execute DB --local --config wrangler.local.toml --persist-to .wrangler/state --file=db/schema.sql",
+    "db:seed": "wrangler d1 execute DB --local --config wrangler.local.toml --persist-to .wrangler/state --file=db/seed_products.sql",
+    "db:reset": "rm -rf .wrangler/state && npm run db:schema",
+    "test": "node --no-warnings --test \"tests/**/*.test.mjs\"",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "catalog:import": "node scripts/import_catalog.mjs && node scripts/generate_seo.mjs",
     "seo:generate": "node scripts/generate_seo.mjs"
   },
   "dependencies": {
@@ -19,6 +25,7 @@
     "@tailwindcss/vite": "^4.0.0",
     "@vitejs/plugin-react": "^4.3.0",
     "tailwindcss": "^4.0.0",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "wrangler": "^4.171.0"
   }
 }

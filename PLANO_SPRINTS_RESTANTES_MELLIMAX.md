@@ -236,18 +236,29 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 | --- | --- | --- | --- |
 | 1 a 5 | Concluída | `6c07abe` | Sprint 1; deploy Cloudflare/Dynadot pendente |
 | 5B | Concluída | `5e48545` | Pendências pontuais absorvidas na Fatia 6 |
-| 6 | Veja o registro abaixo | — | — |
+| 6 | Código pronto e testado no local; falta o D1 remoto | commit "feat: d1 auth clientes, minha conta e ajustes 5b (fatia 6)" | Veja "Itens que dependem do dono" |
 | 7 a 15 | Não iniciada | — | — |
 
 ### Itens que dependem do dono
 
 - [ ] Login na Cloudflare nesta máquina (`npx wrangler login`) e nameservers do `mellimax.shop` apontados para a Cloudflare na Dynadot.
-- [ ] Criar o banco D1 `mellimax-shop-db`, colar o `database_id` no `wrangler.toml` e descomentar o bloco.
-- [ ] Secrets no painel do Cloudflare Pages: `AUTH_SECRET` e, se for usar login Google, `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`.
+- [ ] Criar o banco D1 `mellimax-shop-db`, colar o `database_id` no `wrangler.toml` e descomentar o bloco; depois rodar `npx wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql` e `--file=db/seed_products.sql`.
+- [ ] Secrets no painel do Cloudflare Pages: `AUTH_SECRET` (32+ caracteres aleatórios) e, para usar login Google, `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` (redirect autorizado: `https://mellimax.shop/api/auth/google/callback`).
+- [ ] Em produção, criar uma conta de teste e medir se o cadastro/login passa do limite de 10 ms de CPU do plano Free do Workers (o hash de senha usa PBKDF2 com 100.000 iterações; o ajuste é a constante `PBKDF2_ITERATIONS` em `functions/api/_lib/auth.js`).
+- [ ] Decidir o destino de "Mini Câmera Digital Infantil com Capa de Silicone": na fonte ela está em quarentena (`motivo_risco_politica_ml`: "Política ML / ANVISA / Fotos"), portanto continua inativa e fora do feed mesmo isenta da regra `FEED_EXCLUDE`.
+- [ ] Escolher o provedor de e-mail transacional: sem ele não há recuperação de senha nem confirmação de e-mail no cadastro.
 - [ ] Confirmar o texto jurídico de `/trocas`.
 - [ ] Contas/credenciais para as Fatias 9, 10 e 11: Mercado Pago, NOWPayments e Google Merchant Center.
 - [ ] Localização da base de produtos China (Fatia 13) e das chaves do Groq (Fatia 14).
+- [ ] Reenviar o prompt da Fatia 15 (a mensagem foi cortada nesse ponto).
 
 ### Registro de execução
 
-- **04/12/2026 — Fatia 6:** ver commit "feat: d1 auth clientes, minha conta e ajustes 5b (fatia 6)".
+- **04/12/2026 — Plano gravado:** commit "docs: plano completo dos sprints restantes (fatias 6 a 15)".
+- **04/12/2026 — Fatia 6** (commit "feat: d1 auth clientes, minha conta e ajustes 5b (fatia 6)"):
+  - Ajustes 5B: `seo:generate` encadeado no `catalog:import`; "Utilidades Domésticas" e "Utilidades e Acessórios" (718 itens) e "Antiguidades e Coleções" (6) foram para Casa & Cozinha, que agora tem 1.104 itens; Ferramentas & Utilidades ficou com 257 (Ferramentas, Construção, Indústria e Comércio e Agro revisados e mantidos). O catálogo reimportado ficou idêntico ao publicado: 3.114 ativos, 3.089 no feed, 3.122 URLs.
+  - Banco: `users` ganhou `phone`, `birth_date`, `address_json` e `token_version`; nova tabela `auth_attempts` (limite de tentativas). Seed validado no D1 local: 3.363 inserts, 3.114 ativos.
+  - API em `functions/api/auth/`: `register`, `login`, `me`, `logout`, `profile` (PUT/PATCH), `config`, `google/` e `google/callback`. Sessão em cookie HttpOnly (`mm_session`, 30 dias) com JWT HMAC-SHA256; senha com PBKDF2-SHA256 + segredo; CPF validado; limite de 10 falhas de login por IP em 15 minutos e 10 cadastros por IP por hora; rotas que alteram dados rejeitam origem diferente. Anônimo não consulta o banco (`/api/auth/me` sem cookie responde 401 sem tocar no D1; páginas públicas fazem zero chamadas `/api`).
+  - Frontend: `/minha-conta` em bloco próprio carregado sob demanda (15 KB), com Entrar / Criar conta, botão do Google só quando configurado, abas "Meus dados e endereço", "Cupons Genius" (em breve, Fatia 7) e "Meus pedidos" (em breve, Fatia 10); CEP preenchido pelo ViaCEP; header com link "Área do Cliente" / primeiro nome, inclusive no celular; página com `noindex`.
+  - Testes: 21 testes de API no Node (`npm test`, com D1 simulado) e 69 checagens no Chrome headless (`npm run test:e2e`), todos verdes. O harness antigo em `/tmp/opencode` foi perdido com a limpeza do `/tmp`; o novo mora em `tests/e2e/` e cobre só uma parte das 84 checagens da Fatia 5B (não refeitos: tempo dos slides do banner, botão de som, swipe da galeria e laço sazonal).
+  - Não testado de verdade: login Google (só com respostas simuladas do Google) e os limites de CPU do Cloudflare.
