@@ -1,0 +1,163 @@
+import { ApiError, requireAddress, requireBirthDate, requireCpf, requirePhone } from "./auth.js";
+import { textField } from "./http.js";
+import { validateCoupon } from "./genius.js";
+import { priceBreakdown } from "../../../src/lib/geniusRules.js";
+
+export const PAYMENT_METHODS = ["pix", "card", "crypto"];
+const MAX_ITEMS = 20;
+const MAX_QTY = 10;
+const ORDERS_PER_HOUR = 20;
+const ORDER_COLUMNS = "id, status, payment_method, subtotal_brl, discount_genius_brl, discount_pix_brl, total_brl, coupon_code, created_at, paid_at, tracking_code";
+
+const number = (value) => Number(value ?? 0);
+
+export const isValidOrderId = (value) => /^\d{1,9}$/.test(String(value ?? ""));
+
+export function normalizeItems(input) {
+  if (!Array.isArray(input) || !input.length) throw new ApiError(400, "Seu carrinho está vazio.");
+  const merged = new Map();
+  for (const entry of input.slice(0, 100)) {
+    if (!entry || typeof entry !== "object" || !Number.isInteger(entry.productId) || entry.productId <= 0 || !Number.isInteger(entry.qty) || entry.qty <= 0) {
+      throw new ApiError(400, "Carrinho inválido. Recarregue a página e tente novamente.");
+    }
+    merged.set(entry.productId, Math.min((merged.get(entry.productId) ?? 0) + entry.qty, MAX_QTY));
+  }
+  if (merged.size > MAX_ITEMS) throw new ApiError(400, `O pedido pode ter no máximo ${MAX_ITEMS} produtos diferentes.`);
+  return [...merged].map(([productId, qty]) => ({ productId, qty }));
+}
+
+export async function priceItems(db, items) {
+  const rows = await db
+    .prepare(`SELECT id, sku, title, price_brl, supplier_url, active FROM products WHERE id IN (${items.map(() => "?").join(", ")})`)
+    .bind(...items.map((item) => item.productId))
+    .all();
+  const found = new Map((rows.results ?? []).map((row) => [number(row.id), row]));
+  const unavailable = items.filter((item) => Number(found.get(item.productId)?.active) !== 1).map((item) => item.productId);
+  if (unavailable.length) throw new ApiError(409, "Alguns produtos do carrinho não estão mais disponíveis.", undefined, { unavailable });
+  return items.map(({ productId, qty }) => {
+    const row = found.get(productId);
+    const unitPriceCents = Math.round(number(row.price_brl) * 100);
+    return { productId, qty, sku: row.sku, title: row.title, supplierUrl: row.supplier_url ?? "", unitPriceCents, unitPrice: unitPriceCents / 100 };
+  });
+}
+
+export function requireShipping(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new ApiError(400, "Informe os dados de entrega.");
+  const address = requireAddress(value);
+  if (!address.cep) throw new ApiError(400, "Informe o endereço de entrega completo.");
+  const birthDate = requireBirthDate(value.birthDate);
+  if (!birthDate) throw new ApiError(400, "Informe sua data de nascimento.");
+  const phone = requirePhone(value.phone);
+  if (!phone) throw new ApiError(400, "Informe um telefone com DDD.");
+  return {
+    fullName: textField(value.fullName, { min: 3, max: 120, label: "Informe o nome completo de quem recebe." }),
+    cpf: requireCpf(value.cpf),
+    birthDate,
+    phone,
+    ...address,
+    complement: address.complement || "Sem complemento",
+  };
+}
+
+const itemView = (row) => {
+  const qty = number(row.qty);
+  const unitPrice = number(row.unit_price_brl);
+  return { productId: number(row.product_id), sku: row.sku, title: row.title, qty, unitPrice, total: (Math.round(unitPrice * 100) * qty) / 100 };
+};
+
+export const orderView = (row, items, shipping = null) => ({
+  id: number(row.id),
+  status: row.status,
+  paymentMethod: row.payment_method,
+  subtotal: number(row.subtotal_brl),
+  couponDiscount: number(row.discount_genius_brl),
+  paymentDiscount: number(row.discount_pix_brl),
+  total: number(row.total_brl),
+  couponCode: row.coupon_code,
+  createdAt: row.created_at,
+  paidAt: row.paid_at ?? null,
+  trackingCode: row.tracking_code ?? "",
+  items,
+  shipping,
+});
+
+export async function createOrder(db, user, payload) {
+  const items = normalizeItems(payload.items);
+  const method = PAYMENT_METHODS.includes(payload.paymentMethod) ? payload.paymentMethod : "";
+  if (!method) throw new ApiError(400, "Forma de pagamento inválida.");
+  const shipping = requireShipping(payload.shipping);
+  const recent = await db.prepare("SELECT COUNT(*) AS total FROM orders WHERE user_id = ? AND created_at > datetime('now', '-1 hour')").bind(user.id).first();
+  if (number(recent?.total) >= ORDERS_PER_HOUR) throw new ApiError(429, "Muitos pedidos em pouco tempo. Aguarde alguns minutos e tente novamente.");
+
+  const lines = await priceItems(db, items);
+  const subtotalCents = lines.reduce((sum, line) => sum + line.unitPriceCents * line.qty, 0);
+  const expected = payload.expectedSubtotal == null ? null : Number(payload.expectedSubtotal);
+  if (expected != null && (!Number.isFinite(expected) || Math.round(expected * 100) !== subtotalCents)) {
+    throw new ApiError(409, "O preço de um produto do carrinho mudou. Confira os novos valores e confirme o pedido.", undefined, {
+      priceChanged: true,
+      subtotal: subtotalCents / 100,
+      items: lines.map(({ productId, unitPrice }) => ({ productId, unitPrice })),
+    });
+  }
+
+  let coupon = null;
+  const couponCode = typeof payload.couponCode === "string" ? payload.couponCode.trim() : "";
+  if (couponCode) {
+    coupon = await validateCoupon(db, user, { code: couponCode, cpf: user.cpf });
+    if (!coupon.valid) throw new ApiError(422, coupon.reason);
+    if (shipping.cpf !== String(user.cpf ?? "").replace(/\D/g, "")) throw new ApiError(422, "Para usar o cupom Genius, informe o CPF da sua conta no pedido.");
+  }
+
+  const totals = priceBreakdown(subtotalCents / 100, { couponPercent: coupon?.discountPercent ?? 0, method });
+  const inserted = await db
+    .prepare(
+      "INSERT INTO orders (user_id, cpf, status, payment_method, subtotal_brl, discount_genius_brl, coupon_code, discount_pix_brl, total_brl, shipping_address_json) VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(user.id, shipping.cpf, method, totals.subtotal, totals.coupon, coupon?.code ?? "", totals.payment, totals.total, JSON.stringify(shipping))
+    .run();
+  const orderId = number(inserted.meta?.last_row_id);
+  const values = lines.flatMap((line) => [orderId, line.productId, line.sku, line.title, line.qty, line.unitPrice, line.supplierUrl]);
+  try {
+    await db
+      .prepare(`INSERT INTO order_items (order_id, product_id, sku, title, qty, unit_price_brl, supplier_url) VALUES ${lines.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ")}`)
+      .bind(...values)
+      .run();
+  } catch (error) {
+    await db.prepare("DELETE FROM orders WHERE id = ?").bind(orderId).run();
+    throw error;
+  }
+  return {
+    orderId,
+    status: "pending",
+    subtotal: totals.subtotal,
+    couponDiscount: totals.coupon,
+    paymentDiscount: totals.payment,
+    total: totals.total,
+    paymentMethod: method,
+  };
+}
+
+export async function findOrders(db, userId) {
+  const orders = (await db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 50`).bind(userId).all()).results ?? [];
+  if (!orders.length) return [];
+  const items = (
+    await db
+      .prepare(`SELECT order_id, product_id, sku, title, qty, unit_price_brl FROM order_items WHERE order_id IN (${orders.map(() => "?").join(", ")}) ORDER BY id`)
+      .bind(...orders.map((row) => row.id))
+      .all()
+  ).results ?? [];
+  const grouped = new Map();
+  for (const row of items) {
+    const list = grouped.get(number(row.order_id)) ?? [];
+    list.push(itemView(row));
+    grouped.set(number(row.order_id), list);
+  }
+  return orders.map((row) => orderView(row, grouped.get(number(row.id)) ?? []));
+}
+
+export async function findOrder(db, userId, orderId) {
+  const row = await db.prepare(`SELECT ${ORDER_COLUMNS}, shipping_address_json FROM orders WHERE id = ? AND user_id = ?`).bind(orderId, userId).first();
+  if (!row) throw new ApiError(404, "Pedido não encontrado.");
+  const items = (await db.prepare("SELECT product_id, sku, title, qty, unit_price_brl FROM order_items WHERE order_id = ? ORDER BY id").bind(orderId).all()).results ?? [];
+  return orderView(row, items.map(itemView), JSON.parse(row.shipping_address_json || "{}"));
+}

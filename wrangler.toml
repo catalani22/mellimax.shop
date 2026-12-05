@@ -2,12 +2,11 @@ name = "mellimax-shop"
 compatibility_date = "2026-11-01"
 pages_build_output_dir = "dist"
 
-# Bindings D1 e R2 serão ativados com seus IDs reais na Fatia 6 (Sprint 2)
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "mellimax-shop-db"
-# database_id = ""
-#
+[[d1_databases]]
+binding = "DB"
+database_name = "mellimax-shop-db"
+database_id = "0911deee-6c08-40db-8a77-e28674c7ddf6"
+
 # [[r2_buckets]]
 # binding = "MEDIA"
 # bucket_name = "mellimax-shop-media"

@@ -59,11 +59,14 @@ npm run build
 npm run preview:full    # o build de dist + Pages Functions + D1 local em http://localhost:8788
 npm run catalog:import   # regenera public/data (catálogo + detalhes) e roda seo:generate
 npm run seo:generate     # regenera merchant-feed.xml, sitemap.xml e robots.txt
-npm test                 # testes da API no Node, com D1 simulado
+npm test                 # testes da API e das regras no Node, com D1 simulado
 npm run test:e2e         # Chrome headless contra o build, servido pelo wrangler pages dev (D1 zerado a cada suíte)
+E2E_ONLY=cart.mjs npm run test:e2e   # roda uma suíte só (public, account, genius ou cart)
 ```
 
-O D1 local usa `wrangler.local.toml` (somente para `wrangler d1 execute`). Em produção, o banco é o bloco `[[d1_databases]]` do `wrangler.toml`, com o `database_id` real, e o schema é aplicado com `npx wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql` e depois `--file=db/seed_products.sql`. Bancos criados com o schema de uma fatia anterior recebem `db/migrations/*.sql` (um arquivo por fatia, na ordem); banco novo usa só `db/schema.sql`.
+O D1 local usa `wrangler.local.toml` (somente para `wrangler d1 execute`). Em produção, o banco é o bloco `[[d1_databases]]` do `wrangler.toml`, com o `database_id` real, e o schema é aplicado com `npx wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql` e depois `--file=db/seed_products.sql` (com `CLOUDFLARE_API_TOKEN` no ambiente e `CI=true`). O seed não pode ter `BEGIN TRANSACTION`, que o D1 remoto recusa. Bancos criados com o schema de uma fatia anterior recebem `db/migrations/*.sql` (um arquivo por fatia, na ordem); banco novo usa só `db/schema.sql`.
+
+O binding `DB` está gravado duas vezes com o mesmo banco: no `wrangler.toml` e nas configurações do projeto Pages (produção e preview). Por isso os endereços de preview usam o banco de produção: dado criado em teste de preview precisa ser apagado depois. Ao mexer nas variáveis do projeto pela API, não reenvie a lista de `env_vars` sem o valor dos segredos, porque o valor é zerado.
 
 Variáveis do Cloudflare Pages usadas pelas Functions:
 
@@ -96,3 +99,23 @@ Endpoints em `functions/api/genius/`: `POST /track-click` (público; 1 clique po
 Registro para auditoria: `share_flows` guarda o início e a conclusão de cada compartilhamento; `coupon_events` guarda emissão, renovação, substituição, validação, uso e expiração de cupons.
 
 `SHARE_MIN_SECONDS` é opcional. Em produção fica o padrão de 12 segundos; os testes e2e usam 2.
+
+## Carrinho, checkout e pedidos
+
+Regras puras do carrinho em `src/lib/cart.js` e o estado global em `src/lib/useCart.jsx` (`CartProvider` no `App.jsx`, hook `useCart`).
+
+- O carrinho vive só no `localStorage` (chave `mm_cart`) com um retrato de cada produto (id, slug, título, preço, imagem, origem, quantidade). Visitante anônimo não faz nenhuma chamada `/api` por causa do carrinho; o carrinho acompanha entre páginas e abas.
+- Limites: 20 produtos diferentes e 10 unidades por produto.
+- Na página do produto, "Comprar agora" adiciona e vai para `/checkout`; "Adicionar ao carrinho" adiciona e abre o `CartDrawer`. O contador do ícone no `Header` é real.
+- `/checkout`: quem não está logado vê o resumo e o login; logado, preenche quem recebe (nome, CPF, data de nascimento obrigatória, telefone), endereço (CEP com ViaCEP, rua, número, complemento, bairro, cidade, UF), cupom Genius e forma de pagamento (Pix com 5% OFF, Cripto com 5% OFF, Cartão em até 12x sem juros). Os campos vêm pré-preenchidos com os dados da conta. Os totais são recalculados no navegador com `priceBreakdown()` a cada troca de cupom ou de pagamento.
+- Cupom Genius: se a conta tem cupom ativo, ele é aplicado sozinho no checkout (lido de `/api/genius/summary`). Um cupom digitado é conferido em `/api/genius/validate-coupon` com o CPF do formulário.
+
+Endpoints em `functions/api/orders/` (todos exigem login):
+
+- `POST /api/orders` recebe `{ items: [{ productId, qty }], paymentMethod: "pix" | "card" | "crypto", couponCode?, shipping: { fullName, cpf, birthDate, phone, cep, street, number, complement, neighborhood, city, state }, expectedSubtotal? }` e devolve `{ orderId, status, subtotal, couponDiscount, paymentDiscount, total, paymentMethod }` com status 201.
+- Todo preço vem da tabela `products` no D1; o valor enviado pelo navegador é ignorado. Produto inativo ou inexistente devolve 409 com `unavailable`. Se `expectedSubtotal` (o subtotal que o cliente viu) não bater com o do servidor, devolve 409 com `priceChanged` e os valores atuais, para o cliente confirmar de novo.
+- O cupom é validado de novo no servidor e não é queimado: o uso só é registrado por `burnCoupon()` na confirmação de pagamento (Fatias 9 e 10). Para usar cupom, o CPF do pedido precisa ser o da conta.
+- Fica gravado `orders` com `status = 'pending'` e `order_items` com `sku`, `title`, `qty`, `unit_price_brl` e `supplier_url` do momento da compra. Complemento em branco é gravado como "Sem complemento". Limite de 20 pedidos por conta a cada hora.
+- `GET /api/orders` lista os últimos 50 pedidos da conta; `GET /api/orders/:id` devolve um pedido com o endereço. Pedido de outra conta responde 404.
+
+Páginas: `/checkout` (`src/pages/Checkout.jsx`), `/pedido/:id` (`src/pages/OrderPayment.jsx`, resumo do pedido onde os gateways das Fatias 9 e 10 entram) e a aba "Meus pedidos" da `/minha-conta` (`src/components/OrderHistory.jsx`). Enquanto o pagamento online não existe, o pedido fica em "Aguardando pagamento" e a página do pedido orienta o cliente a falar com o suporte.

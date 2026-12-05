@@ -1,7 +1,7 @@
 # Plano Completo de Execução — Sprints Restantes (`mellimax.shop`)
 
 - **Repositório:** `https://github.com/catalani22/mellimax.shop` (branch `main`)
-- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6 e 7 no ar; 3.114 produtos ativos, 3.089 no `merchant-feed.xml`, 3.122 URLs no `sitemap.xml`; 34 testes de API e 113 checagens headless verdes
+- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6, 7 e 8 no ar, com o banco D1 remoto ativo desde 05/12; 3.114 produtos ativos, 3.089 no `merchant-feed.xml`, 3.122 URLs no `sitemap.xml`; 56 testes no Node e 181 checagens headless verdes
 - **Stack:** Vite `6.4.6` + React `19.3.1` + Tailwind `4.3.5` + `react-router-dom` `7.18.7` + Cloudflare Pages + Pages Functions + D1 (`DB`) + R2 (`MEDIA`)
 - **Executor:** OpenCode (`GLM 5.4 Coding Plan`) em micro-sessões curtas (2.000 tokens de saída por sessão, sempre rodando `/compact` antes de cada nova fatia)
 
@@ -236,9 +236,10 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 | --- | --- | --- | --- |
 | 1 a 5 | Concluída | `6c07abe` | Sprint 1; deploy Cloudflare/Dynadot pendente |
 | 5B | Concluída | `5e48545` | Pendências pontuais absorvidas na Fatia 6 |
-| 6 | Código em produção; login e conta dependem do D1 remoto | `a878f21` | Veja "Itens que dependem do dono" |
-| 7 | Código em produção; depende do D1 remoto | dois commits de 04/12, listados no registro | Regras confirmadas pelo dono em 04/12; manutenção a confirmar |
-| 8 a 15 | Não iniciada | — | — |
+| 6 | Concluída; login e conta ativos com o D1 remoto | `a878f21` | Banco criado em 05/12 |
+| 7 | Concluída; em produção com o banco ativo | dois commits de 04/12, listados no registro | Manutenção e tempo de 12 segundos aprovados pelo dono em 05/12 |
+| 8 | Concluída; o pedido fica aguardando pagamento até as Fatias 9 e 10 | commit "feat: d1 remoto ativo, carrinho, checkout completo e meus pedidos (fatia 8)" | Pagamento online ainda não disponível |
+| 9 a 15 | Não iniciada | — | — |
 
 ### Itens que dependem do dono
 
@@ -246,8 +247,11 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 - [x] Deploy automático a cada commit (projeto Pages conectado ao GitHub, branch `main`). Conferido em 04/12.
 - [x] `AUTH_SECRET` gravado nas variáveis do Cloudflare Pages em 04/12, com cópia guardada em arquivo local fora do repositório. Não trocar: invalida sessões e senhas.
 - [x] Limite de CPU do hash de senha: medido na borda em 04/12, PBKDF2 com 100.000 iterações usa cerca de 18 a 21 ms de CPU e passa; um teste com 1 bilhão de iterações de laço também passou, então a conta não está no limite de 10 ms do plano Free. O runtime recusa mais de 100.000 iterações.
-- [ ] D1 remoto: o token atual não tem permissão de D1 (a API responde 401). Criar o banco `mellimax-shop-db` no painel e informar o `database_id`, ou dar a permissão "D1: Edit" ao token. Sem o banco, login, conta e Genius respondem 503 em produção.
-- [ ] Confirmar os requisitos de manutenção de cada nível (escolhidos na revisão da Fatia 7 como mais fáceis que o caminho para alcançar) e o tempo de 12 segundos do fluxo de compartilhamento.
+- [x] D1 remoto: o token ganhou a permissão "D1: Edit" e o banco `mellimax-shop-db` foi criado em 05/12 pela API, com o schema e os 3.363 produtos carregados. O binding `DB` está no projeto Pages (produção e preview) e o `database_id` está no `wrangler.toml`.
+- [x] Confirmar os requisitos de manutenção de cada nível e o tempo de 12 segundos do fluxo de compartilhamento: aprovados pelo dono em 05/12, sem mudanças.
+- [ ] Pedidos feitos até as Fatias 9 e 10 ficam em "Aguardando pagamento", sem pagamento online; a página do pedido manda o cliente falar com o suporte. Decidir se a loja deve receber pedidos nesse intervalo.
+- [ ] Preço no Pix: em metade dos produtos a página do produto mostra 1 centavo a mais que o checkout (arredondamento do catálogo, que sobe o preço final, contra o de `priceBreakdown`, que sobe o desconto). Decidir qual padronizar.
+- [ ] Os endereços de preview usam o banco de produção. Se quiser um banco separado para testes, criar um segundo D1 e apontar o binding do preview para ele.
 - [ ] Decidir o destino de "Mini Câmera Digital Infantil com Capa de Silicone": na fonte ela está em quarentena (`motivo_risco_politica_ml`: "Política ML / ANVISA / Fotos"), portanto continua inativa e fora do feed mesmo isenta da regra `FEED_EXCLUDE`.
 - [ ] Escolher o provedor de e-mail transacional: sem ele não há recuperação de senha nem confirmação de e-mail no cadastro.
 - [ ] Confirmar o texto jurídico de `/trocas`.
@@ -262,6 +266,12 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 3. Nível não é perpétuo: cada nível vale 12 meses a partir do dia em que foi alcançado, com o desconto em tudo nesse período. Para manter, há uma manutenção mais fácil que o caminho para alcançar.
 4. Anti-fraude: nenhum benefício além do definido (20% é 20%); nada circula ou vira permanente; os fluxos completos de compartilhamento ficam registrados.
 5. Para 05/12: novo token com permissão "D1: Edit" (o atual será revogado), criar o banco remoto e iniciar a Fatia 8.
+
+### Decisões do dono em 05/12
+
+1. Tabela de manutenção do Genius (Nível 1: 1 compra ou 1 compartilhamento; Nível 2: 1 compra com 1 compartilhamento ou 1 indicado; VIP: 2 compras com 1 compartilhamento ou 2 indicados) e tempo de 12 segundos do fluxo: aprovados como estavam.
+2. Token da Cloudflare com permissão de D1 incluída; banco remoto criado e ativado na Fatia 8.
+3. Carrinho em gaveta lateral, sem página de carrinho; endpoint `POST /api/orders`; tela do pedido em `/pedido/:id`, pronta para receber os gateways das Fatias 9 e 10.
 
 ### Registro de execução
 
@@ -281,4 +291,16 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
   - Banco: `users` ganhou `referred_by_user_id`, `referral_clicks`, `genius_since` e `genius_granted_at`; `orders` ganhou `coupon_code` e `paid_at`; `coupons_genius` ganhou `used_at` e um índice que garante um só cupom ativo por conta; `shares` guarda as redes e a quantidade validada por produto; novas tabelas `referral_clicks`, `share_flows` (cada início e conclusão de compartilhamento) e `coupon_events` (emissão, renovação, substituição, validação, uso e expiração). Bancos criados na Fatia 6 recebem `db/migrations/0002_genius.sql` e `0003_genius_cycles.sql`.
   - Site: o botão "Compartilhar e ganhe desconto Genius" abre um login rápido para quem não tem conta e, depois de entrar, um diálogo com WhatsApp, Facebook, X, Telegram, copiar link e o menu do aparelho, com contagem durante a espera. A aba "Cupons Genius" da `/minha-conta` mostra nível, validade, cupom, metas de manutenção e de progresso, link de indicação, cliques, cadastros, indicações convertidas e os produtos compartilhados. FAQ atualizado. `_routes.json` faz só `/api/*` passar pelas Functions.
   - Testes: 37 testes de API e regras no Node e 118 checagens no Chrome headless, todos verdes. Corrigido um erro da Fatia 6: o gerador de código de indicação podia incluir a letra "l", que o validador recusava.
-  - A confirmar pelo dono: os requisitos de manutenção de cada nível e o tempo de 12 segundos do fluxo (dentro da faixa de 10 a 15 segundos sugerida por ele).
+  - A confirmar pelo dono: os requisitos de manutenção de cada nível e o tempo de 12 segundos do fluxo (dentro da faixa de 10 a 15 segundos sugerida por ele). Aprovados em 05/12, sem mudanças.
+- **05/12/2026 — D1 remoto e Fatia 8** (commit "feat: d1 remoto ativo, carrinho, checkout completo e meus pedidos (fatia 8)"):
+  - Banco: `mellimax-shop-db` criado pela API na região ENAM (leste da América do Norte, a mais próxima do Brasil entre as disponíveis), com o schema e os 3.363 produtos (3.114 ativos), conferidos item a item contra o `catalog.json`. Binding `DB` no projeto Pages, em produção e preview, e `database_id` no `wrangler.toml`. O seed deixou de ser gerado com `BEGIN TRANSACTION`, que o D1 remoto recusa.
+  - Incidente corrigido: ao gravar o binding pela API, a lista de variáveis foi reenviada sem o valor do `AUTH_SECRET` e o segredo foi zerado no projeto. Foi restaurado do backup local antes de qualquer envio para a `main`; a produção não chegou a subir sem o segredo. Um preview chegou a responder 500 no login por alguns minutos.
+  - Validação: em um preview com o banco remoto, cadastro respondeu 201, `/api/auth/me` e `/api/genius/summary` 200, e o usuário de teste foi apagado. A conferência em `https://mellimax.shop` foi feita depois do deploy.
+  - Carrinho: `src/lib/useCart.jsx` (estado global) e `src/lib/cart.js` (regras). Fica no `localStorage` (`mm_cart`) com um retrato de cada produto, até 20 produtos e 10 unidades por produto, e não faz chamada `/api` para visitante anônimo. O contador do ícone do `Header` é real e abre a gaveta lateral `CartDrawer` (carregada sob demanda). Na página do produto, "Comprar agora" adiciona e vai para `/checkout`; "Adicionar ao carrinho" adiciona e abre a gaveta.
+  - Checkout `/checkout`: anônimo vê o resumo e o login; logado, preenche quem recebe (nome, CPF validado, data de nascimento obrigatória, telefone), endereço (CEP com ViaCEP, rua, número, complemento, bairro, cidade, UF), cupom Genius e pagamento (Pix com 5% OFF como padrão, Cripto com 5% OFF, Cartão em até 12x sem juros). Campos pré-preenchidos com os dados da conta; totais recalculados por `priceBreakdown()` a cada troca; prazo consolidado de 4 a 8 dias úteis (12 a 22 se houver produto da China).
+  - Cupom no checkout: se a conta tem cupom ativo, ele é aplicado sozinho; um cupom digitado é conferido em `validate-coupon` com o CPF do formulário.
+  - API em `functions/api/orders/`: `POST /api/orders` recalcula tudo a partir da tabela `products`, recusa produto indisponível (409 com a lista) e preço diferente do que o cliente viu (`expectedSubtotal`, 409 com os valores atuais), valida entrega e cupom sem queimar, grava `orders` com `status = 'pending'` e `order_items` (sku, título, quantidade, preço unitário, link do fornecedor) e devolve `{ orderId, subtotal, couponDiscount, paymentDiscount, total, paymentMethod }`. `GET /api/orders` e `GET /api/orders/:id` mostram só os pedidos do dono. Cupom exige o CPF da conta no pedido; complemento em branco vira "Sem complemento"; limite de 20 pedidos por conta a cada hora.
+  - Site: `/pedido/:id` mostra o resumo do pedido (status, produtos, entrega, totais, forma de pagamento) e avisa que o pagamento online ainda não está disponível; é onde os gateways das Fatias 9 e 10 entram. A aba "Meus pedidos" da `/minha-conta` lista os pedidos com miniaturas, status, forma e total.
+  - Diferenças do escopo original desta fatia: gaveta lateral em vez de página `/carrinho`, `POST /api/orders` em vez de `/api/orders/create`, tela do pedido em `/pedido/:id`, e sem botões de compra nos cards da vitrine.
+  - Testes: 56 testes no Node (48 de API e regras, 8 do carrinho) e 181 checagens no Chrome headless (28 públicas, 41 de conta, 49 de Genius, 63 de carrinho e checkout, com celular), todos verdes. `E2E_ONLY=cart.mjs` roda uma suíte só.
+  - Não testado de verdade: o pagamento, que só existe nas Fatias 9 e 10.

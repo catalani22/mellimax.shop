@@ -22,6 +22,7 @@ export async function api(path, options, onExpired) {
     if (response.status === 401 && !SIGN_IN.has(path)) onExpired?.();
     const error = new Error(data?.error || "Não foi possível concluir. Tente novamente.");
     error.status = response.status;
+    error.data = data;
     throw error;
   }
   return data;

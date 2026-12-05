@@ -7,6 +7,7 @@ import { captureReferral, stripReferralParam, trackReferralClick } from "./lib/r
 import DepartmentBar from "./components/DepartmentBar";
 import Footer from "./components/Footer";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { CartProvider, useCart } from "./lib/useCart";
 import Home from "./pages/Home";
 import Product from "./pages/Product";
 import Blog from "./pages/Blog";
@@ -16,6 +17,15 @@ import Envios from "./pages/Envios";
 import Trocas from "./pages/Trocas";
 
 const Account = lazy(() => import("./pages/Account"));
+const Checkout = lazy(() => import("./pages/Checkout"));
+const OrderPayment = lazy(() => import("./pages/OrderPayment"));
+const CartDrawer = lazy(() => import("./components/CartDrawer"));
+
+const lazyPage = (Component) => (
+  <Suspense fallback={<PageLoader />}>
+    <Component />
+  </Suspense>
+);
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -57,38 +67,43 @@ function NotFound() {
   );
 }
 
+function Shell() {
+  const { drawerOpen } = useCart();
+  return (
+    <div className="flex min-h-screen flex-col bg-fundo text-azul-logo">
+      <ScrollToTop />
+      <ReferralTracker />
+      <Header />
+      <DepartmentBar />
+      <Suspense fallback={null}>{drawerOpen && <CartDrawer />}</Suspense>
+      <div className="flex-1">
+        <ErrorBoundary>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/produto/:slug" element={<Product />} />
+            <Route path="/blog" element={<Blog />} />
+            <Route path="/blog/:slug" element={<BlogPost />} />
+            <Route path="/faq" element={<Faq />} />
+            <Route path="/envios" element={<Envios />} />
+            <Route path="/trocas" element={<Trocas />} />
+            <Route path="/minha-conta" element={lazyPage(Account)} />
+            <Route path="/checkout" element={lazyPage(Checkout)} />
+            <Route path="/pedido/:id" element={lazyPage(OrderPayment)} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </ErrorBoundary>
+      </div>
+      <Footer />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <AuthProvider>
-      <div className="flex min-h-screen flex-col bg-fundo text-azul-logo">
-        <ScrollToTop />
-        <ReferralTracker />
-        <Header />
-        <DepartmentBar />
-        <div className="flex-1">
-          <ErrorBoundary>
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/produto/:slug" element={<Product />} />
-              <Route path="/blog" element={<Blog />} />
-              <Route path="/blog/:slug" element={<BlogPost />} />
-              <Route path="/faq" element={<Faq />} />
-              <Route path="/envios" element={<Envios />} />
-              <Route path="/trocas" element={<Trocas />} />
-              <Route
-                path="/minha-conta"
-                element={
-                  <Suspense fallback={<PageLoader />}>
-                    <Account />
-                  </Suspense>
-                }
-              />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </ErrorBoundary>
-        </div>
-        <Footer />
-      </div>
+      <CartProvider>
+        <Shell />
+      </CartProvider>
     </AuthProvider>
   );
 }

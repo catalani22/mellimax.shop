@@ -12,12 +12,13 @@ const GOOGLE_ERRORS = {
   falha: "Não foi possível entrar com o Google. Tente novamente.",
 };
 
-export function Field({ label, hint, className = "", children }) {
+export function Field({ label, hint, className = "", error = "", children }) {
   return (
     <label className={`block ${className}`}>
       <span className={LABEL}>{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-gray-500">{hint}</span>}
+      {error && <span className={`${ERROR} mt-1 block`}>{error}</span>}
     </label>
   );
 }

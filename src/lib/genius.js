@@ -119,5 +119,6 @@ export function installShareFlusher() {
 }
 
 export const geniusSummary = () => api("/api/genius/summary");
+export const validateCouponCode = (code, cpf = "") => api("/api/genius/validate-coupon", { method: "POST", body: JSON.stringify({ code, ...(cpf ? { cpf } : {}) }) });
 
 export const socialNetworks = SOCIAL;

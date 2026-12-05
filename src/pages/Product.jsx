@@ -1,9 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import JsonLd from "../components/JsonLd";
 import ProductCard from "../components/ProductCard";
 import ProductImage from "../components/ProductImage";
-import Toast from "../components/Toast";
 import { formatBRL } from "../lib/format";
 import { productImage } from "../lib/images";
 import { useAuth } from "../lib/auth";
@@ -13,16 +12,17 @@ import { STORE } from "../lib/store";
 import { useCatalog } from "../lib/useCatalog";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { useProductDetails } from "../lib/useProductDetails";
+import { useCart } from "../lib/useCart";
 
 const AuthModal = lazy(() => import("../components/AuthModal"));
 const ShareDialog = lazy(() => import("../components/ShareDialog"));
+const preloadCart = () => import("../components/CartDrawer");
 const preloadShare = () => {
   import("../components/AuthModal");
   import("../components/ShareDialog");
 };
 const INSTALLMENTS = 12;
 const WARRANTY_DAYS = 30;
-const COMING_SOON = `Carrinho e checkout entram no ar em breve. Dúvidas? Fale com a gente em ${STORE.supportEmail}.`;
 const TRUST = [
   { to: "/envios", label: "Frete grátis para todo o Brasil" },
   { to: "/trocas", label: `Garantia de ${WARRANTY_DAYS} dias` },
@@ -164,12 +164,12 @@ function Skeleton() {
 export default function Product() {
   const { slug } = useParams();
   const { user, status: authStatus } = useAuth();
+  const { add, openDrawer } = useCart();
+  const navigate = useNavigate();
   const { status, products = [], retry } = useCatalog();
   const product = products.find((p) => p.slug === slug);
   const productId = product?.id ?? 0;
   const { status: detailsStatus, details } = useProductDetails(productId);
-  const [toast, setToast] = useState(null);
-  const toastId = useRef(0);
   const [authOpen, setAuthOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const shareAfterLogin = useRef(false);
@@ -187,8 +187,15 @@ export default function Product() {
     }
   }, [authStatus, authOpen]);
 
-  const notify = useCallback((message) => setToast({ id: ++toastId.current, message }), []);
-  const closeToast = useCallback(() => setToast(null), []);
+  const buyNow = () => {
+    add(product, 1);
+    navigate("/checkout");
+  };
+
+  const addToCart = () => {
+    add(product, 1);
+    openDrawer();
+  };
 
   const share = () => {
     if (authStatus === "authenticated") setShareOpen(true);
@@ -287,7 +294,6 @@ export default function Product() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:py-10">
       <JsonLd data={jsonLd} />
-      <Toast toast={toast} onClose={closeToast} />
 
       <Suspense fallback={null}>
         {authOpen && <AuthModal open onClose={() => setAuthOpen(false)} />}
@@ -350,14 +356,20 @@ export default function Product() {
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => notify(COMING_SOON)}
+              id="buy-now"
+              onClick={buyNow}
+              onPointerEnter={preloadCart}
+              onFocus={preloadCart}
               className="rounded-lg bg-azul-vibrante px-5 py-3 text-base font-bold text-white shadow-sm transition hover:bg-azul-claro"
             >
               Comprar agora
             </button>
             <button
               type="button"
-              onClick={() => notify(COMING_SOON)}
+              id="add-to-cart"
+              onClick={addToCart}
+              onPointerEnter={preloadCart}
+              onFocus={preloadCart}
               className="rounded-lg bg-white px-5 py-3 text-base font-bold text-azul-vibrante ring-1 ring-azul-vibrante transition hover:bg-azul-vibrante/5"
             >
               Adicionar ao carrinho

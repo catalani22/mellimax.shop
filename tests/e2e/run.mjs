@@ -11,7 +11,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const STATE = path.join(ROOT, ".wrangler", "e2e");
 const PRODUCTS = path.join(ROOT, ".wrangler", "e2e-products.sql");
 const SHOTS = process.env.E2E_SHOTS ?? "";
-const SUITES = ["public.mjs", "account.mjs", "genius.mjs"];
+const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs").split(",");
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false" };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const results = [];

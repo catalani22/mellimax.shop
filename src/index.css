@@ -32,12 +32,25 @@
   }
 }
 
+@keyframes drawer-right-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
 .toast-in {
   animation: toast-in 0.2s ease-out;
 }
 
 .drawer-in {
   animation: drawer-in 0.22s ease-out;
+}
+
+.drawer-right-in {
+  animation: drawer-right-in 0.22s ease-out;
 }
 
 .no-scrollbar {
@@ -50,7 +63,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .toast-in,
-  .drawer-in {
+  .drawer-in,
+  .drawer-right-in {
     animation: none;
   }
 }

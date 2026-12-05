@@ -352,14 +352,13 @@ function main() {
   fs.writeFileSync(path.join(DATA_DIR, "catalog.json"), catalogJson);
   fs.writeFileSync(path.join(DATA_DIR, "categories.json"), JSON.stringify(categories, null, 2) + "\n");
 
-  const lines = ["BEGIN TRANSACTION;"];
+  const lines = [];
   for (const p of products) {
     lines.push(
       "INSERT INTO products (id, sku, aliexpress_item_id, slug, title, description, category, origin_badge, delivery_days, supplier_name, supplier_url, cost_brl, price_brl, pix_price_brl, images_json, active, merchant_eligible) VALUES " +
         `(${p.id}, ${sqlStr(p.sku)}, ${sqlStr(p.itemId)}, ${sqlStr(p.slug)}, ${sqlStr(p.title)}, ${sqlStr(p.description)}, ${sqlStr(p.category)}, ${sqlStr(p.origin_badge)}, ${sqlStr(p.delivery_days)}, ${sqlStr(p.supplierName)}, ${sqlStr(p.supplierUrl)}, ${p.cost_brl.toFixed(2)}, ${p.price_brl.toFixed(2)}, ${p.pix_price_brl.toFixed(2)}, ${sqlStr(p.images_json)}, ${p.active}, ${p.merchant_eligible});`,
     );
   }
-  lines.push("COMMIT;");
   fs.writeFileSync(SEED_FILE, lines.join("\n") + "\n");
 
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`;

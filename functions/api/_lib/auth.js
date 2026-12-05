@@ -14,10 +14,11 @@ const encode = (value) => new TextEncoder().encode(value);
 const keyRing = new Map();
 
 export class ApiError extends Error {
-  constructor(status, message, headers) {
+  constructor(status, message, headers, details) {
     super(message);
     this.status = status;
     this.headers = headers;
+    this.details = details;
   }
 }
 

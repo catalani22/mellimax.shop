@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import AddressFields from "../components/AddressFields";
 import AuthForm, { Field } from "../components/AuthForm";
 import GeniusPanel from "../components/GeniusPanel";
+import OrderHistory from "../components/OrderHistory";
 import Toast from "../components/Toast";
 import { emptyAddress, hasAddress } from "../lib/address";
 import { useAuth } from "../lib/auth";
@@ -56,19 +57,6 @@ function AuthPanel() {
         .
       </p>
     </div>
-  );
-}
-
-function ComingSoon({ title, text, children }) {
-  return (
-    <section className="rounded-xl bg-white p-6 ring-1 ring-black/5">
-      <h2 className="text-lg font-bold text-azul-marinho">{title}</h2>
-      <p className="mt-2 leading-relaxed text-azul-logo">{text}</p>
-      <span className="mt-4 inline-block rounded-full bg-amarelo px-3 py-1 text-xs font-black uppercase tracking-wide text-azul-marinho">
-        Em breve
-      </span>
-      {children}
-    </section>
   );
 }
 
@@ -147,13 +135,7 @@ function Dashboard() {
       <div id="account-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="mt-6">
         {tab === "dados" && <ProfileForm user={user} onSaved={(message) => setToast({ id: Date.now(), message })} />}
         {tab === "genius" && <GeniusPanel />}
-        {tab === "pedidos" && (
-          <ComingSoon title="Meus pedidos" text="Seus pedidos, códigos de rastreio e chamados de suporte vão aparecer aqui depois da primeira compra.">
-            <Link to="/" className="mt-4 inline-block text-sm font-semibold text-azul-vibrante hover:underline">
-              Continuar comprando
-            </Link>
-          </ComingSoon>
-        )}
+        {tab === "pedidos" && <OrderHistory />}
       </div>
 
       <Toast toast={toast} onClose={() => setToast(null)} />

@@ -5,9 +5,10 @@ import SearchSuggestions from "./SearchSuggestions";
 import { normalizeText, useCatalog } from "../lib/useCatalog";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useAuth } from "../lib/auth";
+import { useCart } from "../lib/useCart";
 
-const CART_COUNT = 0;
 const MIN_QUERY = 2;
+const preloadCart = () => import("./CartDrawer");
 
 const withSearch = (prev, value) => {
   const next = new URLSearchParams(prev);
@@ -29,6 +30,7 @@ export default function Header() {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const { user, status: authStatus } = useAuth();
+  const { count, drawerOpen, openDrawer } = useCart();
   const query = debounced.trim();
   const searching = value.trim().length >= MIN_QUERY;
   const { status, products = [], categories = [] } = useCatalog({ enabled: searching });
@@ -225,8 +227,14 @@ export default function Header() {
             <span className="hidden sm:inline">{accountName}</span>
           </Link>
           <button
+            id="cart-button"
             type="button"
-            aria-label={`Carrinho: ${CART_COUNT} ${CART_COUNT === 1 ? "item" : "itens"}`}
+            aria-label={`Carrinho: ${count} ${count === 1 ? "item" : "itens"}`}
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
+            onClick={openDrawer}
+            onPointerEnter={preloadCart}
+            onFocus={preloadCart}
             className="relative rounded-full p-2 text-white transition-colors hover:bg-white/10"
           >
             <svg
@@ -243,9 +251,15 @@ export default function Header() {
               <circle cx="20" cy="21" r="1" />
               <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
             </svg>
-            <span className="absolute -right-0.5 -top-0.5 min-w-[1.25rem] rounded-full bg-amarelo px-1 text-center text-[11px] font-bold leading-5 text-azul-marinho">
-              {CART_COUNT}
-            </span>
+            {count > 0 && (
+              <span
+                id="cart-count"
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 min-w-[1.25rem] rounded-full bg-amarelo px-1 text-center text-[11px] font-bold leading-5 text-azul-marinho"
+              >
+                {count}
+              </span>
+            )}
           </button>
         </nav>
       </div>
