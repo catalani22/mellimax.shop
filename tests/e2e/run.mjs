@@ -2,6 +2,7 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { weekGroup } from "../../src/lib/heroCampaign.js";
 import { launchChrome, newPage } from "./cdp.mjs";
 
 const ROOT = path.resolve(new URL("../..", import.meta.url).pathname);
@@ -11,9 +12,12 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const STATE = path.join(ROOT, ".wrangler", "e2e");
 const PRODUCTS = path.join(ROOT, ".wrangler", "e2e-products.sql");
 const SHOTS = process.env.E2E_SHOTS ?? "";
-const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,vitrine.mjs,admin.mjs,admin-off.mjs").split(",");
+const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,vitrine.mjs,admin.mjs,admin-off.mjs,midia.mjs").split(",");
 const ADMIN_TOKEN = process.env.E2E_ADMIN_TOKEN ?? "e2e-admin-token-0123456789abcdef0123456789";
 const ADMIN_FIXTURE = "tests/e2e/fixtures/admin.sql";
+const HERO_FIXTURE = "tests/e2e/fixtures/hero.mp4";
+const R2_STATE = path.join(ROOT, ".wrangler", "e2e-r2");
+const R2_BUCKET = "mellimax-shop-media";
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false" };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const results = [];
@@ -46,8 +50,19 @@ const portFree = () =>
     socket.once("error", () => resolve(true));
   });
 
+function prepareR2() {
+  if (fs.existsSync(R2_STATE)) return;
+  fs.rmSync(R2_STATE, { recursive: true, force: true });
+  const group = weekGroup(new Date());
+  for (const slot of [1, 2, 3]) {
+    execFileSync("npx", ["wrangler", "r2", "object", "put", `${R2_BUCKET}/hero/w${group}-${slot}.mp4`, "--file", HERO_FIXTURE, "--local", "--persist-to", R2_STATE, "--content-type", "video/mp4"], { cwd: ROOT, env, stdio: "ignore" });
+  }
+}
+
 async function startServer({ admin = true, fixture = false } = {}) {
   fs.rmSync(STATE, { recursive: true, force: true });
+  fs.mkdirSync(path.join(STATE, "v3"), { recursive: true });
+  fs.cpSync(path.join(R2_STATE, "v3", "r2"), path.join(STATE, "v3", "r2"), { recursive: true });
   const base = ["d1", "execute", "DB", "--local", "--config", "wrangler.local.toml", "--persist-to", STATE];
   writeProducts();
   for (const file of ["db/schema.sql", PRODUCTS, ...(fixture ? [ADMIN_FIXTURE] : [])]) {
@@ -128,6 +143,7 @@ async function runSuite(browser, file) {
 
 async function main() {
   if (!fs.existsSync(path.join(ROOT, "dist", "index.html"))) throw new Error("Rode npm run build antes dos testes e2e.");
+  prepareR2();
   let chrome;
   try {
     chrome = await launchChrome({ port: CHROME_PORT });

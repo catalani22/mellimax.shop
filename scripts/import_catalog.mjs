@@ -32,6 +32,12 @@ const sentenceCase = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
 const FALLBACK_CATEGORY = "Importados";
 const MIN_TITLE_KEY = 20;
 const QUARANTINE_FLAG = /anvisa|anatel|\bbpp\b|marca famosa/i;
+const QUARANTINE_ITEMS = new Set(["1005012056195540"]);
+const QUARANTINE_SKUS = new Set(["AE-0657-1005012056195540"]);
+const QUARANTINE_TITLE = /blu[\s-]?ray/i;
+const QUARANTINE_DEVICE = /leitor|gravador|reprodutor|unidade|drive|writer|burner|player/i;
+export const itemQuarantined = (sku, itemId, title) =>
+  QUARANTINE_SKUS.has(sku) || QUARANTINE_ITEMS.has(itemId) || (QUARANTINE_TITLE.test(title) && QUARANTINE_DEVICE.test(title));
 const RESTRICTED = /medicamento|rem[eé]dio|anvisa|r[eé]plica|falsificado|cigarro|vape|(?<![\p{L}])armas?(?![\p{L}])/iu;
 const FEED_EXCLUDE = [
   ["TENS/choque elétrico", /(?<![\p{L}])tens(?![\p{L}])|choque el[eé]tric|electrotherap|el[eé]tro ?estimul|estimula[çc][ãa]o (el[eé]tric|neuromuscular)/iu],
@@ -79,6 +85,9 @@ const sqlStr = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 function fromMain(r) {
   const urlsImagens = Array.isArray(r.urls_imagens) ? r.urls_imagens : text(r.urls_imagens).split("|");
+  const title = cleanText(r.titulo_ml || r.titulo_aliexpress_original);
+  const sku = text(r.sku);
+  const itemId = text(r.aliexpress_item_id);
   const images = uniq(
     [ ...(Array.isArray(r.imagens) ? r.imagens : []), ...urlsImagens, r.imagem_1, r.imagem_2, r.imagem_3, r.imagem_4 ]
       .map((u) => text(u))
@@ -86,9 +95,9 @@ function fromMain(r) {
   );
   return {
     source: "main",
-    sku: text(r.sku),
-    itemId: text(r.aliexpress_item_id),
-    title: cleanText(r.titulo_ml || r.titulo_aliexpress_original),
+    sku,
+    itemId,
+    title,
     description: cleanText(r.descricao_ml_otimizada),
     brand: text(r.marca),
     model: text(r.modelo),
@@ -100,19 +109,20 @@ function fromMain(r) {
     images,
     video: text(r.video_url),
     status: text(r.status_anuncio),
-    quarantine: QUARANTINE_FLAG.test(`${text(r.bloqueio_motivo)} ${text(r.motivo_risco_politica_ml)}`) || r.marca_famosa_quarentena === true,
+    quarantine: itemQuarantined(sku, itemId, title) || QUARANTINE_FLAG.test(`${text(r.bloqueio_motivo)} ${text(r.motivo_risco_politica_ml)}`) || r.marca_famosa_quarentena === true,
   };
 }
 
 function fromStore(r, supplier, country) {
   const price = r.inPromotion && r.promotionPiecePriceMoney?.amount != null ? r.promotionPiecePriceMoney : r.piecePriceMoney;
   const itemId = text(r.id);
+  const title = cleanText(r.subject || r.seoTitle);
   const images = uniq([r.image350Url, r.skuImageUrl].map((u) => (typeof u === "string" ? stripSizeSuffix(text(u)) : "")).filter(isHttpUrl));
   return {
     source: "store",
     sku: itemId ? `AE-${itemId}` : "",
     itemId,
-    title: cleanText(r.subject || r.seoTitle),
+    title,
     description: "",
     brand: "",
     model: "",
@@ -124,7 +134,7 @@ function fromStore(r, supplier, country) {
     images,
     video: "",
     status: "",
-    quarantine: false,
+    quarantine: itemQuarantined(itemId ? `AE-${itemId}` : "", itemId, title),
   };
 }
 
@@ -368,6 +378,7 @@ function main() {
   console.log(`deduplicação por título: ${titleCollisions.size} grupos, fonte principal mantida em ${collisionsKeptMain} | vídeo: ${active.filter((p) => p.video_url).length} ativos com video_url`);
   console.log(`origem: BR=${count((p) => p.origin_badge === "BR")} CN=${count((p) => p.origin_badge === "CN")} (lojas brutas com país inferido BR=${storeInferredBR})`);
   console.log(`quarentena ANVISA/Anatel/BPP: ${count((p) => p.quarantine)} (active=0 e merchant_eligible=0)`);
+  console.log(`quarentena por SKU/item/título (leitor de Blu-ray externo): ${count((p) => itemQuarantined(p.sku, p.itemId, p.title))}`);
   console.log(`merchant_eligible: 1=${count((p) => p.merchant_eligible === 1)} 0=${count((p) => p.merchant_eligible === 0)}`);
   console.log(`blindagem feed (active=1, merchant_eligible=0): ${count((p) => p.feedExclusion && p.active === 1)} itens | ${FEED_EXCLUDE.map(([label]) => `${label}=${count((p) => p.feedExclusion === label && p.active === 1)}`).join("; ")}`);
   console.log(`active: 1=${active.length} 0=${count((p) => p.active === 0)}`);
@@ -390,4 +401,4 @@ function main() {
   }
 }
 
-main();
+if (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

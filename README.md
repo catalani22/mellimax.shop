@@ -59,9 +59,10 @@ npm run build
 npm run preview:full    # o build de dist + Pages Functions + D1 local em http://localhost:8788
 npm run catalog:import   # regenera public/data (catálogo + detalhes) e roda seo:generate
 npm run seo:generate     # regenera merchant-feed.xml, sitemap.xml e robots.txt
+npm run hero:videos      # baixa, corta e envia ao R2 os vídeos do Mega Banner (ffmpeg + CLOUDFLARE_API_TOKEN)
 npm test                 # testes da API e das regras no Node, com D1 simulado
 npm run test:e2e         # Chrome headless contra o build, servido pelo wrangler pages dev (D1 zerado a cada suíte)
-E2E_ONLY=cart.mjs npm run test:e2e   # roda uma suíte só (public, account, genius, cart, vitrine, admin ou admin-off)
+E2E_ONLY=cart.mjs npm run test:e2e   # roda uma suíte só (public, account, genius, cart, vitrine, admin, admin-off ou midia)
 ```
 
 O D1 local usa `wrangler.local.toml` (somente para `wrangler d1 execute`). Em produção, o banco é o bloco `[[d1_databases]]` do `wrangler.toml`, com o `database_id` real, e o schema é aplicado com `npx wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql` e depois `--file=db/seed_products.sql` (com `CLOUDFLARE_API_TOKEN` no ambiente e `CI=true`). O seed não pode ter `BEGIN TRANSACTION`, que o D1 remoto recusa. Bancos criados com o schema de uma fatia anterior recebem `db/migrations/*.sql` (um arquivo por fatia, na ordem); banco novo usa só `db/schema.sql`.
@@ -72,15 +73,18 @@ Variáveis do Cloudflare Pages usadas pelas Functions:
 
 - `AUTH_SECRET`: obrigatória, com 32 caracteres aleatórios ou mais; assina a sessão e o hash de senha. Trocar esse valor invalida todas as sessões e todas as senhas, então guarde uma cópia fora do repositório.
 - `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`: opcionais; sem elas o botão do Google fica oculto. Redirect autorizado: `https://mellimax.shop/api/auth/google/callback`.
-- `ADMIN_SECRET_TOKEN`: chave de acesso do painel `/painel-mx`, com 32 caracteres aleatórios ou mais. Enquanto não estiver cadastrada, `/api/admin/*` responde 503 e o painel mostra um aviso.
+- `ADMIN_SECRET_TOKEN`: chave de acesso do painel `/painel-mx`, com 32 caracteres aleatórios ou mais. Enquanto não estiver cadastrada, `/api/admin/*` responde 503 e o painel mostra um aviso. Já está cadastrada em produção e preview; a cópia fica fora do repositório, em `/home/netuno/.config/mellimax-shop/prod.env`.
+
+Segredo novo se cadastra com `npx wrangler pages secret put NOME --project-name mellimax-shop` (repetindo com `--env preview`) e só vale no deploy seguinte; esse comando não toca nos outros valores. O binding `MEDIA` (bucket R2 `mellimax-shop-media`) vem do `[[r2_buckets]]` do `wrangler.toml` e também está gravado nas configurações do projeto Pages, em produção e preview, como o `DB`.
 
 ## Deploy
 
 O projeto `mellimax-shop` no Cloudflare Pages está conectado ao GitHub. Cada push para `main` entra automaticamente em produção em `https://mellimax.shop`; as outras branches ganham um endereço de preview (`<branch>.mellimax-shop.pages.dev`). Um build que falha não troca a versão que está no ar, e o `fail_open` do projeto mantém as páginas estáticas no ar mesmo quando uma Function dá erro.
 
-- `public/_routes.json` faz só `/api/*` e `/painel-mx` passar pelas Functions; todo o resto é servido como arquivo estático.
+- `public/_routes.json` faz só `/api/*`, `/media/*` e `/painel-mx` passar pelas Functions; todo o resto é servido como arquivo estático.
 - `melimax.shop` (grafia com um L) redireciona 301 para `mellimax.shop`.
 - Sem o binding `DB`, as rotas que precisam do banco respondem 503 com aviso; o resto da loja funciona normalmente.
+- Sem o binding `MEDIA`, `/media/*` responde 503 e o Mega Banner cai na imagem do pôster; o resto da loja funciona normalmente.
 
 ## Programa Genius
 
@@ -142,3 +146,19 @@ Endpoints em `functions/api/admin/`:
 - `GET /tickets` e `POST /tickets/:id/reply` (`{ reply?, close? }`): responder mantém aberto; `close` encerra. A abertura de chamado pelo cliente fica para a Fatia 10.
 
 Card de despacho (regras puras em `src/lib/dispatch.js`): foto, SKU, quantidade exata, origem e "Abrir Fornecedor no AliExpress" (`products.supplier_url`, ou o retrato guardado no pedido); nove blocos "Copiar" — Nome Completo, CPF, Data de Nascimento, Telefone, CEP, Endereço + Número, Complemento, Bairro, Cidade/UF (CPF, telefone e CEP só em números; nascimento em dd/mm/aaaa); checklist obrigatório (1. Carrinho AliExpress vazio, 2. Origem BR/CN conferida, 3. Endereço/Complemento/CPF batendo 100%, 4. Pix pago) e campos de rastreio e transportadora. "Salvar envio" só libera com as quatro marcas e os dois campos.
+
+## Mídia no R2 e Mega Banner
+
+- Bucket R2 `mellimax-shop-media`, ligado às Functions pelo binding `MEDIA`. `functions/media/[[path]].js` serve `GET` e `HEAD` em `/media/<pasta>/<arquivo>` com `Cache-Control: public, max-age=31536000, immutable`, `Accept-Ranges: bytes` e `X-Content-Type-Options: nosniff`. Aceita só `mp4`, `webm`, `webp`, `jpg`, `png`, `avif` e `gif`, com pastas e nomes em minúsculas, números, `-` e `_`.
+- Range: `bytes=a-b`, `bytes=a-` e `bytes=-n` devolvem `206 Partial Content` lendo do R2 só o trecho pedido. Intervalo inválido ou múltiplo devolve o arquivo inteiro; intervalo fora do tamanho, `416`. Arquivo de até 4 MB fica no cache de borda do data center (Cache API), então os pedidos seguintes não leem o bucket de novo. A chave do cache é a URL inteira, com a query string.
+- O endereço é imutável, então o vídeo só muda de verdade quando a URL muda. Por isso o `src` do Mega Banner leva `?v=<versão>`, e `src/lib/heroVideos.js` guarda a versão, que é um hash dos nove clipes.
+- `npm run hero:videos` (`scripts/prepare_hero_videos.mjs`): baixa o `video_url` dos produtos dos três grupos de `VIDEO_GROUPS` (`src/lib/heroCampaign.js`), corta até 20 s, reduz para no máximo 720p e 30 fps, codifica em H.264 com áudio AAC de 64 kbps e `-movflags +faststart`, mantém cada clipe em até 2,5 MB e envia para `hero/w0-1.mp4` até `hero/w2-3.mp4`. No fim regrava a versão em `src/lib/heroVideos.js`; commit esse arquivo junto. Fontes e clipes ficam em `.cache/hero/`, fora do git. Opções: `--no-upload`, `--only=w1-2` e `--force`.
+- O nome do clipe vem da posição do produto no grupo (semana de 0 a 2, posição de 1 a 3). Ao trocar um produto em `VIDEO_GROUPS`, rode `npm run hero:videos --only=<slot>` para o vídeo novo entrar com o produto certo.
+- `videoSlides()` deixou de exigir `video_url` no produto: o vídeo do banner é sempre o clipe próprio. O `video_url` do AliExpress segue sendo usado só na galeria da página do produto.
+- Em `npm run test:e2e`, o R2 local recebe `tests/e2e/fixtures/hero.mp4` (7,8 KB, 160×90) nos três slots da semana, copiado de um modelo único em `.wrangler/e2e-r2`.
+
+## SEO e quarentena
+
+- JSON-LD da página do produto em `src/lib/structuredData.js` (`productJsonLd`). Além do que já havia, traz `brand` (a marca informada pela fonte ou, sem ela, "MeLLi Max Shop"), `mpn` (o SKU), `offers.shippingDetails.deliveryTime.handlingTime` (0 a 1 dia), `transitTime` (4 a 8 dias no Selo Verde, 12 a 22 no Selo Vermelho) e `offers.hasMerchantReturnPolicy` (7 dias do art. 49 do CDC, devolução por postagem com frete pago pela loja). Não há `review` nem `aggregateRating`, porque a loja ainda não tem avaliações próprias.
+- `robots.txt` é gerado por `scripts/generate_seo.mjs` e bloqueia `/painel-mx`, `/api/`, `/minha-conta`, `/checkout` e `/pedido/`. Edite o gerador, não o arquivo.
+- Quarentena do catálogo em `scripts/import_catalog.mjs`: além das marcas da ANVISA/Anatel/BPP, ficam com `active = 0` e `merchant_eligible = 0` o SKU `AE-0657-1005012056195540` (leitor de Blu-ray externo), o item `1005012056195540` e qualquer título com "Blu-ray" que seja leitor, gravador, reprodutor, unidade, drive, writer, burner ou player. O produto sai de `catalog.json`, dos detalhes, do feed e do sitemap. No D1 remoto vale `UPDATE products SET active = 0, merchant_eligible = 0 WHERE id IN (653, 3222)`.

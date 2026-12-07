@@ -1,7 +1,7 @@
 # Plano Completo de Execução — Sprints Restantes (`mellimax.shop`)
 
 - **Repositório:** `https://github.com/catalani22/mellimax.shop` (branch `main`)
-- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6, 7, 8 e 11 no ar, com o banco D1 remoto ativo desde 05/12; 3.114 produtos ativos, 3.089 no `merchant-feed.xml`, 3.122 URLs no `sitemap.xml`; 71 testes no Node e 277 checagens headless verdes
+- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6, 7, 8, 11 e 12 no ar, com o banco D1 remoto ativo desde 05/12; 3.112 produtos ativos, 3.087 no `merchant-feed.xml`, 3.120 URLs no `sitemap.xml`; 89 testes no Node e 321 checagens headless verdes
 - **Stack:** Vite `6.4.6` + React `19.3.1` + Tailwind `4.3.5` + `react-router-dom` `7.18.7` + Cloudflare Pages + Pages Functions + D1 (`DB`) + R2 (`MEDIA`)
 - **Executor:** OpenCode (`GLM 5.4 Coding Plan`) em micro-sessões curtas (2.000 tokens de saída por sessão, sempre rodando `/compact` antes de cada nova fatia)
 
@@ -167,7 +167,7 @@ FATIA 11 — PAINEL ADMIN PROTEGIDO E DESPACHO DETERMINISTICO (em /home/netuno/m
 
 ### Fatia 12 — Cloudflare R2 (MEDIA) + Vídeos Cinematográficos Próprios no Mega Banner
 
-- **Pré-requisito manual (1 min no painel Cloudflare):** Criar bucket R2 `mellimax-shop-media` e descomentar `[[r2_buckets]]` no `wrangler.toml`.
+- **Concluída em 07/12/2026, junto com a ativação do painel, a quarentena do leitor de Blu-ray e o SEO do Search Console:** o dono habilitou o R2 na conta (sem isso a API devolve o erro 10042); bucket `mellimax-shop-media` criado; binding `MEDIA` no `wrangler.toml` e no projeto Pages (produção e preview); nove clipes em `hero/w0-1.mp4` a `hero/w2-3.mp4` (1,31 a 2,46 MB, 720p, H.264, áudio AAC, `+faststart`); Mega Banner servindo `/media/hero/w<semana>-<posicao>.mp4?v=<versao>`. O banner sazonal (`SEASONAL`) continua em `public/brand`.
 - **Escopo técnico:**
   - Criar `functions/media/[[path]].js` servindo objetos do bucket R2 `MEDIA` com `Cache-Control: public, max-age=31536000, immutable` e suporte a Range requests para streaming leve de MP4.
   - Criar script local `scripts/prepare_hero_videos.mjs` (usando ffmpeg instalado na máquina) que pega os 9 produtos virais selecionados para os 3 grupos semanais, corta trechos de 20s, aplica filtro cinematográfico leve (720p, H.264, `-movflags +faststart`, ~1,5–2,5 MB por vídeo) e faz upload direto para o R2 (`hero/w0-1.mp4` ... `hero/w2-3.mp4`).
@@ -247,8 +247,9 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 | 8 | Concluída; o pedido fica aguardando pagamento até as Fatias 9 e 10 | commit "feat: d1 remoto ativo, carrinho, checkout completo e meus pedidos (fatia 8)" | Pagamento online ainda não disponível |
 | 9 | Adiada pelo dono até o CNPJ PJ sair | — | Webhook deve usar `confirmOrderPaid()` |
 | 10 | Adiada pelo dono até o CNPJ PJ sair | — | Falta a abertura de chamado pelo cliente |
-| 11 | Concluída; `/painel-mx` no ar, bloqueado (503) até o dono cadastrar `ADMIN_SECRET_TOKEN` | commit "feat: painel admin protegido, despacho deterministico e ajustes vitrine (fatia 11)" | Antecipada antes das Fatias 9 e 10 |
-| 12 a 15 | Não iniciada | — | — |
+| 11 | Concluída; `/painel-mx` ativo, com `ADMIN_SECRET_TOKEN` cadastrada em 07/12 | commit "feat: painel admin protegido, despacho deterministico e ajustes vitrine (fatia 11)" | Antecipada antes das Fatias 9 e 10 |
+| 12 | Concluída; mídia no R2 no ar e Mega Banner sem hotlink do AliExpress | commit "feat: r2 media, videos proprios mega banner, seo e quarentena bluray (fatia 12)" | Entraram no mesmo commit a quarentena do leitor de Blu-ray e o JSON-LD do Search Console |
+| 13 a 15 | Não iniciada | — | — |
 
 ### Itens que dependem do dono
 
@@ -264,7 +265,9 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 - [ ] Decidir o destino de "Mini Câmera Digital Infantil com Capa de Silicone": na fonte ela está em quarentena (`motivo_risco_politica_ml`: "Política ML / ANVISA / Fotos"), portanto continua inativa e fora do feed mesmo isenta da regra `FEED_EXCLUDE`.
 - [ ] Escolher o provedor de e-mail transacional: sem ele não há recuperação de senha nem confirmação de e-mail no cadastro.
 - [ ] Confirmar o texto jurídico de `/trocas`.
-- [ ] Cadastrar `ADMIN_SECRET_TOKEN` (32 caracteres ou mais, tipo Secret) nas variáveis do projeto Pages, em produção e preview, para liberar o `/painel-mx`. Hoje o painel responde 503 de propósito.
+- [x] Cadastrar `ADMIN_SECRET_TOKEN` (32 caracteres ou mais, tipo Secret) nas variáveis do projeto Pages, em produção e preview, para liberar o `/painel-mx`. Feito em 07/12, com autorização do dono: chave de 64 caracteres gravada com `wrangler pages secret put`, sem tocar em `AUTH_SECRET` nem no binding `DB`, com cópia em `/home/netuno/.config/mellimax-shop/prod.env`.
+- [ ] Vídeo da mini caixa de som (semana 2, slide 2): o vídeo do fornecedor mostra caixas com o logo do AliExpress o tempo todo. Decidir se o produto troca de slot ou se fica como está.
+- [ ] Conferir no Google Search Console, depois da nova indexação, se sumiram os avisos de `brand`, `mpn`, `shippingDetails.deliveryTime.handlingTime` e `hasMerchantReturnPolicy`. Os avisos de `review` e `aggregateRating` continuam, porque a loja não tem avaliações próprias.
 - [ ] Contas/credenciais para as Fatias 9, 10, 14 e 15: Mercado Pago e NOWPayments (adiadas até o CNPJ sair) e Google Merchant Center.
 - [ ] Localização da base de produtos China (Fatia 13) e das chaves do Groq (Fatia 14).
 - [ ] Reenviar o prompt da Fatia 15 (a mensagem foi cortada nesse ponto).
@@ -289,6 +292,10 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 2. A loja continua recebendo pedidos enquanto o pagamento online não existe. O dono confere o Pix recebido fora da loja e confirma no painel antes de despachar.
 3. Preço no Pix padronizado pelo `priceBreakdown` em toda a loja; a vitrine foi alinhada para baixo.
 4. Painel em rota oculta `/painel-mx`, login por `ADMIN_SECRET_TOKEN`, checklist obrigatório de 4 itens.
+5. Autorizado gerar a `ADMIN_SECRET_TOKEN` (40 caracteres ou mais) e gravá-la como Secret em produção e preview, sem sobrescrever `AUTH_SECRET` nem o binding `DB`, guardando cópia local fora do git.
+6. Quarentena imediata do SKU `AE-0657-1005012056195540` (leitor de Blu-ray externo) e de qualquer duplicado: fora do catálogo, da vitrine, do feed e do sitemap, e inativo no D1 remoto, sem apagar pedidos.
+7. JSON-LD com `handlingTime` de 0 a 1 dia, devolução de 7 dias (art. 49 do CDC, FreeReturn, Brasil), `brand` "MeLLi Max Shop" e `mpn`; nenhum `review` ou `aggregateRating` inventado. `robots.txt` bloqueando `/minha-conta`, `/checkout`, `/pedido/` e `/painel-mx`.
+8. R2 habilitado na conta pelo dono depois do erro 10042; bucket, binding `MEDIA` e vídeos do Mega Banner próprios, sem hotlink do AliExpress.
 
 ### Registro de execução
 
@@ -335,3 +342,9 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
   - Corrigido junto: um cookie de sessão com caractere inválido dava 500 em vez de 401; a leitura da sessão passou a ignorar tokens malformados.
   - Testes: 71 testes no Node (10 do painel, 5 de Pix e do card de despacho, 56 anteriores) e 277 checagens no Chrome headless (28 públicas, 41 de conta, 49 de Genius, 63 de carrinho e checkout, 34 de tarja e Pix, 54 do painel, 8 do painel sem chave), em desktop e celular, todos verdes.
   - Limitações: não há edição de rastreio depois de salvo, nem cancelamento nem reembolso de pedido já pago pelo painel, e o cliente não é avisado por e-mail do envio (continua sem provedor de e-mail).
+- **07/12/2026 — Painel ativo, quarentena do leitor de Blu-ray, SEO e Fatia 12** (commit "feat: r2 media, videos proprios mega banner, seo e quarentena bluray (fatia 12)"):
+  - Cloudflare: `ADMIN_SECRET_TOKEN` (64 caracteres) gravada com `wrangler pages secret put` em produção e preview; bucket R2 `mellimax-shop-media` criado por script depois que o dono habilitou o R2; binding `MEDIA` no `wrangler.toml` e gravado no projeto Pages. A leitura da API depois de cada alteração mostrou `AUTH_SECRET`, `ADMIN_SECRET_TOKEN`, `DB` e `MEDIA` presentes nos dois ambientes, e a sessão de controle aberta antes da mudança continuou válida depois do deploy.
+  - Quarentena: `import_catalog.mjs` ganhou a regra por SKU, item e título (leitor, gravador, reprodutor, unidade, drive, writer, burner ou player com "Blu-ray"). O catálogo passou de 3.114 para 3.112 ativos, o feed para 3.087 itens e o sitemap para 3.120 URLs; no D1 remoto os ids 653 e 3222 ficaram com `active = 0` e `merchant_eligible = 0`.
+  - Mídia: `functions/media/[[path]].js` com `206 Partial Content`, cache imutável e cache de borda; `scripts/prepare_hero_videos.mjs` (`npm run hero:videos`) baixa, corta até 20 s, codifica em 720p e envia ao R2; `heroCampaign.js` aponta para `/media/hero/...` com a versão de `src/lib/heroVideos.js`.
+  - SEO: JSON-LD em `src/lib/structuredData.js` com `brand`, `mpn`, `handlingTime` e `hasMerchantReturnPolicy`; o `robots.txt` passou a sair do `generate_seo.mjs` com as cinco regras (antes o gerador escrevia `Disallow: /admin` e sobrescrevia o arquivo a cada `catalog:import`).
+  - Testes: 89 no Node (18 novos: 10 de mídia, 8 de catálogo, JSON-LD e Mega Banner) e 321 checagens no Chrome headless (44 novas na suíte `midia`, em desktop e celular).

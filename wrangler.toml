@@ -7,6 +7,6 @@ binding = "DB"
 database_name = "mellimax-shop-db"
 database_id = "0911deee-6c08-40db-8a77-e28674c7ddf6"
 
-# [[r2_buckets]]
-# binding = "MEDIA"
-# bucket_name = "mellimax-shop-media"
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "mellimax-shop-media"

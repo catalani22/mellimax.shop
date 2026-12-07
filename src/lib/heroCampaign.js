@@ -1,4 +1,5 @@
-import { pixPrice } from "./geniusRules";
+import { pixPrice } from "./geniusRules.js";
+import { HERO_VIDEO_VERSION } from "./heroVideos.js";
 
 export const SEASONAL = {
   id: "natal",
@@ -53,17 +54,20 @@ export const COVER = {
   },
 };
 
+export const heroVideo = (group, slot) => `/media/hero/w${group}-${slot}.mp4?v=${HERO_VIDEO_VERSION}`;
+
 export function videoSlides(products, date = new Date()) {
-  return (VIDEO_GROUPS[weekGroup(date)] ?? [])
-    .map((entry) => {
+  const group = weekGroup(date);
+  return (VIDEO_GROUPS[group] ?? [])
+    .map((entry, index) => {
       if (typeof entry !== "string") return { eyebrow: "", price: null, pix: null, ...entry, type: "video", duration: DURATIONS.video };
-      const product = products.find((p) => p.slug === entry && p.video_url);
+      const product = products.find((p) => p.slug === entry);
       if (!product) return null;
       return {
         id: product.slug,
         type: "video",
         duration: DURATIONS.video,
-        src: product.video_url,
+        src: heroVideo(group, index + 1),
         poster: product.images[0],
         title: product.title,
         link: `/produto/${product.slug}`,

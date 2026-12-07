@@ -11,6 +11,7 @@ import { originOf } from "../lib/origin";
 import { trackReferralClick } from "../lib/referral";
 import { STORE } from "../lib/store";
 import { useCatalog } from "../lib/useCatalog";
+import { productJsonLd } from "../lib/structuredData";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { useProductDetails } from "../lib/useProductDetails";
 import { useCart } from "../lib/useCart";
@@ -227,39 +228,10 @@ export default function Product() {
       .slice(0, 4);
   }, [products, product]);
 
-  const jsonLd = useMemo(() => {
-    if (!product) return null;
-    const [minDays, maxDays] = originOf(product.origin_badge).daysRange;
-    const url = window.location.origin + window.location.pathname;
-    return {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      name: product.title,
-      image: product.images.map((u) => productImage(u, 960)),
-      description,
-      sku: product.sku,
-      category: product.category,
-      ...(details?.brand && { brand: { "@type": "Brand", name: details.brand } }),
-      offers: {
-        "@type": "Offer",
-        url,
-        priceCurrency: "BRL",
-        price: product.price_brl.toFixed(2),
-        availability: "https://schema.org/InStock",
-        itemCondition: "https://schema.org/NewCondition",
-        seller: { "@type": "Organization", name: STORE.name },
-        shippingDetails: {
-          "@type": "OfferShippingDetails",
-          shippingRate: { "@type": "MonetaryAmount", value: 0, currency: "BRL" },
-          shippingDestination: { "@type": "DefinedRegion", addressCountry: "BR" },
-          deliveryTime: {
-            "@type": "ShippingDeliveryTime",
-            transitTime: { "@type": "QuantitativeValue", minValue: minDays, maxValue: maxDays, unitCode: "d" },
-          },
-        },
-      },
-    };
-  }, [product, description, details]);
+  const jsonLd = useMemo(
+    () => (product ? productJsonLd(product, details, description, window.location.origin + window.location.pathname) : null),
+    [product, details, description],
+  );
 
   useDocumentMeta(product?.title, metaDescription || undefined, {
     url: product ? `${STORE.url}/produto/${product.slug}` : undefined,

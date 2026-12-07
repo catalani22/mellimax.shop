@@ -1,6 +1,9 @@
 User-agent: *
 Disallow: /painel-mx
 Disallow: /api/
+Disallow: /minha-conta
+Disallow: /checkout
+Disallow: /pedido/
 Allow: /
 
 Sitemap: https://mellimax.shop/sitemap.xml

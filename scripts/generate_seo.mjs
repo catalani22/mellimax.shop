@@ -98,8 +98,11 @@ function buildSitemap(products, posts) {
 function buildRobots() {
   return [
     "User-agent: *",
-    "Disallow: /admin",
+    "Disallow: /painel-mx",
     "Disallow: /api/",
+    "Disallow: /minha-conta",
+    "Disallow: /checkout",
+    "Disallow: /pedido/",
     "Allow: /",
     "",
     `Sitemap: ${STORE.url}/sitemap.xml`,

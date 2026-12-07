@@ -22,7 +22,7 @@ export default async function run({ newPage, check, shots }) {
   const department = (name) => home.departments.find((text) => text.startsWith(name));
   check("home: 20+ produtos na vitrine", home.cards >= 20, home.cards);
   check("home: título da loja", /MeLLi Max Shop/.test(home.title), home.title);
-  check("barra: Todos (3114) fixado", /^Todos\s*\(3114\)$/.test(home.all ?? ""), home.all);
+  check("barra: Todos (3112) fixado", /^Todos\s*\(3112\)$/.test(home.all ?? ""), home.all);
   check("departamentos: Casa & Cozinha com 1.104", department("Casa & Cozinha")?.includes("(1104)"), department("Casa & Cozinha"));
   check("departamentos: Ferramentas & Utilidades com 257", department("Ferramentas & Utilidades")?.includes("(257)"), department("Ferramentas & Utilidades"));
   check("home anônima: zero chamadas /api", page.apiCalls().length === 0, page.apiCalls().join(", "));
