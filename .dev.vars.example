@@ -1,3 +1,4 @@
 AUTH_SECRET=dev-secret-troque-por-32-caracteres-ou-mais
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+ADMIN_SECRET_TOKEN=

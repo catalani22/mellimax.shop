@@ -11,7 +11,9 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const STATE = path.join(ROOT, ".wrangler", "e2e");
 const PRODUCTS = path.join(ROOT, ".wrangler", "e2e-products.sql");
 const SHOTS = process.env.E2E_SHOTS ?? "";
-const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs").split(",");
+const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,vitrine.mjs,admin.mjs,admin-off.mjs").split(",");
+const ADMIN_TOKEN = process.env.E2E_ADMIN_TOKEN ?? "e2e-admin-token-0123456789abcdef0123456789";
+const ADMIN_FIXTURE = "tests/e2e/fixtures/admin.sql";
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false" };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const results = [];
@@ -26,11 +28,11 @@ function writeProducts(count = 60) {
   const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
   const rows = catalog.slice(0, count).map((product) => {
     const price = Number(product.price_brl);
-    return `(${Number(product.id)}, ${quote(product.sku)}, ${quote(product.sku)}, ${quote(product.slug)}, ${quote(product.title)}, ${quote(product.category)}, ${(price / 2.8).toFixed(2)}, ${price}, ${Number(product.pix_price_brl)}, ${product.active ? 1 : 0}, ${product.merchant_eligible ? 1 : 0})`;
+    return `(${Number(product.id)}, ${quote(product.sku)}, ${quote(product.sku)}, ${quote(product.slug)}, ${quote(product.title)}, ${quote(product.category)}, ${(price / 2.8).toFixed(2)}, ${price}, ${Number(product.pix_price_brl)}, ${quote(`https://www.aliexpress.com/item/${product.sku}.html`)}, ${quote(JSON.stringify(product.images.slice(0, 2)))}, ${quote(product.origin_badge)}, ${quote(product.delivery_days)}, ${product.active ? 1 : 0}, ${product.merchant_eligible ? 1 : 0})`;
   });
   fs.writeFileSync(
     PRODUCTS,
-    `BEGIN TRANSACTION;\nINSERT INTO products (id, sku, aliexpress_item_id, slug, title, category, cost_brl, price_brl, pix_price_brl, active, merchant_eligible) VALUES\n${rows.join(",\n")};\nCOMMIT;\n`,
+    `BEGIN TRANSACTION;\nINSERT INTO products (id, sku, aliexpress_item_id, slug, title, category, cost_brl, price_brl, pix_price_brl, supplier_url, images_json, origin_badge, delivery_days, active, merchant_eligible) VALUES\n${rows.join(",\n")};\nCOMMIT;\n`,
   );
 }
 
@@ -44,17 +46,33 @@ const portFree = () =>
     socket.once("error", () => resolve(true));
   });
 
-async function startServer() {
+async function startServer({ admin = true, fixture = false } = {}) {
   fs.rmSync(STATE, { recursive: true, force: true });
   const base = ["d1", "execute", "DB", "--local", "--config", "wrangler.local.toml", "--persist-to", STATE];
   writeProducts();
-  for (const file of ["db/schema.sql", PRODUCTS]) {
+  for (const file of ["db/schema.sql", PRODUCTS, ...(fixture ? [ADMIN_FIXTURE] : [])]) {
     execFileSync("npx", ["wrangler", ...base, `--file=${file}`], { cwd: ROOT, env, stdio: "ignore" });
   }
   for (let i = 0; i < 20 && !(await portFree()); i++) await sleep(250);
   const child = spawn(
     "npx",
-    ["wrangler", "pages", "dev", "dist", "--d1", "DB=mellimax-shop-db", "--persist-to", STATE, "--binding", "SHARE_MIN_SECONDS=2", "--port", String(PORT), "--ip", "127.0.0.1"],
+    [
+      "wrangler",
+      "pages",
+      "dev",
+      "dist",
+      "--d1",
+      "DB=mellimax-shop-db",
+      "--persist-to",
+      STATE,
+      "--binding",
+      "SHARE_MIN_SECONDS=2",
+      ...(admin ? ["--binding", `ADMIN_SECRET_TOKEN=${ADMIN_TOKEN}`] : []),
+      "--port",
+      String(PORT),
+      "--ip",
+      "127.0.0.1",
+    ],
     { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], detached: true },
   );
   let log = "";
@@ -92,6 +110,7 @@ async function runSuite(browser, file) {
       return page;
     },
     shots: SHOTS ? (page, name) => page.screenshot(path.join(SHOTS, `${name}.png`)) : async () => "",
+    adminToken: ADMIN_TOKEN,
   };
   try {
     await suite.default(context);
@@ -113,7 +132,7 @@ async function main() {
   try {
     chrome = await launchChrome({ port: CHROME_PORT });
     for (const file of SUITES) {
-      const server = await startServer();
+      const server = await startServer({ admin: file !== "admin-off.mjs", fixture: file === "admin.mjs" });
       try {
         await runSuite(chrome.browser, file);
       } finally {

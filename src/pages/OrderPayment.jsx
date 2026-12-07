@@ -87,7 +87,9 @@ function PaymentNotice({ order }) {
       <p className={`text-sm font-black ${CLOSED.has(order.status) ? "text-selo-vermelho" : "text-selo-verde"}`}>{statusLabel(order.status)}</p>
       <p className="mt-1 text-sm leading-relaxed text-azul-logo">
         {order.paidAt ? `Pagamento aprovado em ${formatDateTime(order.paidAt)}. ` : ""}
-        {order.trackingCode ? `Código de rastreio: ${order.trackingCode}.` : "O código de rastreio aparece aqui quando o pedido for enviado."}
+        {order.trackingCode
+          ? `${order.carrier ? `Enviado por ${order.carrier}. ` : ""}Código de rastreio: ${order.trackingCode}.`
+          : "O código de rastreio aparece aqui quando o pedido for enviado."}
       </p>
     </div>
   );

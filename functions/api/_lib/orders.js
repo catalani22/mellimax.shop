@@ -1,13 +1,13 @@
 import { ApiError, requireAddress, requireBirthDate, requireCpf, requirePhone } from "./auth.js";
 import { textField } from "./http.js";
-import { validateCoupon } from "./genius.js";
+import { burnCoupon, syncGenius, validateCoupon } from "./genius.js";
 import { priceBreakdown } from "../../../src/lib/geniusRules.js";
 
 export const PAYMENT_METHODS = ["pix", "card", "crypto"];
 const MAX_ITEMS = 20;
 const MAX_QTY = 10;
 const ORDERS_PER_HOUR = 20;
-const ORDER_COLUMNS = "id, status, payment_method, subtotal_brl, discount_genius_brl, discount_pix_brl, total_brl, coupon_code, created_at, paid_at, tracking_code";
+const ORDER_COLUMNS = "id, status, payment_method, subtotal_brl, discount_genius_brl, discount_pix_brl, total_brl, coupon_code, created_at, paid_at, shipped_at, tracking_code, carrier";
 
 const number = (value) => Number(value ?? 0);
 
@@ -77,6 +77,8 @@ export const orderView = (row, items, shipping = null) => ({
   createdAt: row.created_at,
   paidAt: row.paid_at ?? null,
   trackingCode: row.tracking_code ?? "",
+  carrier: row.carrier ?? "",
+  shippedAt: row.shipped_at ?? null,
   items,
   shipping,
 });
@@ -161,3 +163,29 @@ export async function findOrder(db, userId, orderId) {
   const items = (await db.prepare("SELECT product_id, sku, title, qty, unit_price_brl FROM order_items WHERE order_id = ? ORDER BY id").bind(orderId).all()).results ?? [];
   return orderView(row, items.map(itemView), JSON.parse(row.shipping_address_json || "{}"));
 }
+
+const afterPayment = async (db, orderId) => {
+  const order = await db.prepare("SELECT user_id, coupon_code FROM orders WHERE id = ?").bind(orderId).first();
+  const soft = (step, label) => step.catch((error) => console.error(`pos-pagamento ${label} do pedido ${orderId}:`, error?.message ?? error));
+  if (order.coupon_code) await soft(burnCoupon(db, order.coupon_code, order.user_id, orderId), "cupom");
+  await soft(syncGenius(db, order.user_id), "genius");
+  const user = await db.prepare("SELECT referred_by_user_id FROM users WHERE id = ?").bind(order.user_id).first();
+  if (user?.referred_by_user_id) await soft(syncGenius(db, user.referred_by_user_id), "genius-indicacao");
+};
+
+export async function confirmOrderPaid(db, orderId) {
+  const result = await db
+    .prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'")
+    .bind(orderId)
+    .run();
+  if (number(result.meta?.changes) !== 1) return false;
+  await afterPayment(db, orderId);
+  return true;
+}
+
+export const cancelPendingOrder = async (db, orderId) =>
+  number(
+    (
+      await db.prepare("UPDATE orders SET status = 'cancelled', updated_at = datetime('now') WHERE id = ? AND status = 'pending'").bind(orderId).run()
+    ).meta?.changes,
+  ) === 1;

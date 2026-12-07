@@ -4,6 +4,7 @@ import JsonLd from "../components/JsonLd";
 import ProductCard from "../components/ProductCard";
 import ProductImage from "../components/ProductImage";
 import { formatBRL } from "../lib/format";
+import { pixPrice } from "../lib/geniusRules";
 import { productImage } from "../lib/images";
 import { useAuth } from "../lib/auth";
 import { originOf } from "../lib/origin";
@@ -345,7 +346,7 @@ export default function Product() {
               no cartão de crédito em até {INSTALLMENTS}x de {formatBRL(product.price_brl / INSTALLMENTS)} (simulação sem juros)
             </p>
             <p className="mt-3 inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-selo-verde/10 px-3 py-2">
-              <span className="text-2xl font-extrabold text-selo-verde">{formatBRL(product.pix_price_brl)}</span>
+              <span className="text-2xl font-extrabold text-selo-verde">{formatBRL(pixPrice(product.price_brl))}</span>
               <span className="text-sm font-semibold text-selo-verde">no Pix ou Cripto (5% OFF)</span>
             </p>
             <p className="mt-3 text-xs leading-relaxed text-azul-logo">

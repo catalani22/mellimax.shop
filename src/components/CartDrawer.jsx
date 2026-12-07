@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import ProductImage from "./ProductImage";
 import { MAX_QTY } from "../lib/cart";
 import { formatBRL } from "../lib/format";
+import { priceBreakdown } from "../lib/geniusRules";
 import { PRIMARY } from "../lib/formStyles";
 import { useDialog } from "../lib/useDialog";
 import { useCart } from "../lib/useCart";
@@ -122,7 +123,10 @@ export default function CartDrawer() {
                 </span>
                 <span className="tabular-nums">{formatBRL(subtotal)}</span>
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-azul-logo">Frete grátis para todo o Brasil. Os 5% do Pix ou Cripto e o cupom Genius entram no checkout.</p>
+              <p id="cart-pix" className="mt-1 text-xs font-bold text-selo-verde">
+                {formatBRL(priceBreakdown(subtotal, { method: "pix" }).total)} no Pix ou Cripto (5% OFF)
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-azul-logo">Frete grátis para todo o Brasil. Seu cupom Genius, se tiver, é aplicado no checkout.</p>
               <button
                 type="button"
                 id="cart-checkout"

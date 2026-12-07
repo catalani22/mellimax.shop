@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import DepartmentIcon from "./DepartmentIcon";
 import ProductImage from "./ProductImage";
 import { formatBRL } from "../lib/format";
+import { pixPrice } from "../lib/geniusRules";
 import { departmentOf, shortCategory } from "../lib/departments";
 
 export default function SearchSuggestions({ query, products, categories, total, activeIndex, onClose }) {
@@ -28,7 +29,7 @@ export default function SearchSuggestions({ query, products, categories, total, 
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-azul-marinho">{p.title}</span>
                 <span className="block text-xs font-bold text-selo-verde">
-                  {formatBRL(p.pix_price_brl)} no Pix <span className="font-normal text-azul-logo">• {formatBRL(p.price_brl)} no cartão</span>
+                  {formatBRL(pixPrice(p.price_brl))} no Pix <span className="font-normal text-azul-logo">• {formatBRL(p.price_brl)} no cartão</span>
                 </span>
               </span>
             </Link>

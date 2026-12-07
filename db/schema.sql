@@ -67,7 +67,9 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_address_json TEXT NOT NULL DEFAULT '{}',
   tracking_code TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  carrier TEXT NOT NULL DEFAULT '',
+  shipped_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id, created_at);

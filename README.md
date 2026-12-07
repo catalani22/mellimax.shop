@@ -61,7 +61,7 @@ npm run catalog:import   # regenera public/data (catálogo + detalhes) e roda se
 npm run seo:generate     # regenera merchant-feed.xml, sitemap.xml e robots.txt
 npm test                 # testes da API e das regras no Node, com D1 simulado
 npm run test:e2e         # Chrome headless contra o build, servido pelo wrangler pages dev (D1 zerado a cada suíte)
-E2E_ONLY=cart.mjs npm run test:e2e   # roda uma suíte só (public, account, genius ou cart)
+E2E_ONLY=cart.mjs npm run test:e2e   # roda uma suíte só (public, account, genius, cart, vitrine, admin ou admin-off)
 ```
 
 O D1 local usa `wrangler.local.toml` (somente para `wrangler d1 execute`). Em produção, o banco é o bloco `[[d1_databases]]` do `wrangler.toml`, com o `database_id` real, e o schema é aplicado com `npx wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql` e depois `--file=db/seed_products.sql` (com `CLOUDFLARE_API_TOKEN` no ambiente e `CI=true`). O seed não pode ter `BEGIN TRANSACTION`, que o D1 remoto recusa. Bancos criados com o schema de uma fatia anterior recebem `db/migrations/*.sql` (um arquivo por fatia, na ordem); banco novo usa só `db/schema.sql`.
@@ -72,12 +72,13 @@ Variáveis do Cloudflare Pages usadas pelas Functions:
 
 - `AUTH_SECRET`: obrigatória, com 32 caracteres aleatórios ou mais; assina a sessão e o hash de senha. Trocar esse valor invalida todas as sessões e todas as senhas, então guarde uma cópia fora do repositório.
 - `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`: opcionais; sem elas o botão do Google fica oculto. Redirect autorizado: `https://mellimax.shop/api/auth/google/callback`.
+- `ADMIN_SECRET_TOKEN`: chave de acesso do painel `/painel-mx`, com 32 caracteres aleatórios ou mais. Enquanto não estiver cadastrada, `/api/admin/*` responde 503 e o painel mostra um aviso.
 
 ## Deploy
 
 O projeto `mellimax-shop` no Cloudflare Pages está conectado ao GitHub. Cada push para `main` entra automaticamente em produção em `https://mellimax.shop`; as outras branches ganham um endereço de preview (`<branch>.mellimax-shop.pages.dev`). Um build que falha não troca a versão que está no ar, e o `fail_open` do projeto mantém as páginas estáticas no ar mesmo quando uma Function dá erro.
 
-- `public/_routes.json` faz só `/api/*` passar pelas Functions; todo o resto é servido como arquivo estático.
+- `public/_routes.json` faz só `/api/*` e `/painel-mx` passar pelas Functions; todo o resto é servido como arquivo estático.
 - `melimax.shop` (grafia com um L) redireciona 301 para `mellimax.shop`.
 - Sem o binding `DB`, as rotas que precisam do banco respondem 503 com aviso; o resto da loja funciona normalmente.
 
@@ -93,6 +94,7 @@ Regras em `src/lib/geniusRules.js` (compartilhadas entre o site e as Functions).
 - Compra aprovada é `orders.status` em `paid`, `shipped` ou `delivered` com `paid_at` preenchido. Indicação convertida é um cadastro feito por `?ref=` que tem compra aprovada.
 - Compartilhamento validado é a conclusão do nosso próprio fluxo, sem integrar com a rede social: o usuário logado clica na rede na página do produto (o clique abre a rede) e a conclusão só é aceita `SHARE_MIN_SECONDS` depois (padrão 12) e até 24 horas depois. Cada rede conta uma vez por produto, um novo fluxo só começa depois da espera do anterior e há teto de 30 fluxos por conta a cada 24 horas.
 - Um cupom ativo por conta, vinculado à conta e ao CPF, com o percentual e a validade do nível. Não acumula com outro cupom. O desconto soma com Pix e Cripto: `priceBreakdown()` aplica o cupom sobre o subtotal e os 5% do pagamento sobre o que sobrou, sempre em centavos.
+- O preço Pix mostrado na loja toda sai de `pixPrice()`, que é o total do `priceBreakdown` no Pix sem cupom. Vitrine, página do produto, busca, banner, carrinho e checkout mostram o mesmo valor, e é ele que o `catalog:import` grava em `pix_price_brl`.
 
 Endpoints em `functions/api/genius/`: `POST /track-click` (público; 1 clique por IP, aparelho e código a cada 24 h, teto de 50 por IP por dia), `POST /share` (inicia o fluxo), `POST /share/complete` (conclui), `GET /summary` e `POST /validate-coupon`; estes quatro exigem login. `validate-coupon` não gasta o cupom: cada pedido pago registra um uso por meio de `burnCoupon()` em `functions/api/_lib/genius.js`.
 
@@ -114,8 +116,29 @@ Endpoints em `functions/api/orders/` (todos exigem login):
 
 - `POST /api/orders` recebe `{ items: [{ productId, qty }], paymentMethod: "pix" | "card" | "crypto", couponCode?, shipping: { fullName, cpf, birthDate, phone, cep, street, number, complement, neighborhood, city, state }, expectedSubtotal? }` e devolve `{ orderId, status, subtotal, couponDiscount, paymentDiscount, total, paymentMethod }` com status 201.
 - Todo preço vem da tabela `products` no D1; o valor enviado pelo navegador é ignorado. Produto inativo ou inexistente devolve 409 com `unavailable`. Se `expectedSubtotal` (o subtotal que o cliente viu) não bater com o do servidor, devolve 409 com `priceChanged` e os valores atuais, para o cliente confirmar de novo.
-- O cupom é validado de novo no servidor e não é queimado: o uso só é registrado por `burnCoupon()` na confirmação de pagamento (Fatias 9 e 10). Para usar cupom, o CPF do pedido precisa ser o da conta.
+- O cupom é validado de novo no servidor e não é queimado: o uso só é registrado por `burnCoupon()` quando o pedido é confirmado como pago, no painel ou pelo gateway (Fatias 9 e 10). Para usar cupom, o CPF do pedido precisa ser o da conta.
 - Fica gravado `orders` com `status = 'pending'` e `order_items` com `sku`, `title`, `qty`, `unit_price_brl` e `supplier_url` do momento da compra. Complemento em branco é gravado como "Sem complemento". Limite de 20 pedidos por conta a cada hora.
-- `GET /api/orders` lista os últimos 50 pedidos da conta; `GET /api/orders/:id` devolve um pedido com o endereço. Pedido de outra conta responde 404.
+- `GET /api/orders` lista os últimos 50 pedidos da conta; `GET /api/orders/:id` devolve um pedido com o endereço. Pedido de outra conta responde 404. Pedido já enviado vem com `carrier`, `trackingCode` e `shippedAt`.
 
 Páginas: `/checkout` (`src/pages/Checkout.jsx`), `/pedido/:id` (`src/pages/OrderPayment.jsx`, resumo do pedido onde os gateways das Fatias 9 e 10 entram) e a aba "Meus pedidos" da `/minha-conta` (`src/components/OrderHistory.jsx`). Enquanto o pagamento online não existe, o pedido fica em "Aguardando pagamento" e a página do pedido orienta o cliente a falar com o suporte.
+
+## Painel admin (`/painel-mx`)
+
+Rota oculta (`src/pages/Admin.jsx`, carregada só nessa rota), fora do Header e do Footer da loja, sem link em página pública ou no sitemap. Tem `meta robots noindex, nofollow`, o cabeçalho `X-Robots-Tag: noindex, nofollow` (Function `functions/painel-mx.js`) e `Disallow: /painel-mx` no `robots.txt`. O caminho aparece no repositório público: a proteção vem da chave, não do nome da rota.
+
+- Acesso: login com `ADMIN_SECRET_TOKEN` (32 caracteres ou mais) grava o cookie `mx_admin` (HttpOnly, Secure, SameSite=Strict, caminho `/api/admin`, 8 horas), assinado pelo `AUTH_SECRET` com chave própria. A sessão de cliente não abre o painel e a do painel não abre as rotas de cliente. Scripts usam `Authorization: Bearer <ADMIN_SECRET_TOKEN>`.
+- `functions/api/admin/_middleware.js` valida o acesso em todas as rotas, menos `login` e `logout`. Login aceita 5 falhas por IP a cada 15 minutos; Bearer errado, 30.
+- Sem `ADMIN_SECRET_TOKEN` configurada, tudo em `/api/admin/*` responde 503 "Painel indisponível no momento." e a página mostra um aviso, sem detalhes internos. Para liberar, cadastre a variável (tipo Secret) no projeto Pages, em produção e preview.
+- Local: `npx wrangler pages dev dist --d1 DB=mellimax-shop-db --persist-to .wrangler/state --binding ADMIN_SECRET_TOKEN=<chave local de 32 caracteres>`.
+
+Endpoints em `functions/api/admin/`:
+
+- `POST /login` (`{ token }`) e `POST /logout`.
+- `GET /kpis`: faturamento do dia e do mês (horário de Brasília) somando `paid`, `shipped` e `delivered` por `paid_at`; ticket médio do mês; pedidos por status; chamados abertos.
+- `GET /orders?status=paid|pending|shipped|delivered|cancelled&q=`: últimos 100. A busca confere número do pedido, nome, e-mail e CPF (com ou sem pontuação). `status=paid` devolve do mais antigo ao mais novo; os demais, do mais novo ao mais antigo.
+- `POST /orders/:id/pay`: confirma o pagamento recebido fora da loja (`pending` vira `paid`). Chama `confirmOrderPaid()` em `functions/api/_lib/orders.js`, que muda o status uma única vez, grava `paid_at`, registra o uso do cupom (`burnCoupon`) e roda `syncGenius()` para o cliente e para quem o indicou. É a mesma função que os webhooks das Fatias 9 e 10 devem chamar.
+- `POST /orders/:id/cancel`: só para pedido `pending`.
+- `POST /orders/:id/ship` (`{ trackingCode, carrier }`): só para pedido `paid`; grava o rastreio em maiúsculas, a transportadora e `shipped_at`, e passa para `shipped`. Não há edição depois de salvo.
+- `GET /tickets` e `POST /tickets/:id/reply` (`{ reply?, close? }`): responder mantém aberto; `close` encerra. A abertura de chamado pelo cliente fica para a Fatia 10.
+
+Card de despacho (regras puras em `src/lib/dispatch.js`): foto, SKU, quantidade exata, origem e "Abrir Fornecedor no AliExpress" (`products.supplier_url`, ou o retrato guardado no pedido); nove blocos "Copiar" — Nome Completo, CPF, Data de Nascimento, Telefone, CEP, Endereço + Número, Complemento, Bairro, Cidade/UF (CPF, telefone e CEP só em números; nascimento em dd/mm/aaaa); checklist obrigatório (1. Carrinho AliExpress vazio, 2. Origem BR/CN conferida, 3. Endereço/Complemento/CPF batendo 100%, 4. Pix pago) e campos de rastreio e transportadora. "Salvar envio" só libera com as quatro marcas e os dois campos.

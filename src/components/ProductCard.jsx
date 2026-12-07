@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { formatBRL } from "../lib/format";
+import { pixPrice } from "../lib/geniusRules";
 import { originOf } from "../lib/origin";
 import ProductImage from "./ProductImage";
 
@@ -20,7 +21,7 @@ export default function ProductCard({ product }) {
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
         <span
-          className={`absolute inset-x-0 top-0 px-2 py-1 text-center text-[11px] font-bold leading-tight text-white sm:text-xs ${origin.className}`}
+          className={`absolute inset-x-0 top-0 flex min-h-10 items-center justify-center px-2 py-1.5 text-center text-[11px] font-bold leading-[1.25] text-balance text-white sm:min-h-11 sm:text-xs ${origin.className}`}
         >
           {origin.short}
         </span>
@@ -30,7 +31,7 @@ export default function ProductCard({ product }) {
         <div className="mt-auto">
           <p className="text-lg font-extrabold text-azul-marinho">{formatBRL(product.price_brl)}</p>
           <p className="text-xs font-semibold text-selo-verde">
-            {formatBRL(product.pix_price_brl)} no Pix ou Cripto (5% OFF)
+            {formatBRL(pixPrice(product.price_brl))} no Pix ou Cripto (5% OFF)
           </p>
         </div>
       </div>

@@ -36,7 +36,7 @@ export default function Envios() {
   return (
     <InstitutionalPage
       title="Envios e prazos"
-      description="Selo Verde: estoque no Brasil, 4 a 8 dias úteis. Selo Vermelho: importação direta, 12 a 22 dias úteis, tributos inclusos. Frete grátis para todo o Brasil."
+      description="Selo Verde: estoque no Brasil, entrega em todo Brasil de 4 a 8 dias úteis. Selo Vermelho: importação, entrega em 12 a 22 dias úteis, tributos inclusos. Frete grátis."
       intro="Todo produto sai com frete grátis para todo o Brasil, sem valor mínimo de compra. O selo na foto do produto indica de onde ele sai e quanto tempo leva — sem surpresa na entrega."
     >
       <section aria-label="Selos de envio" className="grid gap-4 sm:grid-cols-2">

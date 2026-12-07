@@ -92,7 +92,7 @@ export async function launchChrome({ port = 9333 } = {}) {
   };
 }
 
-export async function newPage(browser, { base, mobile = false } = {}) {
+export async function newPage(browser, { base, mobile = false, permissions = [] } = {}) {
   const width = mobile ? 390 : 1366;
   const height = mobile ? 844 : 900;
   const { browserContextId } = await browser.send("Target.createBrowserContext", { disposeOnDetach: true });
@@ -123,6 +123,7 @@ export async function newPage(browser, { base, mobile = false } = {}) {
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Network.enable");
+  if (permissions.length) await browser.send("Browser.grantPermissions", { origin: base, permissions, browserContextId });
   if (mobile) {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 3, mobile: true });
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });

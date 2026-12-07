@@ -59,6 +59,7 @@ export async function getKeys(secret) {
       session: await deriveHmac(master, "session"),
       pepper: await deriveHmac(master, "password-pepper"),
       rate: await deriveHmac(master, "rate-limit"),
+      adminSession: await deriveHmac(master, "admin-session"),
     };
     if (keyRing.size > 8) keyRing.clear();
     keyRing.set(secret, keys);
@@ -74,31 +75,48 @@ export const requireSecret = (env) => {
   return secret;
 };
 
-export async function createSession(secret, userId, tokenVersion) {
-  const { session } = await getKeys(secret);
-  const now = Math.floor(Date.now() / 1000);
-  const payload = `${b64url(encode(JSON.stringify({ alg: "HS256", typ: "JWT" })))}.${b64url(
-    encode(JSON.stringify({ sub: userId, ver: tokenVersion, iat: now, exp: now + SESSION_SECONDS })),
-  )}`;
-  return `${payload}.${b64url(await hmac(session, payload))}`;
-}
+const sessionToken = async (key, claims) => {
+  const payload = `${b64url(encode(JSON.stringify({ alg: "HS256", typ: "JWT" })))}.${b64url(encode(JSON.stringify(claims)))}`;
+  return `${payload}.${b64url(await hmac(key, payload))}`;
+};
 
-export async function readSession(secret, token) {
+const signedClaims = async (key, token) => {
   if (typeof token !== "string" || token.length > 1024) return null;
   const [header, payload, signature] = token.split(".");
   if (!header || !payload || !signature) return null;
-  let claims;
   try {
-    claims = JSON.parse(new TextDecoder().decode(fromB64url(payload)));
+    const claims = JSON.parse(new TextDecoder().decode(fromB64url(payload)));
+    const given = new Uint8Array(await hmac(key, `${header}.${payload}`));
+    if (!claims || !Number.isInteger(claims.exp) || claims.exp <= Date.now() / 1000) return null;
+    return timingSafeEqual(given, fromB64url(signature)) ? claims : null;
   } catch {
     return null;
   }
-  if (!claims || !Number.isInteger(claims.sub) || !Number.isInteger(claims.ver) || !Number.isInteger(claims.exp)) return null;
-  if (claims.exp <= Date.now() / 1000) return null;
-  const { session } = await getKeys(secret);
-  const expected = new Uint8Array(await hmac(session, `${header}.${payload}`));
-  if (!timingSafeEqual(expected, fromB64url(signature))) return null;
-  return { userId: claims.sub, tokenVersion: claims.ver };
+};
+
+export async function createSession(secret, userId, tokenVersion) {
+  const now = Math.floor(Date.now() / 1000);
+  return sessionToken((await getKeys(secret)).session, { sub: userId, ver: tokenVersion, iat: now, exp: now + SESSION_SECONDS });
+}
+
+export async function readSession(secret, token) {
+  const claims = await signedClaims((await getKeys(secret)).session, token);
+  return claims && Number.isInteger(claims.sub) && Number.isInteger(claims.ver) ? { userId: claims.sub, tokenVersion: claims.ver } : null;
+}
+
+export async function createAdminSession(secret, seconds) {
+  const now = Math.floor(Date.now() / 1000);
+  return sessionToken((await getKeys(secret)).adminSession, { scope: "admin", iat: now, exp: now + seconds });
+}
+
+export async function readAdminSession(secret, token) {
+  return (await signedClaims((await getKeys(secret)).adminSession, token))?.scope === "admin";
+}
+
+export async function secretMatches(candidate, expected) {
+  const digest = (value) => crypto.subtle.digest("SHA-256", encode(String(value ?? "")));
+  const [left, right] = await Promise.all([digest(candidate), digest(expected)]);
+  return timingSafeEqual(new Uint8Array(left), new Uint8Array(right));
 }
 
 export const parseCookies = (header) => {
@@ -110,7 +128,7 @@ export const parseCookies = (header) => {
   return jar;
 };
 
-const isLoopback = (request) => ["localhost", "127.0.0.1", "[::1]"].includes(new URL(request.url).hostname);
+export const isLoopback = (request) => ["localhost", "127.0.0.1", "[::1]"].includes(new URL(request.url).hostname);
 
 export const cookie = (request, name, value, maxAge, extra = "") =>
   `${name}=${value}; Path=/; Max-Age=${maxAge}; SameSite=Lax${isLoopback(request) ? "" : "; Secure"}${extra}`;

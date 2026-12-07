@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { pixPrice } from "../src/lib/geniusRules.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC_DIR = process.env.CATALOG_SRC_DIR || "/home/netuno/melimax/backend/data";
@@ -12,7 +13,6 @@ const STORE_NAME = "MeLLi Max Shop";
 
 const MULTIPLIER = 2.8;
 const MIN_PRICE = 79.9;
-const PIX_FACTOR = 0.95;
 const MAX_CATALOG_IMAGES = 4;
 const DELIVERY = { BR: "4 a 8 dias úteis", CN: "12 a 22 dias úteis" };
 const GENERIC_INTRO = {
@@ -297,7 +297,7 @@ function main() {
       supplierUrl: p.supplierUrl,
       cost_brl: round2(p.cost),
       price_brl: price,
-      pix_price_brl: round2(price * PIX_FACTOR),
+      pix_price_brl: pixPrice(price),
       images_json: JSON.stringify(p.images),
       images: p.images.slice(0, MAX_CATALOG_IMAGES),
       video_url: video,

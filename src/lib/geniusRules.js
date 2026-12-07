@@ -74,6 +74,8 @@ export function priceBreakdown(subtotal, { couponPercent = 0, method = "card" } 
   };
 }
 
+export const pixPrice = (price) => priceBreakdown(price, { method: "pix" }).total;
+
 export function normalizeReferral(value) {
   const code = typeof value === "string" ? value.trim().toLowerCase() : "";
   return REFERRAL_PATTERN.test(code) ? code : "";

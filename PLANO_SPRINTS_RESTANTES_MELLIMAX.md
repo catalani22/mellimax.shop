@@ -1,7 +1,7 @@
 # Plano Completo de Execução — Sprints Restantes (`mellimax.shop`)
 
 - **Repositório:** `https://github.com/catalani22/mellimax.shop` (branch `main`)
-- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6, 7 e 8 no ar, com o banco D1 remoto ativo desde 05/12; 3.114 produtos ativos, 3.089 no `merchant-feed.xml`, 3.122 URLs no `sitemap.xml`; 56 testes no Node e 181 checagens headless verdes
+- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6, 7, 8 e 11 no ar, com o banco D1 remoto ativo desde 05/12; 3.114 produtos ativos, 3.089 no `merchant-feed.xml`, 3.122 URLs no `sitemap.xml`; 71 testes no Node e 277 checagens headless verdes
 - **Stack:** Vite `6.4.6` + React `19.3.1` + Tailwind `4.3.5` + `react-router-dom` `7.18.7` + Cloudflare Pages + Pages Functions + D1 (`DB`) + R2 (`MEDIA`)
 - **Executor:** OpenCode (`GLM 5.4 Coding Plan`) em micro-sessões curtas (2.000 tokens de saída por sessão, sempre rodando `/compact` antes de cada nova fatia)
 
@@ -98,6 +98,8 @@ FATIA 8 — CARRINHO PERSISTENTE + CHECKOUT DETERMINISTICO (em /home/netuno/mell
 
 ### Fatia 9 — Gateway Mercado Pago (Pix Dinâmico + Cartão + Webhook HMAC)
 
+- **Adiada pelo dono em 07/12/2026 até o CNPJ PJ sair.** Ao implementar, o webhook deve chamar `confirmOrderPaid()` de `functions/api/_lib/orders.js` (Fatia 11), que já muda o status uma única vez, registra o cupom e promove o Genius.
+
 - **Escopo técnico:**
   - Configurar variáveis/secrets no Cloudflare Pages: `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`.
   - Criar `functions/api/payments/mercadopago.js`:
@@ -119,6 +121,8 @@ FATIA 9 — GATEWAY MERCADO PAGO PIX + CARTAO + WEBHOOK (em /home/netuno/mellima
 
 ### Fatia 10 — Gateway Cripto (NOWPayments) + Meus Pedidos + Tickets de Pós-Venda
 
+- **Adiada pelo dono em 07/12/2026 até o CNPJ PJ sair.** A aba Meus pedidos já existe (Fatia 8) e a resposta a chamados pelo painel já existe (Fatia 11); fica faltando a abertura de chamado pelo cliente.
+
 - **Escopo técnico:**
   - Configurar secrets no Cloudflare Pages: `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`.
   - Criar `functions/api/payments/nowpayments.js` (cria cobrança cripto com 5% OFF aplicado sobre `price_brl`, retornando `invoice_url` / endereço + valor em USDT/BTC) e `functions/api/webhooks/nowpayments.js` (valida assinatura HMAC-SHA512 `x-nowpayments-sig` e marca pedido como `paid`).
@@ -138,6 +142,8 @@ FATIA 10 — PAGAMENTO CRIPTO NOWPAYMENTS + MEUS PEDIDOS E TICKETS (em /home/net
 ## SPRINT 3 — Painel Admin Determinístico, R2 Mídia, Catálogo China (CN) e Automação (Fatias 11 a 15)
 
 ### Fatia 11 — Painel Administrativo Protegido (`/admin`) + Despacho Determinístico
+
+- **Concluída em 07/12/2026, antes das Fatias 9 e 10, com mudanças do dono:** rota `/painel-mx` em vez de `/admin`; login por `ADMIN_SECRET_TOKEN` com cookie HttpOnly ou cabeçalho `Authorization`; bloqueio com 503 enquanto a variável não existe; e, além dos endpoints previstos, `orders/:id/pay` e `orders/:id/cancel`. Detalhes no registro abaixo.
 
 - **Escopo técnico:**
   - Rota `/admin` totalmente desacoplada dos menus públicos (acesso direto por URL + autenticação via `ADMIN_TOKEN` / usuário `role admin` com cookie HttpOnly).
@@ -239,7 +245,10 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 | 6 | Concluída; login e conta ativos com o D1 remoto | `a878f21` | Banco criado em 05/12 |
 | 7 | Concluída; em produção com o banco ativo | dois commits de 04/12, listados no registro | Manutenção e tempo de 12 segundos aprovados pelo dono em 05/12 |
 | 8 | Concluída; o pedido fica aguardando pagamento até as Fatias 9 e 10 | commit "feat: d1 remoto ativo, carrinho, checkout completo e meus pedidos (fatia 8)" | Pagamento online ainda não disponível |
-| 9 a 15 | Não iniciada | — | — |
+| 9 | Adiada pelo dono até o CNPJ PJ sair | — | Webhook deve usar `confirmOrderPaid()` |
+| 10 | Adiada pelo dono até o CNPJ PJ sair | — | Falta a abertura de chamado pelo cliente |
+| 11 | Concluída; `/painel-mx` no ar, bloqueado (503) até o dono cadastrar `ADMIN_SECRET_TOKEN` | commit "feat: painel admin protegido, despacho deterministico e ajustes vitrine (fatia 11)" | Antecipada antes das Fatias 9 e 10 |
+| 12 a 15 | Não iniciada | — | — |
 
 ### Itens que dependem do dono
 
@@ -249,13 +258,14 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 - [x] Limite de CPU do hash de senha: medido na borda em 04/12, PBKDF2 com 100.000 iterações usa cerca de 18 a 21 ms de CPU e passa; um teste com 1 bilhão de iterações de laço também passou, então a conta não está no limite de 10 ms do plano Free. O runtime recusa mais de 100.000 iterações.
 - [x] D1 remoto: o token ganhou a permissão "D1: Edit" e o banco `mellimax-shop-db` foi criado em 05/12 pela API, com o schema e os 3.363 produtos carregados. O binding `DB` está no projeto Pages (produção e preview) e o `database_id` está no `wrangler.toml`.
 - [x] Confirmar os requisitos de manutenção de cada nível e o tempo de 12 segundos do fluxo de compartilhamento: aprovados pelo dono em 05/12, sem mudanças.
-- [ ] Pedidos feitos até as Fatias 9 e 10 ficam em "Aguardando pagamento", sem pagamento online; a página do pedido manda o cliente falar com o suporte. Decidir se a loja deve receber pedidos nesse intervalo.
-- [ ] Preço no Pix: em metade dos produtos a página do produto mostra 1 centavo a mais que o checkout (arredondamento do catálogo, que sobe o preço final, contra o de `priceBreakdown`, que sobe o desconto). Decidir qual padronizar.
+- [x] Pedidos feitos até as Fatias 9 e 10 ficam em "Aguardando pagamento", sem pagamento online; a página do pedido manda o cliente falar com o suporte. Decidido em 07/12: a loja segue recebendo pedidos e o dono confirma o Pix recebido no painel antes de despachar.
+- [x] Preço no Pix: em parte dos produtos a página do produto mostrava 1 centavo a mais que o checkout. Decidido em 07/12: padronizado pelo `priceBreakdown` em toda a loja (`pixPrice()`); 1.021 produtos ativos baixaram 1 centavo na vitrine.
 - [ ] Os endereços de preview usam o banco de produção. Se quiser um banco separado para testes, criar um segundo D1 e apontar o binding do preview para ele.
 - [ ] Decidir o destino de "Mini Câmera Digital Infantil com Capa de Silicone": na fonte ela está em quarentena (`motivo_risco_politica_ml`: "Política ML / ANVISA / Fotos"), portanto continua inativa e fora do feed mesmo isenta da regra `FEED_EXCLUDE`.
 - [ ] Escolher o provedor de e-mail transacional: sem ele não há recuperação de senha nem confirmação de e-mail no cadastro.
 - [ ] Confirmar o texto jurídico de `/trocas`.
-- [ ] Contas/credenciais para as Fatias 9, 10 e 11: Mercado Pago, NOWPayments e Google Merchant Center.
+- [ ] Cadastrar `ADMIN_SECRET_TOKEN` (32 caracteres ou mais, tipo Secret) nas variáveis do projeto Pages, em produção e preview, para liberar o `/painel-mx`. Hoje o painel responde 503 de propósito.
+- [ ] Contas/credenciais para as Fatias 9, 10, 14 e 15: Mercado Pago e NOWPayments (adiadas até o CNPJ sair) e Google Merchant Center.
 - [ ] Localização da base de produtos China (Fatia 13) e das chaves do Groq (Fatia 14).
 - [ ] Reenviar o prompt da Fatia 15 (a mensagem foi cortada nesse ponto).
 
@@ -272,6 +282,13 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 1. Tabela de manutenção do Genius (Nível 1: 1 compra ou 1 compartilhamento; Nível 2: 1 compra com 1 compartilhamento ou 1 indicado; VIP: 2 compras com 1 compartilhamento ou 2 indicados) e tempo de 12 segundos do fluxo: aprovados como estavam.
 2. Token da Cloudflare com permissão de D1 incluída; banco remoto criado e ativado na Fatia 8.
 3. Carrinho em gaveta lateral, sem página de carrinho; endpoint `POST /api/orders`; tela do pedido em `/pedido/:id`, pronta para receber os gateways das Fatias 9 e 10.
+
+### Decisões do dono em 07/12
+
+1. As Fatias 9 e 10 (Mercado Pago e NOWPayments) ficam para depois que o CNPJ PJ sair; a Fatia 11 (painel) foi antecipada.
+2. A loja continua recebendo pedidos enquanto o pagamento online não existe. O dono confere o Pix recebido fora da loja e confirma no painel antes de despachar.
+3. Preço no Pix padronizado pelo `priceBreakdown` em toda a loja; a vitrine foi alinhada para baixo.
+4. Painel em rota oculta `/painel-mx`, login por `ADMIN_SECRET_TOKEN`, checklist obrigatório de 4 itens.
 
 ### Registro de execução
 
@@ -304,3 +321,17 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
   - Diferenças do escopo original desta fatia: gaveta lateral em vez de página `/carrinho`, `POST /api/orders` em vez de `/api/orders/create`, tela do pedido em `/pedido/:id`, e sem botões de compra nos cards da vitrine.
   - Testes: 56 testes no Node (48 de API e regras, 8 do carrinho) e 181 checagens no Chrome headless (28 públicas, 41 de conta, 49 de Genius, 63 de carrinho e checkout, com celular), todos verdes. `E2E_ONLY=cart.mjs` roda uma suíte só.
   - Não testado de verdade: o pagamento, que só existe nas Fatias 9 e 10.
+- **07/12/2026 — Fatia 11 e ajustes de vitrine** (commit "feat: painel admin protegido, despacho deterministico e ajustes vitrine (fatia 11)"):
+  - Ordem trocada pelo dono: as Fatias 9 e 10 (Mercado Pago e NOWPayments) ficam para depois que o CNPJ PJ sair, e a Fatia 11 foi antecipada.
+  - Vitrine: a tarja verde passou de "Envio Brasil • 4–8 dias úteis" para "Entrega em todo Brasil de 4 a 8 dias úteis" nos cards, na página do produto, no checkout e em `/envios`; a tarja vermelha ficou "Importação • Entrega em 12 a 22 dias úteis". No celular a tarja tem sempre duas linhas e a mesma altura em todos os cards.
+  - Pix: o preço passou a sair de uma função só, `pixPrice()` em `src/lib/geniusRules.js`, igual ao total do `priceBreakdown` no Pix sem cupom. Ela é usada nos cards, na página do produto, nas sugestões de busca, no banner, na gaveta do carrinho (que ganhou a linha do total no Pix) e no checkout, e passou a gerar o `pix_price_brl` do catálogo. 1.021 dos 3.114 produtos ativos estavam 1 centavo acima na vitrine e baixaram; o checkout não mudou.
+  - Banco: `orders` ganhou `carrier` e `shipped_at` (`db/migrations/0004_despacho.sql`); `db/migrations/0005_pix_arredondamento.sql` regravou o `pix_price_brl` de 1.127 produtos no D1 remoto. Depois das duas, o schema remoto ficou igual ao `db/schema.sql` nas 12 tabelas.
+  - Painel em `/painel-mx` (`src/pages/Admin.jsx`, 25 KB carregados só nessa rota), fora do Header e do Footer da loja, sem link em página pública ou no sitemap, com `meta robots noindex, nofollow`, cabeçalho `X-Robots-Tag` pela Function `functions/painel-mx.js` e `Disallow: /painel-mx` no `robots.txt`. O caminho aparece no repositório público e no `robots.txt`: a proteção vem da chave, não do nome da rota.
+  - Acesso: login com `ADMIN_SECRET_TOKEN` (32 caracteres ou mais) devolve o cookie `mx_admin` (HttpOnly, Secure, SameSite=Strict, caminho `/api/admin`, 8 horas), assinado pelo `AUTH_SECRET` com chave própria; a sessão de cliente não abre o painel e a do painel não abre as rotas de cliente. Scripts usam `Authorization: Bearer`. `functions/api/admin/_middleware.js` cobre todas as rotas, menos login e logout; login aceita 5 falhas por IP em 15 minutos e Bearer errado, 30. Sem `ADMIN_SECRET_TOKEN` configurada, tudo responde 503 "Painel indisponível no momento." e a página mostra um aviso; é assim que está em produção até o dono cadastrar a variável.
+  - Endpoints em `functions/api/admin/`: `login`, `logout`, `kpis` (faturamento do dia e do mês no horário de Brasília, ticket médio do mês, pedidos por status, chamados abertos), `orders` (filtro por status e busca por número, nome, CPF ou e-mail; "Para enviar" vai do pedido pago mais antigo ao mais novo), `orders/:id/ship` (grava rastreio em maiúsculas, transportadora e `shipped_at`; só aceita pedido pago), `tickets` e `tickets/:id/reply`.
+  - Acréscimos além do pedido, por necessidade: enquanto os gateways não existem, nenhum pedido viraria `paid` e o despacho nunca seria liberado. Entraram `orders/:id/pay` ("Confirmar pagamento recebido", para o Pix combinado fora da loja) e `orders/:id/cancel` (só para pedido aguardando pagamento). O `pay` usa `confirmOrderPaid()` em `functions/api/_lib/orders.js`, que muda o status uma única vez, grava `paid_at`, registra o uso do cupom e promove o Genius do cliente e de quem indicou; é a mesma função que os webhooks das Fatias 9 e 10 devem chamar.
+  - Card de despacho: foto, SKU, quantidade exata, origem e "Abrir Fornecedor no AliExpress"; nove blocos "Copiar" (Nome Completo, CPF, Data de Nascimento, Telefone, CEP, Endereço + Número, Complemento, Bairro, Cidade/UF), com CPF, telefone e CEP só em números e nascimento em dd/mm/aaaa; checklist obrigatório (1. Carrinho AliExpress vazio, 2. Origem BR/CN conferida, 3. Endereço/Complemento/CPF batendo 100%, 4. Pix pago) e campos de rastreio e transportadora. "Salvar envio" só libera com as quatro marcas e os dois campos. Confirmar pagamento e cancelar pedem dois cliques. Depois do envio, o cliente vê transportadora e rastreio em "Meus pedidos" e em `/pedido/:id`.
+  - Chamados: o painel lista os abertos primeiro, responde mantendo aberto ou encerra (com ou sem resposta). A abertura de chamado pelo cliente continua na Fatia 10, por isso a fila começa vazia.
+  - Corrigido junto: um cookie de sessão com caractere inválido dava 500 em vez de 401; a leitura da sessão passou a ignorar tokens malformados.
+  - Testes: 71 testes no Node (10 do painel, 5 de Pix e do card de despacho, 56 anteriores) e 277 checagens no Chrome headless (28 públicas, 41 de conta, 49 de Genius, 63 de carrinho e checkout, 34 de tarja e Pix, 54 do painel, 8 do painel sem chave), em desktop e celular, todos verdes.
+  - Limitações: não há edição de rastreio depois de salvo, nem cancelamento nem reembolso de pedido já pago pelo painel, e o cliente não é avisado por e-mail do envio (continua sem provedor de e-mail).

@@ -202,7 +202,7 @@ export default async function run({ base, newPage, check, shots }) {
   await page.type('input[name="number"]', "1000");
   await page.type('input[name="complement"]', "apto 12");
   const delivery = clean(await page.evaluate("document.querySelector('aside[aria-labelledby=\"summary-title\"]').textContent"));
-  check("resumo mostra prazo de entrega e frete grátis", /Entrega em 4 a 8 dias úteis/.test(delivery) && /Frete\s*Grátis/.test(delivery), delivery.slice(0, 160));
+  check("resumo mostra prazo de entrega e frete grátis", /Entrega em todo Brasil de 4 a 8 dias úteis/.test(delivery) && /Frete\s*Grátis/.test(delivery), delivery.slice(0, 160));
 
   await page.click("#checkout-submit");
   await page.waitFor("/^\\/pedido\\/\\d+$/.test(location.pathname)", { label: "página do pedido" });

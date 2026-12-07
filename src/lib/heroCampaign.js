@@ -1,3 +1,5 @@
+import { pixPrice } from "./geniusRules";
+
 export const SEASONAL = {
   id: "natal",
   title: "Especial de Natal MeLLi Max Shop",
@@ -67,7 +69,7 @@ export function videoSlides(products, date = new Date()) {
         link: `/produto/${product.slug}`,
         eyebrow: "Produto em destaque",
         price: product.price_brl,
-        pix: product.pix_price_brl,
+        pix: pixPrice(product.price_brl),
       };
     })
     .filter(Boolean);

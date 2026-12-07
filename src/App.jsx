@@ -20,6 +20,7 @@ const Account = lazy(() => import("./pages/Account"));
 const Checkout = lazy(() => import("./pages/Checkout"));
 const OrderPayment = lazy(() => import("./pages/OrderPayment"));
 const CartDrawer = lazy(() => import("./components/CartDrawer"));
+const Admin = lazy(() => import("./pages/Admin"));
 
 const lazyPage = (Component) => (
   <Suspense fallback={<PageLoader />}>
@@ -98,12 +99,21 @@ function Shell() {
   );
 }
 
-export default function App() {
+function Shop() {
   return (
     <AuthProvider>
       <CartProvider>
         <Shell />
       </CartProvider>
     </AuthProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/painel-mx" element={lazyPage(Admin)} />
+      <Route path="/*" element={<Shop />} />
+    </Routes>
   );
 }

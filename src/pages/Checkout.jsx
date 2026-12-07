@@ -127,7 +127,7 @@ function Summary({ lines, subtotal, couponPercent = 0, method = "pix", coupon = 
         </p>
       )}
       <p className="mt-3 text-xs leading-relaxed text-azul-logo">
-        Entrega em {windowDays ? `${windowDays[0]} a ${windowDays[1]}` : "4 a 8"} dias úteis para todo o Brasil. Preço final com todos os impostos e tributos já inclusos.
+        Entrega em todo Brasil de {windowDays ? `${windowDays[0]} a ${windowDays[1]}` : "4 a 8"} dias úteis. Preço final com todos os impostos e tributos já inclusos.
       </p>
       {note && <p className="mt-3 text-xs leading-relaxed text-azul-logo">{note}</p>}
     </aside>
