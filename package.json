@@ -15,6 +15,7 @@
     "test:e2e": "node tests/e2e/run.mjs",
     "catalog:import": "node scripts/import_catalog.mjs && node scripts/generate_seo.mjs",
     "seo:generate": "node scripts/generate_seo.mjs",
+    "blog:daily": "node scripts/generate_daily_posts.mjs && node scripts/generate_seo.mjs",
     "hero:videos": "node scripts/prepare_hero_videos.mjs"
   },
   "dependencies": {

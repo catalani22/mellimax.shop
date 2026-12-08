@@ -23,7 +23,7 @@ export function productJsonLd(product, details, description, url) {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.title,
-    image: product.images.map((u) => productImage(u, 960)),
+    image: (details?.images?.length ? details.images : product.images).map((u) => productImage(u, 960)),
     description,
     sku: product.sku,
     mpn: product.sku,

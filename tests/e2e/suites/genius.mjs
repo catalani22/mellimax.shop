@@ -31,7 +31,7 @@ const sessionCookie = (response) => response.headers.getSetCookie().find((item) 
 
 export default async function run({ base, newPage, check, shots }) {
   const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
-  const product = catalog.find((item) => item.id <= 60 && item.active && item.images.length >= 2);
+  const product = catalog.find((item) => item.id <= 60 && item.active && item.image_count >= 2);
   const productPath = `/produto/${product.slug}`;
   const account = async (seed, name) => {
     const response = await fetch(`${base}/api/auth/register`, {

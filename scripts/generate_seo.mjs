@@ -1,17 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { googleProductCategory } from "../src/lib/googleCategory.js";
 import { productImage } from "../src/lib/images.js";
 import { SHARD_COUNT, shardFile } from "../src/lib/shards.js";
 import { STORE } from "../src/lib/store.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATA_DIR = path.join(ROOT, "public", "data");
-const SHARDS_DIR = path.join(DATA_DIR, "details");
+const PUBLIC_DIR = path.join(ROOT, "public");
 const STATIC_LASTMOD = "2026-12-02";
 const MAX_TITLE = 150;
 const MAX_DESCRIPTION = 500;
-const MAX_SITEMAP_URLS = 50000;
+export const MAX_SITEMAP_URLS = 50000;
+const MAX_SITEMAP_BYTES = 50 * 1024 * 1024;
 
 const escapeXml = (value) =>
   String(value ?? "")
@@ -33,7 +35,11 @@ const truncate = (value, max) => {
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
-const loadDetails = () => Object.assign({}, ...Array.from({ length: SHARD_COUNT }, (_, index) => readJson(path.join(SHARDS_DIR, shardFile(index)))));
+export const loadDetails = (dir = path.join(DATA_DIR, "details")) =>
+  Object.assign({}, ...Array.from({ length: SHARD_COUNT }, (_, index) => readJson(path.join(dir, shardFile(index)))));
+
+export const loadCatalog = (dir = DATA_DIR) => readJson(path.join(dir, "catalog.json"));
+export const loadPosts = (dir = DATA_DIR) => readJson(path.join(dir, "posts.json"));
 
 function productDescription(details, slug) {
   const entry = details[slug];
@@ -42,10 +48,13 @@ function productDescription(details, slug) {
   return cleanText(parts.filter(Boolean).join(" "));
 }
 
-function buildFeed(products, details) {
+export function buildFeed(products, details) {
+  let categorized = 0;
   const items = products.map((p) => {
     const title = truncate(p.title, MAX_TITLE);
     const description = truncate(productDescription(details, p.slug) || title, MAX_DESCRIPTION);
+    const categoryId = googleProductCategory(p.category, p.title);
+    if (categoryId) categorized++;
     return [
       "    <item>",
       `      <g:id>${escapeXml(p.sku)}</g:id>`,
@@ -59,11 +68,12 @@ function buildFeed(products, details) {
       `      <g:brand>${escapeXml(STORE.name)}</g:brand>`,
       "      <g:identifier_exists>no</g:identifier_exists>",
       "      <g:shipping>BR:::0.00 BRL</g:shipping>",
+      ...(categoryId ? [`      <g:google_product_category>${categoryId}</g:google_product_category>`] : []),
       `      <g:product_type>${escapeXml(p.category)}</g:product_type>`,
       "    </item>",
     ].join("\n");
   });
-  return [
+  const feed = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">',
     "  <channel>",
@@ -75,42 +85,47 @@ function buildFeed(products, details) {
     "</rss>",
     "",
   ].join("\n");
+  return { feed, categorized };
 }
 
-function buildSitemap(products, posts) {
-  const staticPages = [
+const urlEntry = (u) => `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`;
+const urlset = (urls) => ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...urls.map(urlEntry), "</urlset>", ""].join("\n");
+const sitemapindex = (entries) =>
+  [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...entries.map((entry) => `  <sitemap>\n    <loc>${escapeXml(`${STORE.url}/${entry.name}`)}</loc>\n    <lastmod>${entry.lastmod}</lastmod>\n  </sitemap>`),
+    "</sitemapindex>",
+    "",
+  ].join("\n");
+
+export function buildSitemap(products, posts) {
+  const pages = [
     { loc: `${STORE.url}/`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "1.0" },
     { loc: `${STORE.url}/blog`, lastmod: posts[0]?.date ?? STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
     ...posts.map((post) => ({ loc: `${STORE.url}/blog/${post.slug}`, lastmod: post.updated ?? post.date, changefreq: "monthly", priority: "0.8" })),
     ...["/faq", "/envios", "/trocas"].map((p) => ({ loc: `${STORE.url}${p}`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.5" })),
+  ];
+  const items = [
+    ...pages,
     ...products.map((p) => ({ loc: `${STORE.url}/produto/${p.slug}`, lastmod: STATIC_LASTMOD, changefreq: "weekly", priority: "0.8" })),
   ];
-  if (staticPages.length > MAX_SITEMAP_URLS) {
-    console.error(`ERRO: sitemap com ${staticPages.length} URLs excede ${MAX_SITEMAP_URLS} — dividir em sitemapindex.`);
-    process.exit(1);
+  if (items.length <= MAX_SITEMAP_URLS) {
+    return { index: false, total: items.length, files: [{ name: "sitemap.xml", xml: urlset(items) }] };
   }
-  const urls = staticPages.map(
-    (u) => `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
-  );
-  return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...urls, "</urlset>", ""].join("\n");
+  const parts = [];
+  for (let start = 0; start < items.length; start += MAX_SITEMAP_URLS) {
+    const slice = items.slice(start, start + MAX_SITEMAP_URLS);
+    parts.push({ name: `sitemap-${parts.length + 1}.xml`, lastmod: slice.map((u) => u.lastmod).sort().at(-1), xml: urlset(slice) });
+  }
+  return { index: true, total: items.length, files: [...parts, { name: "sitemap.xml", xml: sitemapindex(parts) }] };
 }
 
-function buildRobots() {
-  return [
-    "User-agent: *",
-    "Disallow: /painel-mx",
-    "Disallow: /api/",
-    "Disallow: /minha-conta",
-    "Disallow: /checkout",
-    "Disallow: /pedido/",
-    "Allow: /",
-    "",
-    `Sitemap: ${STORE.url}/sitemap.xml`,
-    "",
-  ].join("\n");
+export function buildRobots() {
+  return ["User-agent: *", "Disallow: /painel-mx", "Disallow: /api/", "Disallow: /minha-conta", "Disallow: /checkout", "Disallow: /pedido/", "Allow: /", "", `Sitemap: ${STORE.url}/sitemap.xml`, ""].join("\n");
 }
 
-function validatePosts(posts, slugs) {
+export function validatePosts(posts, slugs) {
   const problems = [];
   const seen = new Set();
   const dateOk = /^\d{4}-\d{2}-\d{2}$/;
@@ -125,37 +140,55 @@ function validatePosts(posts, slugs) {
     if (!Array.isArray(post.products) || !post.products.length) problems.push(`sem produtos: ${post.slug}`);
     for (const slug of post.products ?? []) if (!slugs.has(slug)) problems.push(`produto inexistente em ${post.slug}: ${slug}`);
     if (post.video && !/^https?:\/\/\S+\.mp4$/.test(post.video)) problems.push(`vídeo inválido em ${post.slug}`);
+    if (post.tags !== undefined && (!Array.isArray(post.tags) || !post.tags.length || post.tags.some((tag) => typeof tag !== "string" || !tag.trim())))
+      problems.push(`tags inválidas em ${post.slug}`);
+    if (post.highlights !== undefined && (!Array.isArray(post.highlights) || !post.highlights.length || post.highlights.some((item) => typeof item !== "string" || !item.trim())))
+      problems.push(`destaques inválidos em ${post.slug}`);
   }
   return problems;
 }
 
-function main() {
-  const catalog = readJson(path.join(DATA_DIR, "catalog.json"));
-  const posts = readJson(path.join(DATA_DIR, "posts.json"));
-  if (!Array.isArray(posts) || !posts.length) {
-    console.error("ERRO: public/data/posts.json deve ser um array com ao menos 1 post.");
-    process.exit(1);
-  }
+export function generate({ publicDir = PUBLIC_DIR, dataDir = DATA_DIR, log = console.log } = {}) {
+  const catalog = readJson(path.join(dataDir, "catalog.json"));
+  const posts = readJson(path.join(dataDir, "posts.json"));
+  if (!Array.isArray(posts) || !posts.length) throw new Error("public/data/posts.json deve ser um array com ao menos 1 post.");
   const problems = validatePosts(posts, new Set(catalog.map((p) => p.slug)));
-  if (problems.length) {
-    console.error(`ERRO: posts.json inválido (${problems.length} problemas):\n- ${problems.join("\n- ")}`);
-    process.exit(1);
-  }
+  if (problems.length) throw new Error(`posts.json inválido (${problems.length} problemas):\n- ${problems.join("\n- ")}`);
 
   const active = catalog.filter((p) => p.active === 1);
   const products = active.filter((p) => p.merchant_eligible === 1 && p.images.length);
-  const feed = buildFeed(products, loadDetails());
+  const { feed, categorized } = buildFeed(products, loadDetails());
   const sitemap = buildSitemap(active, posts);
   const robots = buildRobots();
 
-  fs.writeFileSync(path.join(ROOT, "public", "merchant-feed.xml"), feed);
-  fs.writeFileSync(path.join(ROOT, "public", "sitemap.xml"), sitemap);
-  fs.writeFileSync(path.join(ROOT, "public", "robots.txt"), robots);
+  for (const file of sitemap.files) {
+    if (Buffer.byteLength(file.xml) >= MAX_SITEMAP_BYTES) throw new Error(`${file.name} passou de 50 MB — reduzir o número de URLs por arquivo.`);
+    fs.writeFileSync(path.join(publicDir, file.name), file.xml);
+  }
+  if (!sitemap.index) {
+    for (const name of fs.readdirSync(publicDir)) if (/^sitemap-\d+\.xml$/.test(name)) fs.rmSync(path.join(publicDir, name));
+  }
+  fs.writeFileSync(path.join(publicDir, "merchant-feed.xml"), feed);
+  fs.writeFileSync(path.join(publicDir, "robots.txt"), robots);
 
   const kb = (s) => `${(Buffer.byteLength(s) / 1024).toFixed(0)} KB`;
-  console.log(`merchant-feed.xml: ${products.length} itens (catálogo ativo=${active.length}, excluídos=${active.length - products.length}) | ${kb(feed)}`);
-  console.log(`sitemap.xml: ${1 + 1 + posts.length + 3 + active.length} URLs (home, blog, ${posts.length} posts, 3 institucionais, ${active.length} produtos) | ${kb(sitemap)}`);
-  console.log(`robots.txt: ${kb(robots)} | sitemap=${STORE.url}/sitemap.xml`);
+  log(`merchant-feed.xml: ${products.length} itens com google_product_category em ${categorized} (${products.length - categorized} sem categoria) (catálogo ativo=${active.length}, excluídos=${active.length - products.length}) | ${kb(feed)}`);
+  log(
+    `sitemap.xml: ${sitemap.total} URLs (home, blog, ${posts.length} posts, 3 institucionais, ${active.length} produtos) | ${
+      sitemap.index ? `sitemapindex com ${sitemap.files.length - 1} arquivos (limite de ${MAX_SITEMAP_URLS} URLs por arquivo)` : "urlset único"
+    } | ${sitemap.files.map((file) => `${file.name}=${kb(file.xml)}`).join(", ")}`,
+  );
+  log(`robots.txt: ${kb(robots)} | sitemap=${STORE.url}/sitemap.xml`);
+  return { feedItems: products.length, categorized, sitemapUrls: sitemap.total, sitemapIndex: sitemap.index, posts: posts.length };
 }
 
-main();
+function main() {
+  try {
+    generate();
+  } catch (error) {
+    console.error(`ERRO: ${error.message}`);
+    process.exit(1);
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

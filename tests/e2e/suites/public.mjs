@@ -72,7 +72,7 @@ export default async function run({ newPage, check, shots }) {
   const selected = await page.evaluate(`document.querySelector('nav[aria-label="Departamentos"] a[aria-current="page"]')?.textContent.trim() ?? ""`);
   check("departamento: clique filtra a vitrine e marca a barra", /Casa & Cozinha/.test(selected), selected);
 
-  const product = catalog.find((item) => item.images.length >= 3);
+  const product = catalog.find((item) => item.image_count >= 3);
   await page.goto(`/produto/${product.slug}`);
   await page.waitFor("!!document.querySelector('button[aria-label=\"Próxima\"]')", { label: "galeria do produto" });
   const counter = 'span[aria-live="polite"]';

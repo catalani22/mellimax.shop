@@ -97,6 +97,14 @@ function Skeleton() {
   );
 }
 
+function Check() {
+  return (
+    <svg className="mt-0.5 h-4 w-4 shrink-0 text-selo-verde" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m5 12 5 5L20 7" />
+    </svg>
+  );
+}
+
 export default function BlogPost() {
   const { slug } = useParams();
   const { status, posts = [] } = usePosts();
@@ -195,6 +203,22 @@ export default function BlogPost() {
             </p>
           </header>
 
+          {post.highlights?.length > 0 && (
+            <section aria-labelledby="destaques-do-produto" className="mt-6 rounded-xl bg-white p-5 ring-1 ring-black/5">
+              <h2 id="destaques-do-produto" className="text-lg font-bold text-azul-marinho">
+                Destaques do produto
+              </h2>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                {post.highlights.map((item) => (
+                  <li key={item} className="flex items-start gap-2 text-sm leading-relaxed text-azul-logo">
+                    <Check />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <figure className="mt-6 overflow-hidden rounded-xl bg-white p-4 ring-1 ring-black/5">
             <ProductImage image={post.image} alt={post.title} size={960} loading="eager" fetchPriority="high" className="aspect-[4/3] w-full object-contain" />
             <figcaption className="sr-only">Imagem de destaque: {post.title}</figcaption>
@@ -235,6 +259,18 @@ export default function BlogPost() {
           )}
           {catalogStatus !== "ready" && post.products?.length > 0 && (
             <div className="mt-10 h-40 animate-pulse rounded-xl bg-white" aria-busy="true" aria-label="Carregando produtos" />
+          )}
+
+          {post.tags?.length > 0 && (
+            <ul aria-label="Tags" className="mt-10 flex flex-wrap gap-2">
+              {post.tags.map((tag) => (
+                <li key={tag}>
+                  <Link to={`/?q=${encodeURIComponent(tag)}`} className="inline-block rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-azul-vibrante ring-1 ring-black/10 transition hover:bg-fundo">
+                    {tag}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
         </article>
       )}

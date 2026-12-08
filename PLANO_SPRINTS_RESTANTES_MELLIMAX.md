@@ -1,7 +1,7 @@
 # Plano Completo de Execução — Sprints Restantes (`mellimax.shop`)
 
 - **Repositório:** `https://github.com/catalani22/mellimax.shop` (branch `main`)
-- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6, 7, 8, 11, 12 e 13 (motor e sharding) no ar, com o banco D1 remoto ativo desde 05/12; 3.112 produtos ativos, 3.087 no `merchant-feed.xml`, 3.120 URLs no `sitemap.xml`; 107 testes no Node e 329 checagens headless verdes
+- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6, 7, 8, 11, 12, 13 (motor e sharding) e 14 no ar, com o banco D1 remoto ativo desde 05/12; 3.112 produtos ativos, 3.087 no `merchant-feed.xml` (todos com `google_product_category`), 3.122 URLs no `sitemap.xml`; 129 testes no Node e 361 checagens headless verdes
 - **Stack:** Vite `6.4.6` + React `19.3.1` + Tailwind `4.3.5` + `react-router-dom` `7.18.7` + Cloudflare Pages + Pages Functions + D1 (`DB`) + R2 (`MEDIA`)
 - **Executor:** OpenCode (`GLM 5.4 Coding Plan`) em micro-sessões curtas (2.000 tokens de saída por sessão, sempre rodando `/compact` antes de cada nova fatia)
 
@@ -21,7 +21,7 @@
 
 - [x] Isentar `"Mini Câmera Digital Infantil com Capa de Silicone"` da regra `FEED_EXCLUDE` em `scripts/import_catalog.mjs` (brinquedo infantil, não câmera espiã). — Feito na Fatia 6.
 - [x] Revisar agrupamento de departamentos em `src/lib/departments.js`: mover `"Utilidades Domésticas/ e Acessórios"` de `Ferramentas & Utilidades` para `Casa & Cozinha`; revisar `Antiguidades e Coleções` e `Agro / Indústria e Comércio`. — Feito na Fatia 6.
-- [x] Encadear `npm run seo:generate` ao final de `npm run catalog:import` e adicionar `<g:google_product_category>` no `scripts/generate_seo.mjs`. — Encadeamento feito na Fatia 6; `google_product_category` fica para a Fatia 14 (já previsto lá).
+- [x] Encadear `npm run seo:generate` ao final de `npm run catalog:import` e adicionar `<g:google_product_category>` no `scripts/generate_seo.mjs`. — Encadeamento feito na Fatia 6; `google_product_category` entrou na Fatia 14, em todos os itens do feed.
 - [ ] Confirmar texto jurídico de `/trocas` (7 dias arrependimento pelo Art. 49 do CDC com frete de devolução custeado pela loja, 30 dias de garantia e estorno Pix/cripto em até 5 dias úteis). — Depende do dono.
 
 ---
@@ -207,7 +207,7 @@ FATIA 13 — EXPANSAO CATALOGO CHINA SELO VERMELHO + SHARDING ESTATICO (em /home
   - Melhorar `scripts/generate_seo.mjs`:
     - Adicionar `<g:google_product_category>` mapeado por departamento/categoria no `merchant-feed.xml`.
     - Suporte automático a `sitemap-index.xml` caso passe de 50.000 URLs no futuro.
-  - Criar comando único `npm run publish:daily` (`generate_daily_posts.mjs` + `seo:generate` + `git commit` + `git push`) para publicar 2 notícias diárias em 10 segundos.
+  - Comando único `npm run blog:daily` (`generate_daily_posts.mjs` + `seo:generate`). O commit e o push dos posts ficam manuais, como pedido pelo dono em 08/12, porque nenhum token pode entrar no `package.json`.
 - **Prompt pronto para o OpenCode (após `/compact`):**
 
 ```text
@@ -250,7 +250,8 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 | 11 | Concluída; `/painel-mx` ativo, com `ADMIN_SECRET_TOKEN` cadastrada em 07/12 | commit "feat: painel admin protegido, despacho deterministico e ajustes vitrine (fatia 11)" | Antecipada antes das Fatias 9 e 10 |
 | 12 | Concluída; mídia no R2 no ar e Mega Banner sem hotlink do AliExpress | commit "feat: r2 media, videos proprios mega banner, seo e quarentena bluray (fatia 12)" | Entraram no mesmo commit a quarentena do leitor de Blu-ray e o JSON-LD do Search Console |
 | 13 | Concluída no motor; a base China ainda não foi importada porque o arquivo não existe | commit "feat: sharding 64 shards, catalogo 2.0 cn e polimentos banner/admin (fatia 13)" | Sharding de 64 shards, Catálogo 2.0 com portões para a base CN, "Sair" do painel revogando a sessão no D1, slot w1-1 trocado e setas do Mega Banner no celular. Entram com a Fatia 14 os ~3.000 itens CN |
-| 14 e 15 | Não iniciada | — | — |
+| 14 | Concluída; `npm run blog:daily` gera 2 posts por execução e o feed leva categoria do Google em todos os itens | commit "feat: gerador automatico blog seo diario, google_product_category e catalogo leve 10k (fatia 14)" | `catalog.json` só com a capa (1,43 MB, teto de 8 MB para uns 16 mil produtos) e galeria completa nos shards; mapeamento `google_product_category` com 358 categorias da taxonomia oficial; sitemapindex automático acima de 50.000 URLs; gerador de blog com as 10 chaves do Groq em rotação e validação estrita. A execução diária ainda não está agendada |
+| 15 | Não iniciada | — | Prompt do dono interrompido; reenviar |
 
 ### Itens que dependem do dono
 
@@ -272,10 +273,13 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 - [x] "Sair" do painel passa a revogar a sessão no servidor (tabela `admin_sessions`), desde 08/12.
 - [ ] Entrar de novo no painel depois do deploy de 08/12: as sessões abertas antes da revogação no servidor deixam de valer.
 - [ ] Arquivo da base China (Fatia 13): o import já lê o opcional `aliexpress_cn_catalog.json` na pasta de origem e aplica os portões (pedidos, nota, custo landed até R$ 350, quarentena e deduplicação), mas o arquivo ainda não foi entregue, então nenhum item CN entrou.
-- [ ] `catalog.json` está em 2,07 MB e o import recusa a partir de 4 MB (uns 6.200 produtos). Para chegar a 10 mil com folga, falta tirar as fotos 2 a 4 do catálogo e levá-las para o shard; decidir se entra na Fatia 14.
+- [x] `catalog.json` preparado para 10 mil produtos: em 08/12 (Fatia 14) só a foto de capa ficou no catálogo e as fotos 2 a 4 foram para o shard de cada produto. O arquivo caiu de 2,07 MB para 1,43 MB (uns 470 bytes por produto) e o teto do import passou para 8 MB, o que comporta uns 16 mil produtos.
+- [ ] Agendar a execução diária de `npm run blog:daily` (hoje roda só na mão) e decidir onde: precisa das chaves do Groq no ambiente da máquina que rodar.
+- [ ] Enviar o feed novo ao Google Merchant Center e conferir se as categorias são aceitas sem aviso.
+- [ ] Revisar os 2 posts de teste gerados em 08/12 (furadeira a bateria e estabilizador de bastão de selfie) e, se quiser, apagar ou editar em `public/data/posts.json` seguido de `npm run seo:generate`.
 - [ ] Conferir no Google Search Console, depois da nova indexação, se sumiram os avisos de `brand`, `mpn`, `shippingDetails.deliveryTime.handlingTime` e `hasMerchantReturnPolicy`. Os avisos de `review` e `aggregateRating` continuam, porque a loja não tem avaliações próprias.
 - [ ] Contas/credenciais para as Fatias 9, 10, 14 e 15: Mercado Pago e NOWPayments (adiadas até o CNPJ sair) e Google Merchant Center.
-- [ ] Localização da base de produtos China (Fatia 13) e das chaves do Groq (Fatia 14).
+- [ ] Localização da base de produtos China (Fatia 13). As chaves do Groq já foram localizadas (10 chaves no arquivo de chaves do servidor, lidas pelo gerador sem passar pelo git).
 - [ ] Reenviar o prompt da Fatia 15 (a mensagem foi cortada nesse ponto).
 
 ### Decisões do dono em 04/12 (implementadas na revisão da Fatia 7)
@@ -310,6 +314,14 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 3. Revogar a sessão do painel no D1 ao clicar em "Sair".
 4. Preparar a loja para até 10.000 produtos, incluindo a futura base China (Selo Vermelho, prazo de 12 a 22 dias úteis, "Tributos inclusos"): 64 shards estáticos no lugar dos JSONs individuais, com o build bem abaixo de 200 arquivos, e o Catálogo 2.0 no import, com custo decomposto e portões para itens CN (pedidos >= 500, nota >= 4,7, custo landed até R$ 350, preço de 3× com piso de R$ 79,90, quarentena e deduplicação), mantendo intactos os 3.112 produtos atuais.
 5. Escolhas do executor dentro dessas decisões: shards repartidos pelo hash do slug (estável mesmo se a ordem da base mudar); item CN recusado por um portão não entra no catálogo, só é contado no log do import; abaixo de 360 px de largura o banner passa a 4:3 para o texto caber; no celular o preço e o preço antigo ficam na primeira linha e "no Pix ou Cripto (5% OFF)" na segunda.
+
+### Decisões do dono em 08/12 (implementadas na Fatia 14)
+
+1. Manter o Suporte de Mesa Ajustável para Celular e Tablet no slot `w1-1` (vídeo limpo em paisagem, aprovado).
+2. Deixar o `catalog.json` preparado para 10.000 produtos ou mais: só a foto de capa no catálogo e as fotos extras da galeria nos 64 shards de detalhes, sem quebrar as miniaturas da página do produto e sem pulo de layout.
+3. Gerador de blog diário (2 posts por execução) com as 10 chaves gratuitas do Groq em rotação, lidas do ambiente ou do arquivo de chaves do servidor e nunca gravadas no git, com o modelo `openai/gpt-oss-120b` (`max_tokens` 1600, `reasoning_effort` "low"), limpeza de caracteres, JSON estrito, sem slug duplicado, `--dry-run` e `--count=2` por padrão.
+4. `<g:google_product_category>` no `merchant-feed.xml` pela taxonomia oficial do Google Shopping e `sitemap-index.xml` automático acima de 50.000 URLs.
+5. Escolhas do executor dentro dessas decisões: um campo numérico `image_count` (quantas fotos o produto tem) para a página reservar o lugar das miniaturas antes de o shard chegar, porque sem isso o botão de comprar pulava no celular; destaques em 2 a 5 frases, e só entram os que têm base no título e nos fatos do produto; cada tag precisa devolver produto na busca da loja; um produto por departamento por execução; ordem dos produtos por vídeo, estoque no Brasil, quantidade de fatos e preço (o custo não é publicado, então a margem vem do preço); arquivos `sitemap-1.xml`, `sitemap-2.xml` e assim por diante, com o `sitemap.xml` como índice; o comando se chama `blog:daily` e não faz commit nem push.
 
 ### Registro de execução
 
@@ -371,3 +383,11 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
   - Slot `w1-1`: a mini caixa de som (caixas com o logo do AliExpress no vídeo) saiu do banner; entrou o Suporte de Mesa Ajustável para Celular e Tablet (R$ 79,90), com vídeo do fornecedor em paisagem e sem logo, escolhido depois de revisar 46 vídeos de 234 candidatos. Clipe de 20 s, 720p, 2,00 MB, no R2 e conferido por hash; a versão dos vídeos passou a `5482975f`.
   - Testes: 107 no Node (18 novos: 6 de shards, 6 do Catálogo 2.0, 5 da revogação de sessão e 1 do slot do banner) e 329 checagens no Chrome headless (8 novas: descrição por shard na página do produto, geometria do banner em desktop e celular, sair revogando o cookie em desktop e celular), em uma rodada só, todos verdes.
   - Limitações: nenhum item CN entrou, porque o arquivo da base ainda não foi entregue; `catalog.json` segue em 2,07 MB e o import recusa a partir de 4 MB (uns 6.200 produtos); `npm run hero:videos --only=<slot>` sem o `--` repassa a opção para o npm e o script reenvia os nove clipes (aconteceu nesta sessão, sem alterar os outros oito).
+- **08/12/2026 — Blog SEO diário, `google_product_category` e catálogo leve para 10 mil produtos (Fatia 14)** (commit "feat: gerador automatico blog seo diario, google_product_category e catalogo leve 10k (fatia 14)"):
+  - Catálogo leve: `catalog.json` passou a carregar só a foto de capa em `images`, mais um número `image_count` com o total de fotos; a galeria completa (até 4 fotos) foi para o shard de cada produto, em `images`. O arquivo caiu de 2,12 MB para 1,43 MB (de 682 para 470 bytes por produto) e o teto do import passou de 4 MB para 8 MB (uns 16 mil produtos). Conferido item a item: os outros campos do catálogo e as 3.112 galerias ficaram iguais aos de antes; o banco continua com todas as fotos.
+  - Página do produto: a capa aparece logo e as fotos extras entram com o shard; o lugar das miniaturas já é reservado pelo `image_count`, então o botão "Comprar agora" não pula. As miniaturas passaram a ter 48 px no celular (80 px a partir de 640 px), para as cinco caberem em um celular de 320 px. Trocar de produto reinicia a galeria na capa. O JSON-LD lista as fotos do shard quando ele chega.
+  - Google Merchant: todos os 3.087 itens do feed levam `<g:google_product_category>` com o número da taxonomia oficial em português (versão 2021-09-21). O mapeamento em `src/lib/googleCategory.js` olha primeiro o título do produto (500 regras), depois a categoria da loja e depois a raiz; usa 358 categorias do Google e nenhum item ficou sem categoria. `tests/fixtures/google-product-category.json` guarda o nome de cada id usado, para o teste quebrar se algum id não existir.
+  - Sitemap: até 50.000 URLs continua um `urlset` único; acima disso o gerador cria `sitemap-1.xml`, `sitemap-2.xml` e assim por diante e transforma o `sitemap.xml` em `sitemapindex`. Cobrado por teste com 100.013 URLs.
+  - Blog diário: `scripts/generate_daily_posts.mjs` (Node puro) escolhe produtos ativos ainda não citados no blog, chama o modelo `openai/gpt-oss-120b` do Groq (`max_tokens` 1600, `reasoning_effort` "low") rodando pelas 10 chaves, com troca de chave em 429, 5xx e erro de rede, e só grava o artigo se passar na validação (JSON estrito, tamanhos, 3 ou 4 parágrafos, destaques com base no título e nos fatos, números conferidos, sem promessa proibida, sem preço nem prazo, tags que retornam produto na busca, slugs reais). O post leva `highlights` e `tags`, que a página do post passa a mostrar. Execução real de 08/12: 2 posts em 5 requisições (uns 9.700 tokens), zero pulados na segunda rodada.
+  - Testes: 129 no Node (22 novos: 8 de SEO, feed e sitemap, 11 do gerador de blog e 3 do catálogo leve) e 361 checagens no Chrome headless (32 novas na suíte `blog`: feed com categoria, sitemap, os posts novos no blog e na página do post, galeria completa pelo shard e sem pulo de layout com 700 ms de latência simulada, em desktop e celular), em uma rodada só, todos verdes.
+  - Limitações: a execução diária ainda não está agendada; a maioria das descrições do catálogo é genérica, então os artigos partem do título do produto e de conhecimento geral sobre o tipo de produto; os 2 posts desta sessão são de teste e ficam publicados até o dono revisar.

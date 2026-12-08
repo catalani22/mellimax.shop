@@ -11,7 +11,7 @@ const DATA_DIR = path.join(ROOT, "public", "data");
 const SHARDS_DIR = path.join(DATA_DIR, "details");
 const LEGACY_DETAILS_DIR = path.join(DATA_DIR, "produtos");
 const SEED_FILE = path.join(ROOT, "db", "seed_products.sql");
-const MAX_CATALOG_BYTES = 4 * 1024 * 1024;
+const MAX_CATALOG_BYTES = 8 * 1024 * 1024;
 const MAX_SHARD_BYTES = 2 * 1024 * 1024;
 const STORE_NAME = "MeLLi Max Shop";
 
@@ -329,6 +329,7 @@ export function buildCatalog({ baseItems, cnItems = [] }) {
     const model = p.model && !/^(padr[ãa]o|gen[ée]ric[oa]|-)$/i.test(p.model) ? p.model : "";
     const video = isHttpUrl(p.video) ? p.video : "";
     const excludedBy = feedExclusion(p.title);
+    const gallery = p.images.slice(0, MAX_CATALOG_IMAGES);
     products.push({
       id: products.length + 1,
       sku,
@@ -336,7 +337,7 @@ export function buildCatalog({ baseItems, cnItems = [] }) {
       slug,
       title: p.title,
       description: descriptionText(details),
-      details: { ...details, ...(brand && { brand }), ...(model && { model }) },
+      details: { ...details, images: gallery, ...(brand && { brand }), ...(model && { model }) },
       detailsSource: cleaned ? "fonte" : "genérica",
       category: p.category,
       origin_badge: origin,
@@ -347,7 +348,7 @@ export function buildCatalog({ baseItems, cnItems = [] }) {
       price_brl: price,
       pix_price_brl: pixPrice(price),
       images_json: JSON.stringify(p.images),
-      images: p.images.slice(0, MAX_CATALOG_IMAGES),
+      images: gallery,
       video_url: video,
       active: p.quarantine || !p.images.length ? 0 : 1,
       merchant_eligible: p.quarantine || RESTRICTED.test(p.title) || excludedBy ? 0 : 1,
@@ -488,7 +489,8 @@ function main() {
     delivery_days: p.delivery_days,
     price_brl: p.price_brl,
     pix_price_brl: p.pix_price_brl,
-    images: p.images,
+    images: p.images.slice(0, 1),
+    image_count: p.images.length,
     ...(p.video_url && { video_url: p.video_url }),
     active: p.active,
     merchant_eligible: p.merchant_eligible,
@@ -532,7 +534,7 @@ function main() {
   console.log(`preço mínimo aplicado (piso 79.90): ${count((p) => round2(p.cost_brl * p.multiplier) < MIN_PRICE)}`);
   console.log(`imagens: 0=${count((p) => !p.images.length)} 1=${count((p) => p.images.length === 1)} 2-4=${count((p) => p.images.length >= 2 && p.images.length <= 4)} >4=${count((p) => p.images.length > 4)}`);
   console.log(`categorias: ${categories.length} | top5: ${categories.slice(0, 5).map((c) => `${c.name} (${c.count})`).join("; ")}`);
-  console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)}`);
+  console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos, só a capa: ${Math.round(Buffer.byteLength(catalogJson) / catalog.length)} bytes por produto, teto de ${kb(MAX_CATALOG_BYTES)} comporta cerca de ${Math.floor((MAX_CATALOG_BYTES * 0.9) / (Buffer.byteLength(catalogJson) / catalog.length))} produtos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)}`);
 
   const allLines = active.flatMap((p) => [...p.details.intro, ...p.details.sections.flatMap((s) => [s.heading, ...s.items])]);
   const leftovers = allLines.filter((l) => MARKETPLACE.test(l) || DEADLINE.test(l)).length;
@@ -544,9 +546,9 @@ function main() {
   }
 
   if (Buffer.byteLength(catalogJson) >= MAX_CATALOG_BYTES) {
-    console.error("ERRO: catalog.json >= 4 MB — dividir/paginar antes de commitar.");
+    console.error(`ERRO: catalog.json >= ${kb(MAX_CATALOG_BYTES)} — dividir/paginar antes de commitar.`);
     process.exit(1);
   }
 }
 
-if (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

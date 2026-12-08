@@ -40,21 +40,28 @@ function Check() {
   );
 }
 
-function Gallery({ images, title, video }) {
+function Gallery({ images, imageCount, title, video }) {
+  const expected = Math.max(imageCount ?? images.length, images.length);
+  const total = expected + (video ? 1 : 0);
   const items = useMemo(
     () => [...images.map((image) => ({ type: "image", image })), ...(video ? [{ type: "video", url: video }] : [])],
     [images, video],
   );
-  const [index, setIndex] = useState(0);
-  const current = items[index] ?? items[0];
-  const count = items.length;
+  const [selected, setSelected] = useState(null);
+  const keyOf = (item) => (item.type === "video" ? "video" : item.image);
+  const current = selected ? items.findIndex((item) => keyOf(item) === selected) : 0;
+  const index = current >= 0 ? current : 0;
   const touchX = useRef(null);
 
-  const go = (delta) => setIndex((i) => (i + delta + count) % count);
+  const go = (delta) => {
+    const next = (index + delta + items.length) % items.length;
+    setSelected(keyOf(items[next]));
+  };
 
   const onKeyDown = (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
+    if (items.length < 2) return;
     go(event.key === "ArrowRight" ? 1 : -1);
   };
 
@@ -64,18 +71,54 @@ function Gallery({ images, title, video }) {
   const onTouchEnd = (event) => {
     const start = touchX.current;
     touchX.current = null;
-    if (start == null) return;
+    if (start == null || items.length < 2) return;
     const delta = (event.changedTouches[0]?.clientX ?? start) - start;
     if (Math.abs(delta) >= 40) go(delta < 0 ? 1 : -1);
   };
 
   const arrow =
     "absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-azul-marinho shadow-md ring-1 ring-black/10 backdrop-blur transition hover:bg-white";
+  const thumb = "aspect-square w-12 overflow-hidden rounded-lg bg-white ring-2 transition sm:w-20";
+  const active = (item) => keyOf(item) === keyOf(items[index]);
+  const thumbnails = [
+    ...items.slice(0, images.length).map((item, i) => (
+      <button
+        key={item.image}
+        type="button"
+        onClick={() => setSelected(item.image)}
+        aria-label={`Ver foto ${i + 1} de ${expected}`}
+        aria-pressed={active(item)}
+        className={`${thumb} ${active(item) ? "ring-azul-vibrante" : "ring-black/10 hover:ring-azul-vibrante/50"}`}
+      >
+        <ProductImage image={item.image} alt="" size={200} className="h-full w-full object-cover" />
+      </button>
+    )),
+    ...Array.from({ length: expected - images.length }, (_, i) => <span key={`pendente-${i}`} aria-hidden="true" className={`${thumb} animate-pulse bg-fundo ring-black/10`} />),
+    ...(video
+      ? [
+          <button
+            key="video"
+            type="button"
+            onClick={() => setSelected("video")}
+            aria-label="Assistir vídeo do produto"
+            aria-pressed={active(items[items.length - 1])}
+            className={`${thumb} ${active(items[items.length - 1]) ? "ring-azul-vibrante" : "ring-black/10 hover:ring-azul-vibrante/50"}`}
+          >
+            <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-azul-marinho text-white">
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M8 5.5v13l11-6.5z" />
+              </svg>
+              <span className="text-[10px] font-bold leading-none sm:text-[11px]">Vídeo</span>
+            </span>
+          </button>,
+        ]
+      : []),
+  ];
 
   return (
     <div onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="relative aspect-square overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/5">
-        {current.type === "video" ? (
+        {items[index].type === "video" ? (
           <video
             controls
             muted
@@ -85,20 +128,20 @@ function Gallery({ images, title, video }) {
             aria-label={`Vídeo de ${title}`}
             className="h-full w-full bg-black object-contain"
           >
-            <source src={current.url} type="video/mp4" />
+            <source src={items[index].url} type="video/mp4" />
           </video>
         ) : (
           <ProductImage
-            key={current.image}
-            image={current.image}
-            alt={`${title} — foto ${index + 1} de ${images.length}`}
+            key={items[index].image}
+            image={items[index].image}
+            alt={`${title} — foto ${index + 1} de ${expected}`}
             size={960}
             loading="eager"
             fetchPriority="high"
             className="h-full w-full object-contain"
           />
         )}
-        {count > 1 && (
+        {total > 1 && (
           <>
             <button type="button" onClick={() => go(-1)} aria-label="Anterior" className={`${arrow} left-2`}>
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -111,36 +154,14 @@ function Gallery({ images, title, video }) {
               </svg>
             </button>
             <span className="absolute right-3 top-3 rounded-full bg-black/55 px-2 py-0.5 text-xs font-bold tabular-nums text-white" aria-live="polite">
-              {index + 1} / {count}
+              {index + 1} / {total}
             </span>
           </>
         )}
       </div>
-      {count > 1 && (
+      {total > 1 && (
         <div className="mt-3 flex gap-2" role="group" aria-label="Fotos do produto">
-          {items.map((item, i) => (
-            <button
-              key={item.type === "video" ? item.url : item.image}
-              type="button"
-              onClick={() => setIndex(i)}
-              aria-label={item.type === "video" ? "Assistir vídeo do produto" : `Ver foto ${i + 1} de ${images.length}`}
-              aria-pressed={i === index}
-              className={`aspect-square w-16 overflow-hidden rounded-lg bg-white ring-2 transition sm:w-20 ${
-                i === index ? "ring-azul-vibrante" : "ring-black/10 hover:ring-azul-vibrante/50"
-              }`}
-            >
-              {item.type === "video" ? (
-                <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-azul-marinho text-white">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M8 5.5v13l11-6.5z" />
-                  </svg>
-                  <span className="text-[10px] font-bold leading-none sm:text-[11px]">Vídeo</span>
-                </span>
-              ) : (
-                <ProductImage image={item.image} alt="" size={200} className="h-full w-full object-cover" />
-              )}
-            </button>
-          ))}
+          {thumbnails}
         </div>
       )}
     </div>
@@ -263,6 +284,7 @@ export default function Product() {
 
   const origin = originOf(product.origin_badge);
   const categoryLink = `/?categoria=${encodeURIComponent(product.category)}`;
+  const gallery = details?.images?.length ? details.images : product.images;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:py-10">
@@ -303,7 +325,7 @@ export default function Product() {
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Gallery images={product.images} title={product.title} video={product.video_url} />
+        <Gallery key={product.slug} images={gallery} imageCount={product.image_count} title={product.title} video={product.video_url} />
 
         <div>
           <span className={`inline-block rounded-lg px-3 py-1.5 text-sm font-bold leading-snug text-white ${origin.className}`}>{origin.full}</span>
