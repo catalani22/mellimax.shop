@@ -2,13 +2,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pixPrice } from "../src/lib/geniusRules.js";
+import { SHARD_COUNT, shardFile, shardOf } from "../src/lib/shards.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC_DIR = process.env.CATALOG_SRC_DIR || "/home/netuno/melimax/backend/data";
+const CN_FILES = (process.env.CATALOG_CN_FILES ?? "aliexpress_cn_catalog.json").split(",").map((name) => name.trim()).filter(Boolean);
 const DATA_DIR = path.join(ROOT, "public", "data");
-const DETAILS_DIR = path.join(DATA_DIR, "produtos");
+const SHARDS_DIR = path.join(DATA_DIR, "details");
+const LEGACY_DETAILS_DIR = path.join(DATA_DIR, "produtos");
 const SEED_FILE = path.join(ROOT, "db", "seed_products.sql");
 const MAX_CATALOG_BYTES = 4 * 1024 * 1024;
+const MAX_SHARD_BYTES = 2 * 1024 * 1024;
 const STORE_NAME = "MeLLi Max Shop";
 
 const MULTIPLIER = 2.8;
@@ -51,6 +55,7 @@ const STORE_FILES = [
   ["cssv_store_catalog.json", "CSSV SHOP Store"],
   ["dropfacil_store_catalog.json", "Dropfacil Store"],
 ];
+export const CN_RULES = Object.freeze({ MIN_ORDERS: 500, MIN_RATING: 4.7, MAX_LANDED_COST: 350, MULTIPLIER: 3, MIN_PRICE: 79.9 });
 
 const readJson = (file) => {
   const full = path.join(SRC_DIR, file);
@@ -66,6 +71,7 @@ const positive = (v) => {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
+const flag = (v) => v === true || v === 1 || /^(1|true|yes|sim)$/i.test(text(v));
 const cleanText = (s) => text(s).replace(/\u0000/g, "").replace(/\n{3,}/g, "\n\n");
 const stripSizeSuffix = (u) => u.replace(/_\d+x\d+\.[a-z]+$/i, "");
 const slugify = (s) =>
@@ -83,7 +89,7 @@ const normalizeText = (s) =>
     .trim();
 const sqlStr = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
-function fromMain(r) {
+export function fromMain(r) {
   const urlsImagens = Array.isArray(r.urls_imagens) ? r.urls_imagens : text(r.urls_imagens).split("|");
   const title = cleanText(r.titulo_ml || r.titulo_aliexpress_original);
   const sku = text(r.sku);
@@ -113,7 +119,7 @@ function fromMain(r) {
   };
 }
 
-function fromStore(r, supplier, country) {
+export function fromStore(r, supplier, country) {
   const price = r.inPromotion && r.promotionPiecePriceMoney?.amount != null ? r.promotionPiecePriceMoney : r.piecePriceMoney;
   const itemId = text(r.id);
   const title = cleanText(r.subject || r.seoTitle);
@@ -136,6 +142,65 @@ function fromStore(r, supplier, country) {
     status: "",
     quarantine: itemQuarantined(itemId ? `AE-${itemId}` : "", itemId, title),
   };
+}
+
+export function fromCn(r) {
+  const row = r && typeof r === "object" && !Array.isArray(r) ? r : {};
+  const itemId = text(row.item_id ?? row.aliexpress_item_id);
+  const title = cleanText(row.title ?? row.titulo ?? row.titulo_aliexpress_original);
+  const variantSku = text(row.variant_sku ?? row.sku);
+  const sku = variantSku || (itemId ? `AE-${itemId}` : "");
+  const unitCost = round2(positive(row.unit_cost_brl));
+  const images = uniq(
+    [...(Array.isArray(row.images) ? row.images : []), ...text(row.urls_imagens).split("|"), ...(Array.isArray(row.imagens) ? row.imagens : []), row.image]
+      .map((u) => text(u))
+      .filter(isHttpUrl),
+  );
+  return {
+    source: "cn",
+    sku,
+    itemId,
+    title,
+    description: cleanText(row.description ?? row.descricao_ml_otimizada),
+    brand: text(row.brand ?? row.marca),
+    model: text(row.model ?? row.modelo),
+    category: text(row.category ?? row.categoria_ml).replace(/\s*>\s*Outros\s*$/i, "") || FALLBACK_CATEGORY,
+    country: "china",
+    cost: unitCost,
+    supplierName: text(row.supplier_name ?? row.fornecedor_nome),
+    supplierUrl: text(row.supplier_url ?? row.url_aliexpress) || (itemId ? `https://www.aliexpress.com/item/${itemId}.html` : ""),
+    images,
+    video: text(row.video_url),
+    status: "",
+    quarantine: itemQuarantined(sku, itemId, title) || QUARANTINE_FLAG.test(`${text(row.bloqueio_motivo)} ${text(row.motivo_risco_politica_ml)} ${title}`) || row.marca_famosa_quarentena === true,
+    costs: {
+      unit_cost_brl: unitCost,
+      shipping_cost_brl: round2(positive(row.shipping_cost_brl)),
+      import_tax_brl: round2(positive(row.import_tax_brl)),
+      total_landed_cost_brl: round2(positive(row.total_landed_cost_brl)),
+    },
+    ordersCount: Math.floor(positive(row.orders_count)),
+    productRating: positive(row.product_rating),
+    supplierRating: positive(row.supplier_rating),
+    freeShippingVerified: flag(row.free_shipping_verified),
+    variantSku,
+  };
+}
+
+export const cnPrice = (landedCost) => Math.max(CN_RULES.MIN_PRICE, round2(landedCost * CN_RULES.MULTIPLIER));
+
+export function cnVerdict(item) {
+  const costs = item.costs;
+  const landedCost = round2(costs.unit_cost_brl + costs.shipping_cost_brl + costs.import_tax_brl);
+  if (!item.itemId || !item.title) return { reason: "sem título ou id" };
+  if (!(costs.unit_cost_brl > 0)) return { reason: "sem custo unitário" };
+  if (costs.total_landed_cost_brl > 0 && Math.abs(costs.total_landed_cost_brl - landedCost) > 0.01) return { reason: "custo inconsistente" };
+  if (!item.images.length) return { reason: "sem imagem" };
+  if (item.ordersCount < CN_RULES.MIN_ORDERS) return { reason: `pedidos < ${CN_RULES.MIN_ORDERS}` };
+  if (item.productRating < CN_RULES.MIN_RATING) return { reason: `nota < ${CN_RULES.MIN_RATING}` };
+  if (landedCost > CN_RULES.MAX_LANDED_COST) return { reason: `custo > ${CN_RULES.MAX_LANDED_COST.toFixed(2)}` };
+  if (item.quarantine || RESTRICTED.test(item.title)) return { reason: "quarentena" };
+  return { landedCost, price: cnPrice(landedCost) };
 }
 
 const titleKey = (s) =>
@@ -205,36 +270,13 @@ const completeness = (p) =>
 
 const isBR = (country) => /^(brasil|brazil|br)$/.test(country);
 
-function main() {
-  const mainRows = readJson(MAIN_FILE);
-  if (!mainRows) {
-    console.error(`Fonte principal não encontrada: ${path.join(SRC_DIR, MAIN_FILE)}`);
-    process.exit(1);
-  }
-  const mainItems = mainRows.map(fromMain);
+const BASE_COSTS = (cost) => ({ unit_cost_brl: round2(cost), shipping_cost_brl: 0, import_tax_brl: 0, total_landed_cost_brl: round2(cost) });
+const BASE_METRICS = { ordersCount: 0, productRating: 0, supplierRating: 0, freeShippingVerified: false, variantSku: "" };
 
-  const supplierCountry = new Map();
-  for (const p of mainItems) {
-    const key = p.supplierName.toLowerCase();
-    if (key && p.country && !supplierCountry.has(key)) supplierCountry.set(key, p.country);
-  }
-
-  let storeRows = 0, storeInferredBR = 0;
-  const candidates = [...mainItems];
-  for (const [file, supplier] of STORE_FILES) {
-    const rows = readJson(file);
-    if (!rows) continue;
-    storeRows += rows.length;
-    for (const r of rows) {
-      const country = supplierCountry.get(supplier.toLowerCase()) || "";
-      if (isBR(country)) storeInferredBR++;
-      candidates.push(fromStore(r, supplier, country));
-    }
-  }
-
+export function buildCatalog({ baseItems, cnItems = [] }) {
   const byKey = new Map();
   let droppedInvalid = 0;
-  for (const p of candidates) {
+  for (const p of baseItems) {
     const key = p.itemId || (p.sku ? `sku:${p.sku}` : "");
     if (!key) { droppedInvalid++; continue; }
     const current = byKey.get(key);
@@ -271,20 +313,16 @@ function main() {
   const byTitle = [...byKey.values()].filter((p) => kept.has(p));
   const collisionsKeptMain = byTitle.filter((p) => titleCollisions.has(titleKey(p.title)) && p.source === "main").length;
 
-  let droppedUnpriceable = 0;
   const products = [];
   const usedSlugs = new Set();
   const usedSkus = new Set();
-  for (const p of byTitle) {
-    if (!p.cost || !p.title) { droppedUnpriceable++; continue; }
-    const price = Math.max(MIN_PRICE, round2(p.cost * MULTIPLIER));
+  const addProduct = (p, { origin, cost, price, costs, metrics, multiplier }) => {
     let slug = slugify(p.title).slice(0, 80).replace(/-+$/, "") || `produto-${p.itemId}`;
     for (let i = 2; usedSlugs.has(slug); i++) slug = `${slug.replace(/-\d+$/, "")}-${i}`;
     usedSlugs.add(slug);
     let sku = p.sku || `AE-${p.itemId}`;
     if (usedSkus.has(sku)) sku = `${sku}-${p.itemId}`;
     usedSkus.add(sku);
-    const origin = isBR(p.country) ? "BR" : "CN";
     const cleaned = cleanDescription(p.description, p.title, origin);
     const details = cleaned ?? genericDescription(p.title, origin);
     const brand = p.brand && !/^(gen[ée]rica?|sem marca|-)$/i.test(p.brand) ? p.brand : "";
@@ -305,7 +343,7 @@ function main() {
       delivery_days: DELIVERY[origin],
       supplierName: p.supplierName,
       supplierUrl: p.supplierUrl,
-      cost_brl: round2(p.cost),
+      cost_brl: round2(cost),
       price_brl: price,
       pix_price_brl: pixPrice(price),
       images_json: JSON.stringify(p.images),
@@ -315,12 +353,125 @@ function main() {
       merchant_eligible: p.quarantine || RESTRICTED.test(p.title) || excludedBy ? 0 : 1,
       feedExclusion: excludedBy,
       quarantine: p.quarantine,
+      ...costs,
+      orders_count: metrics.ordersCount,
+      product_rating: metrics.productRating,
+      supplier_rating: metrics.supplierRating,
+      free_shipping_verified: metrics.freeShippingVerified ? 1 : 0,
+      variant_sku: metrics.variantSku,
+      multiplier,
+    });
+  };
+
+  let droppedUnpriceable = 0;
+  for (const p of byTitle) {
+    if (!p.cost || !p.title) { droppedUnpriceable++; continue; }
+    addProduct(p, { origin: isBR(p.country) ? "BR" : "CN", cost: p.cost, price: Math.max(MIN_PRICE, round2(p.cost * MULTIPLIER)), costs: BASE_COSTS(p.cost), metrics: BASE_METRICS, multiplier: MULTIPLIER });
+  }
+
+  const cn = { total: cnItems.length, approved: 0, rejected: {}, landedMin: 0, landedMax: 0 };
+  const reject = (reason) => {
+    cn.rejected[reason] = (cn.rejected[reason] ?? 0) + 1;
+  };
+  const seenKeys = new Set();
+  const seenTitles = new Set();
+  for (const p of [...cnItems].sort((a, b) => completeness(b) - completeness(a))) {
+    const verdict = cnVerdict(p);
+    if (verdict.reason) {
+      reject(verdict.reason);
+      continue;
+    }
+    const key = p.itemId || (p.sku ? `sku:${p.sku}` : "");
+    const title = titleKey(p.title);
+    if (byKey.has(key) || seenKeys.has(key) || !title || keptKeys.some((k) => sameTitle(k.key, title)) || seenTitles.has(title)) {
+      reject("duplicata");
+      continue;
+    }
+    seenKeys.add(key);
+    seenTitles.add(title);
+    cn.approved++;
+    cn.landedMin = cn.landedMin ? Math.min(cn.landedMin, verdict.landedCost) : verdict.landedCost;
+    cn.landedMax = Math.max(cn.landedMax, verdict.landedCost);
+    addProduct(p, {
+      origin: "CN",
+      cost: verdict.landedCost,
+      price: verdict.price,
+      costs: { unit_cost_brl: p.costs.unit_cost_brl, shipping_cost_brl: p.costs.shipping_cost_brl, import_tax_brl: p.costs.import_tax_brl, total_landed_cost_brl: verdict.landedCost },
+      metrics: { ordersCount: p.ordersCount, productRating: p.productRating, supplierRating: p.supplierRating, freeShippingVerified: p.freeShippingVerified, variantSku: p.variantSku },
+      multiplier: CN_RULES.MULTIPLIER,
     });
   }
 
+  return { products, stats: { droppedInvalid, droppedByTitle, droppedUnpriceable, titleCollisions: titleCollisions.size, collisionsKeptMain, videosRecovered, cn } };
+}
+
+function writeShards(active) {
+  fs.rmSync(SHARDS_DIR, { recursive: true, force: true });
+  fs.mkdirSync(SHARDS_DIR, { recursive: true });
+  const buckets = Array.from({ length: SHARD_COUNT }, () => []);
+  for (const p of active) buckets[shardOf(p.slug)].push([p.slug, p.details]);
+  let total = 0;
+  let largest = 0;
+  buckets.forEach((entries, index) => {
+    const json = JSON.stringify(Object.fromEntries(entries));
+    const file = path.join(SHARDS_DIR, shardFile(index));
+    fs.writeFileSync(file, json);
+    total += Buffer.byteLength(json);
+    largest = Math.max(largest, Buffer.byteLength(json));
+    if (Buffer.byteLength(json) >= MAX_SHARD_BYTES) {
+      console.error(`ERRO: ${shardFile(index)} >= 2 MB — aumentar o número de shards antes de commitar.`);
+      process.exit(1);
+    }
+  });
+  fs.rmSync(LEGACY_DETAILS_DIR, { recursive: true, force: true });
+  return { total, largest };
+}
+
+function main() {
+  const mainRows = readJson(MAIN_FILE);
+  if (!mainRows) {
+    console.error(`Fonte principal não encontrada: ${path.join(SRC_DIR, MAIN_FILE)}`);
+    process.exit(1);
+  }
+  const mainItems = mainRows.map(fromMain);
+
+  const supplierCountry = new Map();
+  for (const p of mainItems) {
+    const key = p.supplierName.toLowerCase();
+    if (key && p.country && !supplierCountry.has(key)) supplierCountry.set(key, p.country);
+  }
+
+  let storeRows = 0, storeInferredBR = 0;
+  const storeItems = [];
+  for (const [file, supplier] of STORE_FILES) {
+    const rows = readJson(file);
+    if (!rows) continue;
+    storeRows += rows.length;
+    for (const r of rows) {
+      const country = supplierCountry.get(supplier.toLowerCase()) || "";
+      if (isBR(country)) storeInferredBR++;
+      storeItems.push(fromStore(r, supplier, country));
+    }
+  }
+
+  let cnRows = 0;
+  const cnFiles = [];
+  const cnItems = [];
+  for (const file of CN_FILES) {
+    const rows = readJson(file);
+    if (!rows) continue;
+    cnFiles.push(file);
+    cnRows += rows.length;
+    for (const row of rows) cnItems.push(fromCn(row));
+  }
+
+  const baseItems = [...mainItems, ...storeItems];
+  const { products, stats } = buildCatalog({ baseItems, cnItems });
+  const candidates = baseItems.length + cnItems.length;
+
   const sourceVideos = new Map(mainItems.filter((p) => isHttpUrl(p.video)).map((p) => [p.itemId, p.video]));
   const missingVideos = products.filter((p) => sourceVideos.has(p.itemId) && !p.video_url);
-  console.log(`cobertura de vídeo: ${sourceVideos.size} itens com vídeo na fonte | ${products.filter((p) => p.video_url).length} importados com video_url (${videosRecovered} herdado de duplicata) | perdidos=${missingVideos.length}`);
+  console.log(`cobertura de vídeo: ${sourceVideos.size} itens com vídeo na fonte | ${products.filter((p) => p.video_url).length} importados com video_url (${stats.videosRecovered} herdado de duplicata) | perdidos=${missingVideos.length}`);
   if (missingVideos.length) {
     console.error(`ERRO: itens com vídeo na fonte sem video_url: ${missingVideos.slice(0, 5).map((p) => p.slug).join(", ")}`);
     process.exit(1);
@@ -350,14 +501,7 @@ function main() {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "pt-BR"));
 
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.rmSync(DETAILS_DIR, { recursive: true, force: true });
-  fs.mkdirSync(DETAILS_DIR, { recursive: true });
-  let detailsBytes = 0;
-  for (const p of active) {
-    const json = JSON.stringify(p.details);
-    fs.writeFileSync(path.join(DETAILS_DIR, `${p.id}.json`), json);
-    detailsBytes += Buffer.byteLength(json);
-  }
+  const shards = writeShards(active);
   const catalogJson = JSON.stringify(catalog);
   fs.writeFileSync(path.join(DATA_DIR, "catalog.json"), catalogJson);
   fs.writeFileSync(path.join(DATA_DIR, "categories.json"), JSON.stringify(categories, null, 2) + "\n");
@@ -365,31 +509,35 @@ function main() {
   const lines = [];
   for (const p of products) {
     lines.push(
-      "INSERT INTO products (id, sku, aliexpress_item_id, slug, title, description, category, origin_badge, delivery_days, supplier_name, supplier_url, cost_brl, price_brl, pix_price_brl, images_json, active, merchant_eligible) VALUES " +
-        `(${p.id}, ${sqlStr(p.sku)}, ${sqlStr(p.itemId)}, ${sqlStr(p.slug)}, ${sqlStr(p.title)}, ${sqlStr(p.description)}, ${sqlStr(p.category)}, ${sqlStr(p.origin_badge)}, ${sqlStr(p.delivery_days)}, ${sqlStr(p.supplierName)}, ${sqlStr(p.supplierUrl)}, ${p.cost_brl.toFixed(2)}, ${p.price_brl.toFixed(2)}, ${p.pix_price_brl.toFixed(2)}, ${sqlStr(p.images_json)}, ${p.active}, ${p.merchant_eligible});`,
+      "INSERT INTO products (id, sku, aliexpress_item_id, slug, title, description, category, origin_badge, delivery_days, supplier_name, supplier_url, cost_brl, price_brl, pix_price_brl, images_json, active, merchant_eligible, unit_cost_brl, shipping_cost_brl, import_tax_brl, total_landed_cost_brl, orders_count, product_rating, supplier_rating, free_shipping_verified, variant_sku) VALUES " +
+        `(${p.id}, ${sqlStr(p.sku)}, ${sqlStr(p.itemId)}, ${sqlStr(p.slug)}, ${sqlStr(p.title)}, ${sqlStr(p.description)}, ${sqlStr(p.category)}, ${sqlStr(p.origin_badge)}, ${sqlStr(p.delivery_days)}, ${sqlStr(p.supplierName)}, ${sqlStr(p.supplierUrl)}, ${p.cost_brl.toFixed(2)}, ${p.price_brl.toFixed(2)}, ${p.pix_price_brl.toFixed(2)}, ${sqlStr(p.images_json)}, ${p.active}, ${p.merchant_eligible}, ${p.unit_cost_brl.toFixed(2)}, ${p.shipping_cost_brl.toFixed(2)}, ${p.import_tax_brl.toFixed(2)}, ${p.total_landed_cost_brl.toFixed(2)}, ${p.orders_count}, ${p.product_rating.toFixed(2)}, ${p.supplier_rating.toFixed(2)}, ${p.free_shipping_verified}, ${sqlStr(p.variant_sku)});`,
     );
   }
   fs.writeFileSync(SEED_FILE, lines.join("\n") + "\n");
 
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
   const count = (fn) => products.filter(fn).length;
-  console.log(`fontes: main=${mainItems.length} lojas=${storeRows} | candidatos=${candidates.length}`);
-  console.log(`total único: ${products.length} (descartados sem sku/id=${droppedInvalid}, título duplicado=${droppedByTitle}, sem custo/título=${droppedUnpriceable})`);
-  console.log(`deduplicação por título: ${titleCollisions.size} grupos, fonte principal mantida em ${collisionsKeptMain} | vídeo: ${active.filter((p) => p.video_url).length} ativos com video_url`);
+  const { cn } = stats;
+  console.log(`fontes: main=${mainItems.length} lojas=${storeRows} cn=${cnRows}${cnFiles.length ? ` (${cnFiles.join(", ")})` : " (nenhum arquivo opcional encontrado)"} | candidatos=${candidates}`);
+  console.log(`total único: ${products.length} (descartados sem sku/id=${stats.droppedInvalid}, título duplicado=${stats.droppedByTitle}, sem custo/título=${stats.droppedUnpriceable})`);
+  console.log(`deduplicação por título: ${stats.titleCollisions} grupos, fonte principal mantida em ${stats.collisionsKeptMain} | vídeo: ${active.filter((p) => p.video_url).length} ativos com video_url`);
   console.log(`origem: BR=${count((p) => p.origin_badge === "BR")} CN=${count((p) => p.origin_badge === "CN")} (lojas brutas com país inferido BR=${storeInferredBR})`);
+  console.log(`base CN (Selo Vermelho): aprovados=${cn.approved} recusados=${cn.total - cn.approved}${cn.approved ? ` | custo landed R$ ${cn.landedMin.toFixed(2)} a R$ ${cn.landedMax.toFixed(2)}` : ""}${Object.keys(cn.rejected).length ? ` | recusados por motivo: ${Object.entries(cn.rejected).sort((a, b) => b[1] - a[1]).map(([reason, total]) => `${reason}=${total}`).join("; ")}` : ""}`);
+  console.log(`custo decomposto: base própria import_tax_brl=0 e total_landed_cost_brl=cost_brl em ${count((p) => p.source !== "cn" && p.import_tax_brl === 0 && p.total_landed_cost_brl === p.cost_brl)}/${count((p) => p.source !== "cn")} itens`);
   console.log(`quarentena ANVISA/Anatel/BPP: ${count((p) => p.quarantine)} (active=0 e merchant_eligible=0)`);
   console.log(`quarentena por SKU/item/título (leitor de Blu-ray externo): ${count((p) => itemQuarantined(p.sku, p.itemId, p.title))}`);
   console.log(`merchant_eligible: 1=${count((p) => p.merchant_eligible === 1)} 0=${count((p) => p.merchant_eligible === 0)}`);
   console.log(`blindagem feed (active=1, merchant_eligible=0): ${count((p) => p.feedExclusion && p.active === 1)} itens | ${FEED_EXCLUDE.map(([label]) => `${label}=${count((p) => p.feedExclusion === label && p.active === 1)}`).join("; ")}`);
   console.log(`active: 1=${active.length} 0=${count((p) => p.active === 0)}`);
-  console.log(`preço mínimo aplicado (piso 79.90): ${count((p) => round2(p.cost_brl * MULTIPLIER) < MIN_PRICE)}`);
+  console.log(`preço mínimo aplicado (piso 79.90): ${count((p) => round2(p.cost_brl * p.multiplier) < MIN_PRICE)}`);
   console.log(`imagens: 0=${count((p) => !p.images.length)} 1=${count((p) => p.images.length === 1)} 2-4=${count((p) => p.images.length >= 2 && p.images.length <= 4)} >4=${count((p) => p.images.length > 4)}`);
   console.log(`categorias: ${categories.length} | top5: ${categories.slice(0, 5).map((c) => `${c.name} (${c.count})`).join("; ")}`);
   console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)}`);
 
   const allLines = active.flatMap((p) => [...p.details.intro, ...p.details.sections.flatMap((s) => [s.heading, ...s.items])]);
   const leftovers = allLines.filter((l) => MARKETPLACE.test(l) || DEADLINE.test(l)).length;
-  console.log(`detalhes: ${active.length} arquivos=${kb(detailsBytes)} | descrição: fonte=${count((p) => p.active === 1 && p.detailsSource === "fonte")} genérica=${count((p) => p.active === 1 && p.detailsSource === "genérica")} | linhas=${allLines.length} seções=${active.reduce((n, p) => n + p.details.sections.length, 0)} marca=${count((p) => p.active === 1 && p.details.brand)} | menções restantes a marketplace/prazo=${leftovers}`);
+  const shardCounts = active.reduce((sizes, p) => ((sizes[shardOf(p.slug)] += 1), sizes), new Array(SHARD_COUNT).fill(0));
+  console.log(`detalhes: ${active.length} produtos em ${SHARD_COUNT} shards=${kb(shards.total)} (maior=${kb(shards.largest)}, produtos por shard=${Math.min(...shardCounts)} a ${Math.max(...shardCounts)}) | descrição: fonte=${count((p) => p.active === 1 && p.detailsSource === "fonte")} genérica=${count((p) => p.active === 1 && p.detailsSource === "genérica")} | linhas=${allLines.length} seções=${active.reduce((n, p) => n + p.details.sections.length, 0)} marca=${count((p) => p.active === 1 && p.details.brand)} | menções restantes a marketplace/prazo=${leftovers}`);
   if (leftovers) {
     console.error("ERRO: descrição limpa ainda contém menção a marketplace ou prazo.");
     process.exit(1);

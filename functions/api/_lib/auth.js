@@ -104,13 +104,14 @@ export async function readSession(secret, token) {
   return claims && Number.isInteger(claims.sub) && Number.isInteger(claims.ver) ? { userId: claims.sub, tokenVersion: claims.ver } : null;
 }
 
-export async function createAdminSession(secret, seconds) {
+export async function createAdminSession(secret, seconds, jti = b64url(crypto.getRandomValues(new Uint8Array(16)))) {
   const now = Math.floor(Date.now() / 1000);
-  return sessionToken((await getKeys(secret)).adminSession, { scope: "admin", iat: now, exp: now + seconds });
+  return sessionToken((await getKeys(secret)).adminSession, { scope: "admin", jti, iat: now, exp: now + seconds });
 }
 
 export async function readAdminSession(secret, token) {
-  return (await signedClaims((await getKeys(secret)).adminSession, token))?.scope === "admin";
+  const claims = await signedClaims((await getKeys(secret)).adminSession, token);
+  return claims?.scope === "admin" && typeof claims.jti === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(claims.jti) ? { jti: claims.jti, exp: claims.exp } : null;
 }
 
 export async function secretMatches(candidate, expected) {

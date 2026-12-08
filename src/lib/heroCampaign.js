@@ -18,7 +18,7 @@ export const VIDEO_GROUPS = [
     "projetor-ultra-hd-para-cinema-em-casa-projecao",
   ],
   [
-    "mini-caixa-de-som-bluetooth-esferica-subwoofer",
+    "suporte-de-mesa-ajustavel-para-celular-e-tablet",
     "luzes-led-rgb-subaquaticas-com-ventosas-magneticas",
     "esfregao-e-escova-rotativa-sem-fio-9-em-1-ferramenta",
   ],

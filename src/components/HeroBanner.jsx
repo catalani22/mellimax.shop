@@ -55,22 +55,22 @@ function VideoSlide({ slide, active, muted, onToggleMute, reduceMotion }) {
         <div aria-hidden="true" className="absolute inset-y-0 left-0 hidden w-3/5 bg-gradient-to-r from-black/80 via-black/50 to-transparent md:block" />
       )}
       <div
-        className={`absolute inset-x-0 bottom-0 p-4 text-white sm:p-6 lg:p-8 ${
+        className={`absolute inset-x-0 bottom-0 px-15 pb-5 pt-3 text-white sm:px-16 sm:pb-6 sm:pt-6 lg:pb-8 lg:pt-8 ${
           split ? "md:inset-y-0 md:flex md:w-[55%] md:flex-col md:justify-center" : ""
         }`}
       >
         {slide.eyebrow && <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amarelo [text-shadow:0_1px_6px_rgba(0,0,0,0.8)] sm:text-xs">{slide.eyebrow}</p>}
-        <h2 className="mt-1 line-clamp-2 text-base font-black leading-tight [text-shadow:0_1px_6px_rgba(0,0,0,0.8)] sm:text-2xl lg:text-3xl">{slide.title}</h2>
+        <h2 className="mt-0.5 line-clamp-2 text-base font-black leading-tight [text-shadow:0_1px_6px_rgba(0,0,0,0.8)] sm:mt-1 sm:text-2xl lg:text-3xl">{slide.title}</h2>
         {slide.pix != null && (
           <p className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 [text-shadow:0_1px_6px_rgba(0,0,0,0.8)] sm:mt-2">
             <span className="text-xl font-black text-amarelo sm:text-3xl">{formatBRL(slide.pix)}</span>
-            <span className="text-xs font-bold sm:text-sm">no Pix ou Cripto (5% OFF)</span>
+            <span className="order-3 w-full text-xs font-bold sm:order-none sm:w-auto sm:text-sm">no Pix ou Cripto (5% OFF)</span>
             <span className="text-xs text-white/70 line-through sm:text-sm">{formatBRL(slide.price)}</span>
           </p>
         )}
         <Link
           to={slide.link}
-          className="mt-3 inline-flex items-center gap-2 rounded-full bg-amarelo px-4 py-2 text-xs font-black text-azul-marinho shadow transition hover:brightness-95 sm:mt-4 sm:px-5 sm:py-2.5 sm:text-sm"
+          className="mt-2 inline-flex items-center gap-2 rounded-full bg-amarelo px-4 py-2 text-xs font-black text-azul-marinho shadow transition hover:brightness-95 sm:mt-4 sm:px-5 sm:py-2.5 sm:text-sm"
         >
           Ver produto
           <span aria-hidden="true">→</span>
@@ -115,7 +115,7 @@ function PromoSlide({ slide, current }) {
     <div className={`relative h-full w-full ${amarelo ? "bg-amarelo text-azul-marinho" : "bg-azul-vibrante text-white"}`}>
       {slide.media && <img src={slide.media} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
       {slide.media && <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />}
-      <div className="relative flex h-full flex-col items-center justify-center gap-2 px-6 text-center sm:gap-3">
+      <div className="relative flex h-full flex-col items-center justify-center gap-2 px-15 text-center sm:gap-3 sm:px-16">
         <h2 className="text-xl font-black drop-shadow sm:text-3xl lg:text-4xl">{slide.title}</h2>
         {slide.text && <p className={`max-w-xl text-sm sm:text-base ${slide.media ? "text-white drop-shadow" : ""}`}>{slide.text}</p>}
         {slide.cta && (
@@ -173,7 +173,7 @@ export default function HeroBanner({ slides: customSlides, products = [] }) {
       onBlur={() => setPaused(false)}
       className="relative bg-azul-marinho"
     >
-      <div className="relative mx-auto aspect-[16/9] w-full max-w-7xl sm:aspect-[2/1] lg:aspect-[2048/688]">
+      <div className="relative mx-auto aspect-[16/9] w-full max-w-7xl max-[359px]:aspect-[4/3] sm:aspect-[2/1] lg:aspect-[2048/688]">
         <div key={current.id} className="absolute inset-0" data-slide={current.id} data-index={index}>
           {current.type === "video" && (
             <VideoSlide slide={current} active={inView && !reduceMotion} muted={muted} onToggleMute={() => setMuted((m) => !m)} reduceMotion={reduceMotion} />
@@ -188,7 +188,7 @@ export default function HeroBanner({ slides: customSlides, products = [] }) {
               type="button"
               onClick={() => go(-1)}
               aria-label="Slide anterior"
-              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/45 p-2 text-2xl leading-none text-white backdrop-blur transition-colors hover:bg-black/70"
+              className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-2xl leading-none text-white backdrop-blur transition-colors hover:bg-black/70"
             >
               ‹
             </button>
@@ -196,7 +196,7 @@ export default function HeroBanner({ slides: customSlides, products = [] }) {
               type="button"
               onClick={() => go(1)}
               aria-label="Próximo slide"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/45 p-2 text-2xl leading-none text-white backdrop-blur transition-colors hover:bg-black/70"
+              className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-2xl leading-none text-white backdrop-blur transition-colors hover:bg-black/70"
             >
               ›
             </button>

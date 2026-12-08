@@ -1,1 +1,1 @@
-export const HERO_VIDEO_VERSION = "df39ae4c";
+export const HERO_VIDEO_VERSION = "5482975f";

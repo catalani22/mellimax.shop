@@ -38,6 +38,10 @@ export const clearCookie = (request) => adminCookie(request, "", 0);
 const throttled = (db, key, limit) => (db ? isThrottled(db, key, LOGIN_WINDOW_MINUTES, limit) : false);
 const record = (db, key) => (db ? recordAttempt(db, key).run() : undefined);
 
+const sessionActive = (db, jti) => db.prepare("SELECT 1 AS active FROM admin_sessions WHERE jti = ? AND revoked_at IS NULL AND expires_at > datetime('now')").bind(jti).first();
+const revokeSession = (db, jti) => db.prepare("UPDATE admin_sessions SET revoked_at = datetime('now') WHERE jti = ? AND revoked_at IS NULL").bind(jti).run();
+const pruneSessions = (db) => db.prepare("DELETE FROM admin_sessions WHERE expires_at <= datetime('now')").run();
+
 export async function requireAdmin(env, request) {
   requireAdminToken(env);
   const bearer = /^Bearer\s+(\S{1,512})$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
@@ -49,8 +53,11 @@ export async function requireAdmin(env, request) {
     throw new ApiError(401, "Acesso restrito.", { "WWW-Authenticate": "Bearer" });
   }
   const current = parseCookies(request.headers.get("cookie"))[ADMIN_COOKIE];
-  if (await readAdminSession(env.AUTH_SECRET, current)) return "cookie";
-  throw new ApiError(401, "Acesso restrito.", current ? { "Set-Cookie": clearCookie(request) } : undefined);
+  const session = current ? await readAdminSession(env.AUTH_SECRET, current) : null;
+  if (!session || !env.DB || !(await sessionActive(env.DB, session.jti))) {
+    throw new ApiError(401, "Acesso restrito.", current ? { "Set-Cookie": clearCookie(request) } : undefined);
+  }
+  return "cookie";
 }
 
 export async function adminLogin(env, request, payload) {
@@ -62,9 +69,23 @@ export async function adminLogin(env, request, payload) {
     await record(env.DB, key);
     throw new ApiError(401, "Chave de acesso incorreta.");
   }
-  if (env.DB) await env.DB.prepare("DELETE FROM auth_attempts WHERE key = ? OR created_at < datetime('now', '-1 day')").bind(key).run();
-  const session = await createAdminSession(env.AUTH_SECRET, ADMIN_SECONDS);
-  return { cookie: sessionCookie(request, session) };
+  if (!env.DB) throw new ApiError(503, "Painel indisponível no momento.");
+  await env.DB.prepare("DELETE FROM auth_attempts WHERE key = ? OR created_at < datetime('now', '-1 day')").bind(key).run();
+  const token = await createAdminSession(env.AUTH_SECRET, ADMIN_SECONDS);
+  const session = await readAdminSession(env.AUTH_SECRET, token);
+  await pruneSessions(env.DB);
+  await env.DB.prepare("INSERT INTO admin_sessions (jti, expires_at) VALUES (?, ?)").bind(session.jti, utcStamp(new Date(session.exp * 1000))).run();
+  return { cookie: sessionCookie(request, token), jti: session.jti };
+}
+
+export async function adminLogout(env, request) {
+  const current = parseCookies(request.headers.get("cookie"))[ADMIN_COOKIE];
+  const session = current ? await readAdminSession(env.AUTH_SECRET, current) : null;
+  if (session && env.DB) {
+    await revokeSession(env.DB, session.jti);
+    await pruneSessions(env.DB);
+  }
+  return clearCookie(request);
 }
 
 export function dayStart(now = new Date()) {

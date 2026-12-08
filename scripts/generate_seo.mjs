@@ -2,11 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { productImage } from "../src/lib/images.js";
+import { SHARD_COUNT, shardFile } from "../src/lib/shards.js";
 import { STORE } from "../src/lib/store.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATA_DIR = path.join(ROOT, "public", "data");
-const DETAILS_DIR = path.join(DATA_DIR, "produtos");
+const SHARDS_DIR = path.join(DATA_DIR, "details");
 const STATIC_LASTMOD = "2026-12-02";
 const MAX_TITLE = 150;
 const MAX_DESCRIPTION = 500;
@@ -32,20 +33,19 @@ const truncate = (value, max) => {
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
-function productDescription(id) {
-  try {
-    const details = readJson(path.join(DETAILS_DIR, `${id}.json`));
-    const parts = [...(details.intro ?? []), ...((details.sections ?? []).flatMap((s) => [s.heading, ...s.items]))];
-    return cleanText(parts.filter(Boolean).join(" "));
-  } catch {
-    return "";
-  }
+const loadDetails = () => Object.assign({}, ...Array.from({ length: SHARD_COUNT }, (_, index) => readJson(path.join(SHARDS_DIR, shardFile(index)))));
+
+function productDescription(details, slug) {
+  const entry = details[slug];
+  if (!entry) return "";
+  const parts = [...(entry.intro ?? []), ...((entry.sections ?? []).flatMap((s) => [s.heading, ...s.items]))];
+  return cleanText(parts.filter(Boolean).join(" "));
 }
 
-function buildFeed(products) {
+function buildFeed(products, details) {
   const items = products.map((p) => {
     const title = truncate(p.title, MAX_TITLE);
-    const description = truncate(productDescription(p.id) || title, MAX_DESCRIPTION);
+    const description = truncate(productDescription(details, p.slug) || title, MAX_DESCRIPTION);
     return [
       "    <item>",
       `      <g:id>${escapeXml(p.sku)}</g:id>`,
@@ -144,7 +144,7 @@ function main() {
 
   const active = catalog.filter((p) => p.active === 1);
   const products = active.filter((p) => p.merchant_eligible === 1 && p.images.length);
-  const feed = buildFeed(products);
+  const feed = buildFeed(products, loadDetails());
   const sitemap = buildSitemap(active, posts);
   const robots = buildRobots();
 

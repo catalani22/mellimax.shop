@@ -1,9 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
+import { shardPath, shardOf } from "../../../src/lib/shards.js";
 
 export const title = "Páginas públicas";
 const ROOT = path.resolve(new URL("../../..", import.meta.url).pathname);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const shardRequests = (page) => page.requests.map((request) => new URL(request.url).pathname).filter((pathname) => pathname.startsWith("/data/details/"));
+const detailsOf = (product) => JSON.parse(fs.readFileSync(path.join(ROOT, "public", "data", "details", path.basename(shardPath(product.slug))), "utf8"))[product.slug];
+const firstParagraph = "document.querySelector('#descricao')?.parentElement.querySelector('p')?.textContent.trim() ?? ''";
+const visit = (page, slug) => page.evaluate(`(() => { history.pushState({}, '', ${JSON.stringify(`/produto/${slug}`)}); window.dispatchEvent(new PopStateEvent('popstate')); return true; })()`);
 
 export default async function run({ newPage, check, shots }) {
   const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
@@ -79,6 +84,30 @@ export default async function run({ newPage, check, shots }) {
   await page.waitFor(`document.querySelector('${counter}')?.textContent.trim() !== ${JSON.stringify(second)}`, { label: "foto pela seta do teclado" });
   check("PDP: setas e teclado trocam a foto", /^1\s*\//.test(first) && /^2\s*\//.test(second), `${first} → ${second}`);
   check("PDP: zero .mp4 antes de ativar o vídeo", page.hits(/\.mp4/) === 0);
+
+  const shardProduct = catalog.find((item) => item.slug !== product.slug && shardOf(item.slug) === shardOf(product.slug) && detailsOf(item).intro[0] !== detailsOf(product).intro[0]);
+  const otherProduct = catalog.find((item) => shardOf(item.slug) !== shardOf(product.slug));
+  const open = (item) => page.waitFor(`document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(item.title)} && (${firstParagraph}) === ${JSON.stringify(detailsOf(item).intro[0])}`, { label: `descrição de ${item.slug.slice(0, 30)}` });
+  await open(product);
+  const shardState = await page.evaluate(`({ text: ${firstParagraph}, paragraphs: document.querySelector('#descricao')?.parentElement.querySelectorAll('p').length })`);
+  check(
+    "PDP: descrição chega pelo shard do produto, sem chamada de API e sem JSON individual",
+    shardRequests(page).length === 1 && shardRequests(page)[0] === shardPath(product.slug) && page.hits(/\/data\/produtos\//) === 0 && page.apiCalls().length === 0 && shardState.paragraphs > 0 && shardState.text === detailsOf(product).intro[0],
+    `${shardRequests(page).join(",")} | ${shardState.text.slice(0, 60)}`,
+  );
+  await visit(page, shardProduct.slug);
+  await open(shardProduct);
+  const shared = shardRequests(page).length;
+  await visit(page, otherProduct.slug);
+  await open(otherProduct);
+  const other = shardRequests(page).length;
+  await visit(page, shardProduct.slug);
+  await open(shardProduct);
+  check(
+    "PDP: shard fica em memória e a descrição nunca atrasa ao trocar de produto",
+    shared === 1 && other === 2 && shardRequests(page).length === 2 && shardRequests(page)[1] === shardPath(otherProduct.slug) && page.apiCalls().length === 0,
+    `${shared} → ${other} → ${shardRequests(page).length} | ${shardRequests(page).join(",")}`,
+  );
 
   await page.click('a[href="/minha-conta"]');
   await page.waitFor("location.pathname === '/minha-conta' && !!document.querySelector('[role=\"tab\"]')", { label: "página da conta" });

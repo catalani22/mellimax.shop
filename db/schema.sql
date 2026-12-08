@@ -17,7 +17,16 @@ CREATE TABLE IF NOT EXISTS products (
   active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
   merchant_eligible INTEGER NOT NULL DEFAULT 1 CHECK (merchant_eligible IN (0, 1)),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  unit_cost_brl REAL NOT NULL DEFAULT 0,
+  shipping_cost_brl REAL NOT NULL DEFAULT 0,
+  import_tax_brl REAL NOT NULL DEFAULT 0,
+  total_landed_cost_brl REAL NOT NULL DEFAULT 0,
+  orders_count INTEGER NOT NULL DEFAULT 0,
+  product_rating REAL NOT NULL DEFAULT 0,
+  supplier_rating REAL NOT NULL DEFAULT 0,
+  free_shipping_verified INTEGER NOT NULL DEFAULT 0,
+  variant_sku TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_products_active_category ON products(active, category);
@@ -206,3 +215,12 @@ CREATE TABLE IF NOT EXISTS auth_attempts (
 
 CREATE INDEX IF NOT EXISTS idx_auth_attempts_key ON auth_attempts(key, created_at);
 CREATE INDEX IF NOT EXISTS idx_auth_attempts_created ON auth_attempts(created_at);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  jti TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL,
+  revoked_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires ON admin_sessions(expires_at);

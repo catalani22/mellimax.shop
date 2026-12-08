@@ -1,7 +1,7 @@
 # Plano Completo de Execução — Sprints Restantes (`mellimax.shop`)
 
 - **Repositório:** `https://github.com/catalani22/mellimax.shop` (branch `main`)
-- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6, 7, 8, 11 e 12 no ar, com o banco D1 remoto ativo desde 05/12; 3.112 produtos ativos, 3.087 no `merchant-feed.xml`, 3.120 URLs no `sitemap.xml`; 89 testes no Node e 321 checagens headless verdes
+- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6, 7, 8, 11, 12 e 13 (motor e sharding) no ar, com o banco D1 remoto ativo desde 05/12; 3.112 produtos ativos, 3.087 no `merchant-feed.xml`, 3.120 URLs no `sitemap.xml`; 107 testes no Node e 329 checagens headless verdes
 - **Stack:** Vite `6.4.6` + React `19.3.1` + Tailwind `4.3.5` + `react-router-dom` `7.18.7` + Cloudflare Pages + Pages Functions + D1 (`DB`) + R2 (`MEDIA`)
 - **Executor:** OpenCode (`GLM 5.4 Coding Plan`) em micro-sessões curtas (2.000 tokens de saída por sessão, sempre rodando `/compact` antes de cada nova fatia)
 
@@ -249,7 +249,8 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 | 10 | Adiada pelo dono até o CNPJ PJ sair | — | Falta a abertura de chamado pelo cliente |
 | 11 | Concluída; `/painel-mx` ativo, com `ADMIN_SECRET_TOKEN` cadastrada em 07/12 | commit "feat: painel admin protegido, despacho deterministico e ajustes vitrine (fatia 11)" | Antecipada antes das Fatias 9 e 10 |
 | 12 | Concluída; mídia no R2 no ar e Mega Banner sem hotlink do AliExpress | commit "feat: r2 media, videos proprios mega banner, seo e quarentena bluray (fatia 12)" | Entraram no mesmo commit a quarentena do leitor de Blu-ray e o JSON-LD do Search Console |
-| 13 a 15 | Não iniciada | — | — |
+| 13 | Concluída no motor; a base China ainda não foi importada porque o arquivo não existe | commit "feat: sharding 64 shards, catalogo 2.0 cn e polimentos banner/admin (fatia 13)" | Sharding de 64 shards, Catálogo 2.0 com portões para a base CN, "Sair" do painel revogando a sessão no D1, slot w1-1 trocado e setas do Mega Banner no celular. Entram com a Fatia 14 os ~3.000 itens CN |
+| 14 e 15 | Não iniciada | — | — |
 
 ### Itens que dependem do dono
 
@@ -266,7 +267,12 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 - [ ] Escolher o provedor de e-mail transacional: sem ele não há recuperação de senha nem confirmação de e-mail no cadastro.
 - [ ] Confirmar o texto jurídico de `/trocas`.
 - [x] Cadastrar `ADMIN_SECRET_TOKEN` (32 caracteres ou mais, tipo Secret) nas variáveis do projeto Pages, em produção e preview, para liberar o `/painel-mx`. Feito em 07/12, com autorização do dono: chave de 64 caracteres gravada com `wrangler pages secret put`, sem tocar em `AUTH_SECRET` nem no binding `DB`, com cópia em `/home/netuno/.config/mellimax-shop/prod.env`.
-- [ ] Vídeo da mini caixa de som (semana 2, slide 2): o vídeo do fornecedor mostra caixas com o logo do AliExpress o tempo todo. Decidir se o produto troca de slot ou se fica como está.
+- [x] Vídeo da mini caixa de som (semana 2, slide 2): decidido em 08/12 trocar o produto. O slot `w1-1` agora é o Suporte de Mesa Ajustável para Celular e Tablet (R$ 79,90), com vídeo do fornecedor em paisagem e sem logo; o clipe novo está no R2.
+- [x] Sobreposição do título de duas linhas com as setas do Mega Banner no celular: corrigida em 08/12 com folga lateral para os textos.
+- [x] "Sair" do painel passa a revogar a sessão no servidor (tabela `admin_sessions`), desde 08/12.
+- [ ] Entrar de novo no painel depois do deploy de 08/12: as sessões abertas antes da revogação no servidor deixam de valer.
+- [ ] Arquivo da base China (Fatia 13): o import já lê o opcional `aliexpress_cn_catalog.json` na pasta de origem e aplica os portões (pedidos, nota, custo landed até R$ 350, quarentena e deduplicação), mas o arquivo ainda não foi entregue, então nenhum item CN entrou.
+- [ ] `catalog.json` está em 2,07 MB e o import recusa a partir de 4 MB (uns 6.200 produtos). Para chegar a 10 mil com folga, falta tirar as fotos 2 a 4 do catálogo e levá-las para o shard; decidir se entra na Fatia 14.
 - [ ] Conferir no Google Search Console, depois da nova indexação, se sumiram os avisos de `brand`, `mpn`, `shippingDetails.deliveryTime.handlingTime` e `hasMerchantReturnPolicy`. Os avisos de `review` e `aggregateRating` continuam, porque a loja não tem avaliações próprias.
 - [ ] Contas/credenciais para as Fatias 9, 10, 14 e 15: Mercado Pago e NOWPayments (adiadas até o CNPJ sair) e Google Merchant Center.
 - [ ] Localização da base de produtos China (Fatia 13) e das chaves do Groq (Fatia 14).
@@ -296,6 +302,14 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 6. Quarentena imediata do SKU `AE-0657-1005012056195540` (leitor de Blu-ray externo) e de qualquer duplicado: fora do catálogo, da vitrine, do feed e do sitemap, e inativo no D1 remoto, sem apagar pedidos.
 7. JSON-LD com `handlingTime` de 0 a 1 dia, devolução de 7 dias (art. 49 do CDC, FreeReturn, Brasil), `brand` "MeLLi Max Shop" e `mpn`; nenhum `review` ou `aggregateRating` inventado. `robots.txt` bloqueando `/minha-conta`, `/checkout`, `/pedido/` e `/painel-mx`.
 8. R2 habilitado na conta pelo dono depois do erro 10042; bucket, binding `MEDIA` e vídeos do Mega Banner próprios, sem hotlink do AliExpress.
+
+### Decisões do dono em 08/12 (implementadas na Fatia 13)
+
+1. Trocar o produto do slot `w1-1` (mini caixa de som com caixas do AliExpress no vídeo) por outro ativo com vídeo limpo e reenviar esse slot ao R2.
+2. Corrigir a sobreposição do título de duas linhas com as setas do Mega Banner no celular.
+3. Revogar a sessão do painel no D1 ao clicar em "Sair".
+4. Preparar a loja para até 10.000 produtos, incluindo a futura base China (Selo Vermelho, prazo de 12 a 22 dias úteis, "Tributos inclusos"): 64 shards estáticos no lugar dos JSONs individuais, com o build bem abaixo de 200 arquivos, e o Catálogo 2.0 no import, com custo decomposto e portões para itens CN (pedidos >= 500, nota >= 4,7, custo landed até R$ 350, preço de 3× com piso de R$ 79,90, quarentena e deduplicação), mantendo intactos os 3.112 produtos atuais.
+5. Escolhas do executor dentro dessas decisões: shards repartidos pelo hash do slug (estável mesmo se a ordem da base mudar); item CN recusado por um portão não entra no catálogo, só é contado no log do import; abaixo de 360 px de largura o banner passa a 4:3 para o texto caber; no celular o preço e o preço antigo ficam na primeira linha e "no Pix ou Cripto (5% OFF)" na segunda.
 
 ### Registro de execução
 
@@ -348,3 +362,12 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
   - Mídia: `functions/media/[[path]].js` com `206 Partial Content`, cache imutável e cache de borda; `scripts/prepare_hero_videos.mjs` (`npm run hero:videos`) baixa, corta até 20 s, codifica em 720p e envia ao R2; `heroCampaign.js` aponta para `/media/hero/...` com a versão de `src/lib/heroVideos.js`.
   - SEO: JSON-LD em `src/lib/structuredData.js` com `brand`, `mpn`, `handlingTime` e `hasMerchantReturnPolicy`; o `robots.txt` passou a sair do `generate_seo.mjs` com as cinco regras (antes o gerador escrevia `Disallow: /admin` e sobrescrevia o arquivo a cada `catalog:import`).
   - Testes: 89 no Node (18 novos: 10 de mídia, 8 de catálogo, JSON-LD e Mega Banner) e 321 checagens no Chrome headless (44 novas na suíte `midia`, em desktop e celular).
+- **08/12/2026 — Polimentos da Fatia 12, sharding de 64 shards e Catálogo 2.0 (Fatia 13)** (commit "feat: sharding 64 shards, catalogo 2.0 cn e polimentos banner/admin (fatia 13)"):
+  - Sharding: os 3.112 JSONs de `public/data/produtos/` viraram 64 shards em `public/data/details/`, repartidos pelo hash do slug (`src/lib/shards.js`, FNV-1a com mistura final). O build passou de 3.142 para 94 arquivos estáticos. `src/lib/detailsStore.js` guarda os shards em memória: um download por shard, reaproveitado entre produtos do mesmo shard e na navegação sem recarregar a página. Conferido item a item: `catalog.json`, `categories.json`, `sitemap.xml`, `merchant-feed.xml` e as 3.112 descrições ficaram idênticos aos de antes.
+  - Catálogo 2.0: `import_catalog.mjs` lê o arquivo opcional `aliexpress_cn_catalog.json` (`CATALOG_CN_FILES` para outro nome), com custo decomposto e portões em `CN_RULES`: `orders_count >= 500`, `product_rating >= 4,7`, custo landed de até R$ 350,00, preço de 3× com piso de R$ 79,90, quarentena e deduplicação por `item_id` e título normalizado. Item recusado não entra e é contado no log. A base atual não mudou: `import_tax_brl = 0` e `total_landed_cost_brl = cost_brl` nos 3.363 itens. Custo, nota e pedidos nunca vão para `catalog.json` nem para os shards.
+  - Banco: `db/migrations/0006_catalogo_2.sql` (nove colunas em `products` e preenchimento com `cost_brl`) e `db/migrations/0007_admin_sessions.sql`, aplicadas no D1 local e no remoto antes do deploy, com um export de segurança guardado fora do repositório. Schema e dados remotos conferidos depois: 3.363 produtos no padrão da base atual e a tabela `admin_sessions` vazia.
+  - Painel: cada login grava uma linha em `admin_sessions` e o cookie leva o identificador `jti`; o middleware só aceita cookie com linha ativa e não revogada; `POST /logout` grava `revoked_at`. Sessões abertas antes do deploy deixam de valer, então é preciso entrar no painel de novo. `Authorization: Bearer` não é sessão e não muda.
+  - Mega Banner: os textos têm folga lateral de 60 px (64 px a partir de 640 px) das setas, que passaram a ter 40×40 px; no celular o preço e o preço antigo ficam na primeira linha e "no Pix ou Cripto (5% OFF)" na segunda; abaixo de 360 px o banner passa a 4:3. Medido de 320 a 1366 px sem sobreposição entre texto, setas, botão de som e indicadores.
+  - Slot `w1-1`: a mini caixa de som (caixas com o logo do AliExpress no vídeo) saiu do banner; entrou o Suporte de Mesa Ajustável para Celular e Tablet (R$ 79,90), com vídeo do fornecedor em paisagem e sem logo, escolhido depois de revisar 46 vídeos de 234 candidatos. Clipe de 20 s, 720p, 2,00 MB, no R2 e conferido por hash; a versão dos vídeos passou a `5482975f`.
+  - Testes: 107 no Node (18 novos: 6 de shards, 6 do Catálogo 2.0, 5 da revogação de sessão e 1 do slot do banner) e 329 checagens no Chrome headless (8 novas: descrição por shard na página do produto, geometria do banner em desktop e celular, sair revogando o cookie em desktop e celular), em uma rodada só, todos verdes.
+  - Limitações: nenhum item CN entrou, porque o arquivo da base ainda não foi entregue; `catalog.json` segue em 2,07 MB e o import recusa a partir de 4 MB (uns 6.200 produtos); `npm run hero:videos --only=<slot>` sem o `--` repassa a opção para o npm e o script reenvia os nove clipes (aconteceu nesta sessão, sem alterar os outros oito).

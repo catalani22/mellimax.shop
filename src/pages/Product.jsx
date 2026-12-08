@@ -171,7 +171,7 @@ export default function Product() {
   const { status, products = [], retry } = useCatalog();
   const product = products.find((p) => p.slug === slug);
   const productId = product?.id ?? 0;
-  const { status: detailsStatus, details } = useProductDetails(productId);
+  const { status: detailsStatus, details } = useProductDetails(product?.slug ?? "");
   const [authOpen, setAuthOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const shareAfterLogin = useRef(false);

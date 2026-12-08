@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { itemQuarantined } from "../../scripts/import_catalog.mjs";
 import { HERO_VIDEO_VERSION } from "../../src/lib/heroVideos.js";
-import { buildSlides, heroVideo, videoSlides, weekGroup } from "../../src/lib/heroCampaign.js";
+import { VIDEO_GROUPS, buildSlides, heroVideo, videoSlides, weekGroup } from "../../src/lib/heroCampaign.js";
 import { RETURN_DAYS, RETURN_POLICY, productJsonLd } from "../../src/lib/structuredData.js";
 import { STORE } from "../../src/lib/store.js";
 
@@ -32,13 +32,14 @@ test("quarentena: catálogo, feed e sitemap publicados não contêm leitor de Bl
   const blocked = catalog.filter((product) => itemQuarantined(product.sku, "", product.title) || (BLURAY.test(product.title) && /leitor|gravador|reprodutor|drive|writer|burner|player/i.test(product.title)));
   assert.deepEqual(blocked.map((product) => product.sku), []);
   assert.equal(catalog.some((product) => product.sku.includes("1005012056195540")), false);
-  assert.equal(fs.existsSync(new URL("../../public/data/produtos/653.json", import.meta.url)), false);
-  assert.equal(fs.existsSync(new URL("../../public/data/produtos/3222.json", import.meta.url)), false);
+  const shards = fs.readdirSync(new URL("../../public/data/details", import.meta.url)).map((file) => JSON.parse(read(`public/data/details/${file}`)));
+  assert.equal(shards.some((entries) => Object.keys(entries).some((slug) => BLURAY.test(slug) && /leitor|gravador|reprodutor|drive|writer|burner|player/i.test(slug))), false);
   for (const file of ["public/sitemap.xml", "public/merchant-feed.xml"]) {
     assert.equal(BLURAY.test(read(file)), false, file);
   }
   assert.ok(catalog.length >= 3000);
   assert.ok(catalog.every((product) => product.active === 1 && product.images.length > 0));
+  assert.ok(catalog.every((product) => product.origin_badge === "BR"));
 });
 
 test("robots.txt: bloqueia painel, conta, checkout, pedido e api", () => {
@@ -123,4 +124,22 @@ test("Mega Banner: cada grupo usa o vídeo próprio em /media/hero com a versão
     assert.equal(all.every((slide) => slide.type !== "video" || slide.src.startsWith("/media/hero/")), true);
   }
   assert.deepEqual(videoSlides(catalog.slice(0, 5), new Date()), []);
+});
+
+test("Mega Banner: o slot w1-1 agora é o suporte de mesa, com vídeo próprio e sem caixa do fornecedor", () => {
+  const slug = "suporte-de-mesa-ajustavel-para-celular-e-tablet";
+  const product = catalog.find((item) => item.slug === slug);
+  assert.equal(VIDEO_GROUPS[1][0], slug);
+  assert.equal(VIDEO_GROUPS.flat().includes("mini-caixa-de-som-bluetooth-esferica-subwoofer"), false);
+  assert.equal(new Set(VIDEO_GROUPS.flat()).size, 9);
+  let date = new Date();
+  while (weekGroup(date) !== 1) date = new Date(date.getTime() + 86400000);
+  const slide = videoSlides(catalog, date)[0];
+  assert.equal(slide.id, slug);
+  assert.equal(slide.src, `/media/hero/w1-1.mp4?v=${HERO_VIDEO_VERSION}`);
+  assert.equal(slide.title, product.title);
+  assert.equal(slide.link, `/produto/${slug}`);
+  assert.equal(slide.pix, product.pix_price_brl);
+  assert.equal(slide.price, product.price_brl);
+  for (const entry of VIDEO_GROUPS.flat()) assert.ok(catalog.find((item) => item.slug === entry)?.video_url, entry);
 });

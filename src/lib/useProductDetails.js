@@ -1,29 +1,20 @@
 import { useEffect, useState } from "react";
+import { hasDetails, loadDetails, snapshotDetails } from "./detailsStore";
 
-const cache = new Map();
-
-export function useProductDetails(id) {
-  const [state, setState] = useState(() => (cache.has(id) ? { status: "ready", details: cache.get(id) } : { status: "loading" }));
+export function useProductDetails(slug) {
+  const [state, setState] = useState(() => snapshotDetails(slug));
 
   useEffect(() => {
-    if (id == null || cache.has(id)) return;
+    if (!slug || hasDetails(slug)) return;
     let alive = true;
-    fetch(`/data/produtos/${id}.json`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Falha ao carregar a descrição.");
-        return res.json();
-      })
-      .then(
-        (details) => {
-          cache.set(id, details);
-          if (alive) setState({ status: "ready", details });
-        },
-        () => alive && setState({ status: "error" }),
-      );
+    loadDetails(slug).then(
+      (details) => alive && setState(details ? { slug, status: "ready", details } : { slug, status: "error" }),
+      () => alive && setState({ slug, status: "error" }),
+    );
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [slug]);
 
-  return state;
+  return slug && state.slug === slug ? state : snapshotDetails(slug);
 }

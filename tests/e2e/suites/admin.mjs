@@ -283,10 +283,18 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
     closedText.slice(0, 200),
   );
 
+  const { cookies } = await page.send("Network.getCookies", { urls: [`${base}/api/admin/kpis`] });
+  const sessionCookie = cookies.find((item) => item.name === "mx_admin");
   await page.click("#admin-logout");
   await page.waitFor("!!document.querySelector('#admin-token')", { label: "tela de login depois de sair" });
   const afterLogout = await page.evaluate("fetch('/api/admin/kpis').then((response) => response.status)");
   check("painel: Sair encerra a sessão admin", afterLogout === 401, afterLogout);
+  const replay = sessionCookie ? await fetch(`${base}/api/admin/kpis`, { headers: { Cookie: `mx_admin=${sessionCookie.value}` } }) : null;
+  check(
+    "painel: depois de sair, o cookie da sessão antiga é recusado pelo servidor e a chave de API segue valendo",
+    Boolean(sessionCookie?.httpOnly) && replay?.status === 401 && (await api(base, "/kpis", adminToken)).status === 200,
+    `${replay?.status} httpOnly=${sessionCookie?.httpOnly}`,
+  );
 
   const mobile = await newPage({ mobile: true });
   await mobile.goto("/painel-mx");

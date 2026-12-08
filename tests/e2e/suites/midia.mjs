@@ -3,6 +3,7 @@ import path from "node:path";
 import { HERO_VIDEO_VERSION } from "../../../src/lib/heroVideos.js";
 import { VIDEO_GROUPS, heroVideo, weekGroup } from "../../../src/lib/heroCampaign.js";
 import { RETURN_DAYS } from "../../../src/lib/structuredData.js";
+import { shardFile, shardOf } from "../../../src/lib/shards.js";
 
 export const title = "Mídia R2, Mega Banner, SEO e quarentena";
 
@@ -14,6 +15,43 @@ const NEXT = '[aria-label="Próximo slide"]';
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const bytesOf = (buffer) => new Uint8Array(buffer);
 const HANDLING = JSON.stringify({ "@type": "QuantitativeValue", minValue: 0, maxValue: 1, unitCode: "DAY" });
+const detailsOf = (product) => JSON.parse(fs.readFileSync(path.join(ROOT, "public", "data", "details", shardFile(shardOf(product.slug))), "utf8"))[product.slug];
+const adminCookieOf = async (page, base) => {
+  const { cookies } = await page.send("Network.getCookies", { urls: [`${base}/api/admin/kpis`] });
+  const cookie = cookies.find((item) => item.name === "mx_admin");
+  return cookie ? `mx_admin=${cookie.value}` : "";
+};
+
+const GEOMETRY = `(() => {
+  const slide = document.querySelector('[data-slide]');
+  const extent = (el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rects = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+    return rects.length ? { left: Math.min(...rects.map((rect) => rect.left)), right: Math.max(...rects.map((rect) => rect.right)), top: Math.min(...rects.map((rect) => rect.top)), bottom: Math.max(...rects.map((rect) => rect.bottom)) } : null;
+  };
+  const items = [...slide.querySelectorAll('h2, p, a')].map((el) => ({ el, box: el.tagName === 'A' ? el.getBoundingClientRect() : extent(el) })).filter((item) => item.box);
+  const controls = [...document.querySelectorAll('button[aria-label="Slide anterior"], button[aria-label="Próximo slide"], button[aria-label="Ativar som"], button[aria-label="Desativar som"], [aria-label="Escolher slide"]')].map((el) => [el.getAttribute('aria-label'), el.getBoundingClientRect()]);
+  const hits = [];
+  for (const { el, box } of items) {
+    for (const [label, control] of controls) {
+      const overlapX = Math.min(box.right, control.right) - Math.max(box.left, control.left);
+      const overlapY = Math.min(box.bottom, control.bottom) - Math.max(box.top, control.top);
+      if (overlapX > 0.5 && overlapY > 0.5) hits.push(el.tagName + ' ' + el.textContent.trim().slice(0, 18) + ' × ' + label);
+    }
+  }
+  const previous = document.querySelector('button[aria-label="Slide anterior"]').getBoundingClientRect();
+  const banner = document.querySelector('[aria-roledescription="carrossel"] > div').getBoundingClientRect();
+  const title = items.find((item) => item.el.tagName === 'H2');
+  return {
+    id: slide.dataset.slide,
+    hits,
+    textItems: items.length,
+    gutter: title ? Math.round(title.box.left - previous.right) : null,
+    inside: items.every(({ box }) => box.left >= banner.left && box.right <= banner.right && box.top >= banner.top && box.bottom <= banner.bottom + 0.5),
+    overflow: document.documentElement.scrollWidth - window.innerWidth
+  };
+})()`;
 
 const bannerVideo = `(() => {
   const video = document.querySelector('[data-slide] video');
@@ -53,6 +91,18 @@ async function walkBanner(page) {
     if (state?.src.startsWith("/media/hero/")) seen.set(state.index, state);
   }
   return [...seen.entries()].sort((a, b) => a[0] - b[0]).map(([, state]) => state);
+}
+
+async function auditBanner(page) {
+  const states = [];
+  for (let index = 1; index < 5; index++) {
+    await page.click(`[aria-label="Ir para o slide ${index + 1}"]`);
+    await page.waitFor(`document.querySelector('[data-slide]')?.dataset.index === '${index}'`, { label: `slide ${index}` });
+    if (index < 4) await page.waitFor("(() => { const video = document.querySelector('[data-slide] video'); return !!video && video.readyState >= 1 && video.videoWidth > 0; })()", { label: "vídeo com dimensões", timeout: 20000 });
+    await pause(300);
+    states.push(await page.evaluate(GEOMETRY));
+  }
+  return states;
 }
 
 const auditJsonLd = (data, product) => {
@@ -160,8 +210,19 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   await page.click(NEXT);
   await page.waitFor("document.querySelector('[data-slide]')?.dataset.slide === 'capa'", { label: "slide da capa" });
   check("banner desktop: depois dos vídeos vêm a promo e a capa", true);
+  const geometry = await auditBanner(page);
+  check(
+    "banner desktop: nos 4 slides com texto, nada fica atrás das setas, do botão de som ou dos indicadores",
+    geometry.length === 4 && geometry.every((state) => state.hits.length === 0 && state.textItems >= 3),
+    JSON.stringify(geometry.filter((state) => state.hits.length).map((state) => [state.id, state.hits])),
+  );
+  check(
+    "banner desktop: título começa depois da seta anterior e o conteúdo fica dentro do banner",
+    geometry.every((state) => state.gutter >= 8 && state.inside && state.overflow <= 0),
+    JSON.stringify(geometry.map((state) => [state.id, state.gutter, state.inside, state.overflow])),
+  );
 
-  const product = catalog.find((item) => item.origin_badge === "BR" && !JSON.parse(fs.readFileSync(path.join(ROOT, "public", "data", "produtos", `${item.id}.json`), "utf8")).brand);
+  const product = catalog.find((item) => item.origin_badge === "BR" && !detailsOf(item).brand);
   await page.goto(`/produto/${product.slug}`);
   await page.waitFor("!!document.querySelector('#add-to-cart') && !!document.querySelector('script[type=\"application/ld+json\"]')", { label: "JSON-LD da página do produto" });
   const data = await page.evaluate(jsonLd);
@@ -190,6 +251,17 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   check("banner mobile: Mega Banner usa os vídeos próprios e decodifica", phoneVisited.length === 3 && phoneVisited.every((state) => state.src === heroVideo(group, state.index) && state.ready >= 2 && state.width > 0), JSON.stringify(phoneVisited.map((state) => [state.index, state.src, state.ready])));
   check("banner mobile: sem rolagem horizontal e sem vídeo externo", phoneVisited.every((state) => state.overflow <= 0 && state.external.length === 0), JSON.stringify(phoneVisited.map((state) => state.overflow)));
   await shots(mobile, "12-banner-video-mobile");
+  const phoneGeometry = await auditBanner(mobile);
+  check(
+    "banner mobile: nos 4 slides com texto, o título de duas linhas não fica atrás das setas, do botão de som ou dos indicadores",
+    phoneGeometry.length === 4 && phoneGeometry.every((state) => state.hits.length === 0 && state.textItems >= 3 && state.overflow <= 0),
+    JSON.stringify(phoneGeometry.filter((state) => state.hits.length).map((state) => [state.id, state.hits])),
+  );
+  check(
+    "banner mobile: texto começa depois da seta anterior e termina antes da próxima",
+    phoneGeometry.every((state) => state.gutter >= 8 && state.inside),
+    JSON.stringify(phoneGeometry.map((state) => [state.id, state.gutter, state.inside])),
+  );
 
   await mobile.goto(`/produto/${product.slug}`);
   await mobile.waitFor("!!document.querySelector('#add-to-cart') && !!document.querySelector('script[type=\"application/ld+json\"]')", { label: "JSON-LD mobile" });
@@ -203,8 +275,16 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   await mobile.waitFor("document.querySelectorAll('[data-kpi]').length >= 4", { label: "KPIs do painel" });
   check("/painel-mx mobile: login com a chave abre os KPIs sem rolagem horizontal", (await mobile.evaluate("document.querySelectorAll('[data-kpi]').length")) >= 4 && (await mobile.evaluate("document.documentElement.scrollWidth - window.innerWidth")) <= 0);
   await shots(mobile, "12-painel-mobile");
+  const mobileCookie = await adminCookieOf(mobile, base);
   await mobile.click("#admin-logout");
   await mobile.waitFor("!!document.querySelector('#admin-token')", { label: "logout" });
   check("/painel-mx mobile: sair volta para o login", (await mobile.value("#admin-token")) === "");
+  const replayMobile = await fetch(`${base}/api/admin/kpis`, { headers: { Cookie: mobileCookie } });
+  const browserStatus = await mobile.evaluate("fetch('/api/admin/kpis').then((response) => response.status)");
+  check(
+    "painel mobile: depois de sair, o cookie antigo é recusado pelo servidor e some do navegador",
+    /^mx_admin=\S+\.\S+\.\S+$/.test(mobileCookie) && replayMobile.status === 401 && browserStatus === 401 && (await adminCookieOf(mobile, base)) === "",
+    `cookie=${mobileCookie.length} replay=${replayMobile.status} navegador=${browserStatus}`,
+  );
   check("páginas públicas: nenhuma chamada /api/admin", page.apiCalls().every((call) => !call.includes("/api/admin/")), page.apiCalls().join(","));
 }
