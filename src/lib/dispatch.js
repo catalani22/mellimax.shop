@@ -43,4 +43,83 @@ export function readyToShip(order, checks, form) {
 
 export const originLabel = (origin) => (origin === "CN" ? "China (importação)" : origin === "BR" ? "Brasil" : "Não informada");
 
+export const EXTENSION_FLAG = "mellimaxDispatch";
+export const EXTENSION_READY_EVENT = "mellimax:extension-ready";
+export const DISPATCH_EVENT = "mellimax:dispatch";
+export const DISPATCH_RESULT_EVENT = "mellimax:dispatch-saved";
+
+export function dispatchData(order) {
+  const shipping = order?.customer ?? {};
+  const complement = text(shipping.complement);
+  return {
+    orderId: order?.id,
+    name: text(shipping.fullName),
+    cpf: onlyDigits(shipping.cpf),
+    phone: onlyDigits(shipping.phone),
+    cep: onlyDigits(shipping.cep),
+    street: text(shipping.street),
+    number: text(shipping.number),
+    complement: complement === NO_COMPLEMENT ? "" : complement,
+    neighborhood: text(shipping.neighborhood),
+    city: text(shipping.city),
+    state: text(shipping.state).toUpperCase(),
+    items: (order?.items ?? []).map((item) => ({ sku: item.sku, qty: item.qty, title: item.title, supplierUrl: item.supplierUrl ?? "" })),
+  };
+}
+
+export function dispatchAttributes(order) {
+  const data = dispatchData(order);
+  return {
+    "data-dispatch-order": String(data.orderId ?? ""),
+    "data-dispatch-name": data.name,
+    "data-dispatch-cpf": data.cpf,
+    "data-dispatch-phone": data.phone,
+    "data-dispatch-cep": data.cep,
+    "data-dispatch-street": data.street,
+    "data-dispatch-number": data.number,
+    "data-dispatch-complement": data.complement,
+    "data-dispatch-neighborhood": data.neighborhood,
+    "data-dispatch-city": data.city,
+    "data-dispatch-state": data.state,
+  };
+}
+
+export const hasDispatchExtension = () => typeof document === "object" && document.documentElement?.dataset?.[EXTENSION_FLAG] === "1";
+
+export function sendOrderToExtension(payload) {
+  if (!hasDispatchExtension()) return false;
+  document.dispatchEvent(new CustomEvent(DISPATCH_EVENT, { detail: JSON.stringify(payload) }));
+  return true;
+}
+
+export function onDispatchResult(handler) {
+  const listener = (event) => {
+    let result = null;
+    try {
+      result = JSON.parse(String(event.detail ?? ""));
+    } catch {
+      result = null;
+    }
+    if (result) handler(result);
+  };
+  document.addEventListener(DISPATCH_RESULT_EVENT, listener);
+  return () => document.removeEventListener(DISPATCH_RESULT_EVENT, listener);
+}
+
+export function sendDispatchToExtension(payload, { timeout = 2500 } = {}) {
+  if (!hasDispatchExtension()) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      off();
+      resolve(null);
+    }, timeout);
+    const off = onDispatchResult((result) => {
+      clearTimeout(timer);
+      off();
+      resolve(result);
+    });
+    sendOrderToExtension(payload);
+  });
+}
+
 export const CARRIERS = ["J&T Express", "Correios", "Cainiao", "Shopee Xpress", "DHL", "FedEx", "UPS", "Flash Express", "Anjun"];

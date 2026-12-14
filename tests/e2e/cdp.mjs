@@ -26,7 +26,20 @@ export function connect(url) {
     const send = (method, params = {}, sessionId) =>
       new Promise((res, rej) => {
         const id = ++nextId;
-        pending.set(id, { res, rej });
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          rej(new Error(`CDP sem resposta em 60 s: ${method}`));
+        }, 60000);
+        pending.set(id, {
+          res: (value) => {
+            clearTimeout(timer);
+            res(value);
+          },
+          rej: (error) => {
+            clearTimeout(timer);
+            rej(error);
+          },
+        });
         ws.send(JSON.stringify({ id, method, params, sessionId }));
       });
     const on = (method, fn) => {
@@ -92,11 +105,82 @@ export async function launchChrome({ port = 9333 } = {}) {
   };
 }
 
-export async function newPage(browser, { base, mobile = false, permissions = [] } = {}) {
+export async function launchChromeWithExtension({ port = 9333, extensionPath, extraArgs = [] } = {}) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "mm-chrome-ext-"));
+  const child = spawn(
+    findChrome(),
+    [
+      "--headless=new",
+      `--remote-debugging-port=${port}`,
+      "--remote-debugging-pipe",
+      "--enable-unsafe-extension-debugging",
+      `--user-data-dir=${profile}`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-gpu",
+      "--hide-scrollbars",
+      "--mute-audio",
+      "--window-size=1366,900",
+      ...extraArgs,
+      "about:blank",
+    ],
+    { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] },
+  );
+  let version = null;
+  for (let i = 0; i < 150 && !version; i++) {
+    try {
+      version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+    } catch {
+      await sleep(100);
+    }
+  }
+  if (!version) {
+    child.kill("SIGKILL");
+    throw new Error("Chrome não iniciou o remote debugging.");
+  }
+  const browser = await connect(version.webSocketDebuggerUrl);
+  const close = () => {
+    browser.close();
+    child.stdio[3].destroy();
+    child.stdio[4].destroy();
+    child.kill("SIGKILL");
+    spawnSync("rm", ["-rf", profile]);
+  };
+  const extensionId = await new Promise((resolve, reject) => {
+    let buffer = "";
+    const finish = (error, id) => {
+      clearTimeout(timer);
+      child.stdio[4].off("data", onData);
+      if (error) reject(error);
+      else resolve(id);
+    };
+    const onData = (chunk) => {
+      buffer += chunk.toString();
+      const end = buffer.indexOf("\0");
+      if (end < 0) return;
+      try {
+        const message = JSON.parse(buffer.slice(0, end));
+        finish(message.error ? new Error(`Chrome recusou a extensão: ${message.error.message}`) : null, message.result?.id);
+      } catch (error) {
+        finish(error);
+      }
+    };
+    const timer = setTimeout(() => finish(new Error("Chrome não respondeu Extensions.loadUnpacked.")), 15000);
+    child.stdio[4].on("data", onData);
+    child.stdio[3].write(`${JSON.stringify({ id: 1, method: "Extensions.loadUnpacked", params: { path: extensionPath } })}\0`);
+  }).catch((error) => {
+    close();
+    throw error;
+  });
+  child.stdio[4].resume();
+  return { browser, extensionId, close };
+}
+
+export async function newPage(browser, { base, mobile = false, permissions = [], isolated = true } = {}) {
   const width = mobile ? 390 : 1366;
   const height = mobile ? 844 : 900;
-  const { browserContextId } = await browser.send("Target.createBrowserContext", { disposeOnDetach: true });
-  const { targetId } = await browser.send("Target.createTarget", { url: "about:blank", browserContextId, width, height });
+  const { browserContextId } = isolated ? await browser.send("Target.createBrowserContext", { disposeOnDetach: true }) : {};
+  const { targetId } = await browser.send("Target.createTarget", { url: "about:blank", ...(browserContextId ? { browserContextId } : {}) });
   const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
   const send = (method, params) => browser.send(method, params, sessionId);
   const requests = [];
@@ -123,7 +207,7 @@ export async function newPage(browser, { base, mobile = false, permissions = [] 
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Network.enable");
-  if (permissions.length) await browser.send("Browser.grantPermissions", { origin: base, permissions, browserContextId });
+  if (permissions.length) await browser.send("Browser.grantPermissions", { origin: base, permissions, ...(browserContextId ? { browserContextId } : {}) });
   if (mobile) {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 3, mobile: true });
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
@@ -192,6 +276,7 @@ export async function newPage(browser, { base, mobile = false, permissions = [] 
       return previous?.w > 0 && previous?.h > 0 ? previous : null;
     },
     async click(selector) {
+      await send("Page.bringToFront").catch(() => {});
       const point = await this.rect(selector);
       if (!point) throw new Error(`Sem área clicável: ${selector}`);
       const common = { x: Math.round(point.x), y: Math.round(point.y), button: "left" };
@@ -250,7 +335,7 @@ export async function newPage(browser, { base, mobile = false, permissions = [] 
     },
     async close() {
       await browser.send("Target.closeTarget", { targetId }).catch(() => {});
-      await browser.send("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
+      if (browserContextId) await browser.send("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
     },
   };
   return page;

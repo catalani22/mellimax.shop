@@ -31,7 +31,22 @@ export default async function run({ newPage, check, shots }) {
   check("departamentos: Casa & Cozinha com 1.104", department("Casa & Cozinha")?.includes("(1104)"), department("Casa & Cozinha"));
   check("departamentos: Ferramentas & Utilidades com 257", department("Ferramentas & Utilidades")?.includes("(257)"), department("Ferramentas & Utilidades"));
   check("home anônima: zero chamadas /api", page.apiCalls().length === 0, page.apiCalls().join(", "));
-  check("home: zero .mp4 no load", page.hits(/\.mp4/) === 0);
+  check("home: zero .mp4 no load", page.hits(/\\.mp4/) === 0);
+  const company = await page.evaluate(`(() => {
+    const lines = [...document.querySelectorAll('footer [data-company-line]')].map((el) => el.textContent.replace(/\\s+/g, ' ').trim());
+    const nodes = [...document.querySelectorAll('script[type="application/ld+json"]')].map((el) => JSON.parse(el.textContent));
+    return { lines, footer: document.querySelector('footer')?.textContent.replace(/\\s+/g, ' ').trim() ?? '', organization: nodes.find((node) => node['@type'] === 'Organization') ?? null };
+  })()`);
+  check(
+    "rodapé: mostra a razão social e não mostra CNPJ nem endereço fiscal enquanto não emitidos",
+    JSON.stringify(company.lines) === JSON.stringify(["Razão social: NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA"]) && /suporte@mellimax\.shop/.test(company.footer) && !/CNPJ|Endereço fiscal|WhatsApp|em cadastro|A definir/.test(company.footer),
+    JSON.stringify(company.lines),
+  );
+  check(
+    "home: JSON-LD de Organization com a razão social da SLU, sem CNPJ inventado e sem avaliações",
+    company.organization?.legalName === "NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA" && company.organization?.name === "MeLLi Max Shop" && !("taxID" in company.organization) && !("address" in company.organization) && !/review|aggregateRating/i.test(JSON.stringify(company.organization)),
+    JSON.stringify(company.organization),
+  );
 
   await page.click('button[aria-controls="menu-categorias"]');
   await page.waitFor("!!document.querySelector('#menu-categorias')", { label: "drawer aberto" });
@@ -83,7 +98,9 @@ export default async function run({ newPage, check, shots }) {
   await page.press("ArrowRight");
   await page.waitFor(`document.querySelector('${counter}')?.textContent.trim() !== ${JSON.stringify(second)}`, { label: "foto pela seta do teclado" });
   check("PDP: setas e teclado trocam a foto", /^1\s*\//.test(first) && /^2\s*\//.test(second), `${first} → ${second}`);
-  check("PDP: zero .mp4 antes de ativar o vídeo", page.hits(/\.mp4/) === 0);
+  check("PDP: zero .mp4 antes de ativar o vídeo", page.hits(/\\.mp4/) === 0);
+  const seller = await page.evaluate(`[...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)).find((d) => d['@type'] === 'Product')?.offers?.seller ?? null`);
+  check("PDP: JSON-LD do produto cita a empresa pela razão social", seller?.["@type"] === "Organization" && seller.legalName === "NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA" && seller.name === "MeLLi Max Shop", JSON.stringify(seller));
 
   const shardProduct = catalog.find((item) => item.slug !== product.slug && shardOf(item.slug) === shardOf(product.slug) && detailsOf(item).intro[0] !== detailsOf(product).intro[0]);
   const otherProduct = catalog.find((item) => shardOf(item.slug) !== shardOf(product.slug));
@@ -122,6 +139,20 @@ export default async function run({ newPage, check, shots }) {
   check("área do cliente anônima: só GET /api/auth/config", api.length === 1 && api[0] === "GET /api/auth/config", api.join(", "));
   await shots(page, "6-login-desktop");
 
+  await page.goto("/trocas");
+  await page.waitFor("!!document.querySelector('[data-company-card]')", { label: "dados da empresa em /trocas" });
+  const institutional = await page.evaluate(`(() => { const card = document.querySelector('[data-company-card]'); return { text: card.textContent.replace(/\\s+/g, ' ').trim(), links: [...card.querySelectorAll('a')].map((a) => a.getAttribute('href')) }; })()`);
+  check(
+    "institucional: /trocas mostra os dados da empresa com razão social e e-mail, sem placeholder",
+    /Dados da empresa/.test(institutional.text) &&
+      institutional.text.includes("Razão social: NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA") &&
+      institutional.text.includes("E-mail: suporte@mellimax.shop") &&
+      !/CNPJ|Endereço fiscal|WhatsApp|em cadastro|A definir/.test(institutional.text) &&
+      JSON.stringify(institutional.links) === JSON.stringify(["mailto:suporte@mellimax.shop"]),
+    institutional.text,
+  );
+  await shots(page, "6-dados-empresa-desktop");
+
   const mobile = await newPage({ mobile: true });
   await mobile.goto("/");
   await mobile.waitFor("document.querySelectorAll('a[href^=\"/produto/\"]').length >= 10", { label: "vitrine mobile" });
@@ -132,6 +163,12 @@ export default async function run({ newPage, check, shots }) {
   }))()`);
   check("mobile: home sem rolagem horizontal", homeMobile.overflow <= 0, homeMobile.overflow);
   check("mobile: ícone da conta visível no header", homeMobile.width >= 24 && homeMobile.label === "none", JSON.stringify(homeMobile));
+  const footerMobile = await mobile.evaluate(`(() => ({ lines: [...document.querySelectorAll('footer [data-company-line]')].map((el) => el.textContent.replace(/\\s+/g, ' ').trim()) }))()`);
+  check("mobile: rodapé com a razão social e sem CNPJ ou endereço fiscal", footerMobile.lines.length === 1 && footerMobile.lines[0] === "Razão social: NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA", JSON.stringify(footerMobile));
+  await mobile.goto("/trocas");
+  await mobile.waitFor("!!document.querySelector('[data-company-card]')", { label: "dados da empresa em /trocas no mobile" });
+  const cardMobile = await mobile.evaluate(`(() => ({ overflow: document.documentElement.scrollWidth - window.innerWidth, lines: document.querySelectorAll('[data-company-card] [data-company-line]').length, text: document.querySelector('[data-company-card]').textContent.includes('NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA') }))()`);
+  check("mobile: dados da empresa em /trocas sem rolagem horizontal e sem CNPJ", cardMobile.overflow <= 0 && cardMobile.lines === 1 && cardMobile.text, JSON.stringify(cardMobile));
   await mobile.goto("/minha-conta");
   await mobile.waitFor("!!document.querySelector('[role=\"tab\"]')", { label: "conta mobile" });
   const accountOverflow = await mobile.evaluate(`document.documentElement.scrollWidth - window.innerWidth`);

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MeLLi Max Dispatch</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="topo">
+      <span class="marca" aria-hidden="true">MM</span>
+      <div>
+        <h1>MeLLi Max Dispatch</h1>
+        <p>Leva o endereço do pedido para o formulário do fornecedor.</p>
+      </div>
+    </header>
+
+    <main id="app">
+      <section id="estado-vazio" class="cartao" hidden>
+        <h2>Nenhum pedido carregado</h2>
+        <p>Abra o painel (<code>/painel-mx</code>), escolha um pedido e clique em <strong>Enviar para Extensão</strong>.</p>
+      </section>
+
+      <section id="estado-pedido" hidden>
+        <div class="pedido-topo">
+          <h2>Pedido <span id="pedido-numero">#0</span></h2>
+          <span id="pedido-salvo" class="suave"></span>
+        </div>
+        <p class="lembrete">A extensão só preenche o endereço. Conferir e pagar é sempre com você.</p>
+        <p id="painel-aviso" class="painel-aviso" hidden></p>
+
+        <h3>Quem recebe</h3>
+        <ul id="campos" class="campos" aria-label="Dados de quem recebe"></ul>
+
+        <h3>Itens para comprar</h3>
+        <ul id="itens" class="itens" aria-label="Itens do pedido"></ul>
+
+        <div class="acoes">
+          <button type="button" id="preencher" class="botao primario">Preencher endereço na aba atual</button>
+          <button type="button" id="limpar" class="botao perigo">Limpar pedido</button>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <script src="lib/config.js"></script>
+    <script src="lib/normalize.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
+import { COMPANY, whatsappLink } from "../lib/company.js";
 import { STORE } from "../lib/store";
+import { CompanyLines } from "./CompanyIdentity";
 
 const INSTITUTIONAL = [
   { to: "/blog", label: "Blog" },
@@ -11,24 +13,26 @@ const INSTITUTIONAL = [
 const PAYMENTS = ["Pix", "Cartão de Crédito", "Cripto"];
 
 export default function Footer() {
+  const whatsapp = whatsappLink(COMPANY.supportWhatsapp);
   return (
     <footer className="bg-azul-marinho text-white">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <img src="/brand/logo-512.webp" alt="MeLLi Max Shop" width="48" height="48" loading="lazy" className="h-12 w-12 rounded-md" />
           <p className="mt-3 text-sm text-white/80">{STORE.tagline}</p>
-          <p className="mt-3 text-xs leading-relaxed text-white/70">
-            Razão Social: {STORE.legalName || "em cadastro"}
-            <br />
-            CNPJ: {STORE.cnpj || "em cadastro"}
-          </p>
+          <CompanyLines className="mt-3 text-xs leading-relaxed text-white/70" />
         </div>
 
         <div>
           <h4 className="text-sm font-bold text-amarelo">Atendimento</h4>
-          <a href={`mailto:${STORE.supportEmail}`} className="mt-2 block text-sm text-white/80 hover:text-amarelo">
-            {STORE.supportEmail}
+          <a href={`mailto:${COMPANY.supportEmail}`} className="mt-2 block text-sm text-white/80 hover:text-amarelo">
+            {COMPANY.supportEmail}
           </a>
+          {whatsapp && (
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="mt-1.5 block text-sm text-white/80 hover:text-amarelo">
+              WhatsApp
+            </a>
+          )}
         </div>
 
         <div>

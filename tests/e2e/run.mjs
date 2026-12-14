@@ -12,7 +12,8 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const STATE = path.join(ROOT, ".wrangler", "e2e");
 const PRODUCTS = path.join(ROOT, ".wrangler", "e2e-products.sql");
 const SHOTS = process.env.E2E_SHOTS ?? "";
-const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,vitrine.mjs,admin.mjs,admin-off.mjs,midia.mjs,blog.mjs").split(",");
+const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,vitrine.mjs,admin.mjs,admin-off.mjs,midia.mjs,blog.mjs,extensao.mjs").split(",");
+const FIXTURE_SUITES = ["admin.mjs", "extensao.mjs"];
 const ADMIN_TOKEN = process.env.E2E_ADMIN_TOKEN ?? "e2e-admin-token-0123456789abcdef0123456789";
 const ADMIN_FIXTURE = "tests/e2e/fixtures/admin.sql";
 const HERO_FIXTURE = "tests/e2e/fixtures/hero.mp4";
@@ -51,12 +52,14 @@ const portFree = () =>
   });
 
 function prepareR2() {
-  if (fs.existsSync(R2_STATE)) return;
-  fs.rmSync(R2_STATE, { recursive: true, force: true });
   const group = weekGroup(new Date());
+  const marker = path.join(R2_STATE, "group");
+  if (fs.existsSync(marker) && fs.readFileSync(marker, "utf8") === String(group)) return;
+  fs.rmSync(R2_STATE, { recursive: true, force: true });
   for (const slot of [1, 2, 3]) {
     execFileSync("npx", ["wrangler", "r2", "object", "put", `${R2_BUCKET}/hero/w${group}-${slot}.mp4`, "--file", HERO_FIXTURE, "--local", "--persist-to", R2_STATE, "--content-type", "video/mp4"], { cwd: ROOT, env, stdio: "ignore" });
   }
+  fs.writeFileSync(marker, String(group));
 }
 
 async function startServer({ admin = true, fixture = false } = {}) {
@@ -120,7 +123,7 @@ async function runSuite(browser, file) {
     base: BASE,
     check,
     newPage: async (options) => {
-      const page = await newPage(browser, { base: BASE, ...options });
+      const page = await newPage(options.browser ?? browser, { base: BASE, ...options });
       pages.push(page);
       return page;
     },
@@ -148,7 +151,7 @@ async function main() {
   try {
     chrome = await launchChrome({ port: CHROME_PORT });
     for (const file of SUITES) {
-      const server = await startServer({ admin: file !== "admin-off.mjs", fixture: file === "admin.mjs" });
+      const server = await startServer({ admin: file !== "admin-off.mjs", fixture: FIXTURE_SUITES.includes(file) });
       try {
         await runSuite(chrome.browser, file);
       } finally {

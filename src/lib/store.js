@@ -1,8 +1,8 @@
+import { COMPANY } from "./company.js";
+
 export const STORE = {
-  name: "MeLLi Max Shop",
+  name: COMPANY.brandName,
   url: "https://mellimax.shop",
   tagline: "Importação direta e estoque no Brasil com frete grátis.",
-  legalName: "",
-  cnpj: "",
-  supportEmail: "suporte@mellimax.shop",
+  supportEmail: COMPANY.supportEmail,
 };

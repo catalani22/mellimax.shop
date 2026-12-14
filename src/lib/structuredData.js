@@ -1,3 +1,4 @@
+import { COMPANY } from "./company.js";
 import { productImage } from "./images.js";
 import { originOf } from "./origin.js";
 import { STORE } from "./store.js";
@@ -16,6 +17,29 @@ export const RETURN_POLICY = Object.freeze({
   returnFees: "https://schema.org/FreeReturn",
   url: `${STORE.url}/trocas`,
 });
+
+export function organizationNode(extra = {}, company = COMPANY) {
+  return { "@type": "Organization", name: company.brandName, legalName: company.legalName, ...extra };
+}
+
+export function organizationJsonLd(company = COMPANY) {
+  const node = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": `${STORE.url}/#organization`,
+    ...organizationNode(
+      {
+        url: STORE.url,
+        logo: `${STORE.url}/brand/logo-512.webp`,
+        contactPoint: { "@type": "ContactPoint", contactType: "customer service", email: company.supportEmail, availableLanguage: "Portuguese" },
+      },
+      company,
+    ),
+  };
+  if (company.cnpj) node.taxID = company.cnpj;
+  if (company.fiscalAddress) node.address = { "@type": "PostalAddress", streetAddress: company.fiscalAddress, addressCountry: "BR" };
+  return node;
+}
 
 export function productJsonLd(product, details, description, url) {
   const [minDays, maxDays] = originOf(product.origin_badge).daysRange;
@@ -36,7 +60,7 @@ export function productJsonLd(product, details, description, url) {
       price: product.price_brl.toFixed(2),
       availability: "https://schema.org/InStock",
       itemCondition: "https://schema.org/NewCondition",
-      seller: { "@type": "Organization", name: STORE.name },
+      seller: organizationNode(),
       shippingDetails: {
         "@type": "OfferShippingDetails",
         shippingRate: { "@type": "MonetaryAmount", value: 0, currency: "BRL" },

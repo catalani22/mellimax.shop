@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import HeroBanner from "../components/HeroBanner";
+import JsonLd from "../components/JsonLd";
 import DepartmentCards from "../components/DepartmentCards";
 import ProductFilters from "../components/ProductFilters";
 import ProductCard from "../components/ProductCard";
@@ -8,6 +9,7 @@ import Pagination from "../components/Pagination";
 import { departmentOf, departmentParam } from "../lib/departments";
 import { inPriceRange } from "../lib/filters";
 import { normalizeText, useCatalog } from "../lib/useCatalog";
+import { organizationJsonLd } from "../lib/structuredData";
 import { STORE } from "../lib/store";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 
@@ -135,6 +137,7 @@ export default function Home() {
 
   return (
     <main>
+      <JsonLd data={organizationJsonLd()} />
       <h1 className="sr-only">MeLLi Max Shop — importação direta e estoque no Brasil com frete grátis</h1>
       <HeroBanner products={products} />
       <DepartmentCards />

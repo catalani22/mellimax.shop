@@ -45,7 +45,7 @@ Detalhamento completo, prompts e estado de execução em `PLANO_SPRINTS_RESTANTE
 12. Cloudflare R2 + vídeos próprios no mega banner
 13. Catálogo China (Selo Vermelho) + sharding estático
 14. Blog SEO diário automatizado + `google_product_category` no feed
-15. Extensão Chrome de despacho + checklist de go-live PJ
+15. Auditoria do catálogo pré-Merchant, extensão Chrome de despacho e preparo fiscal da SLU
 
 ## Desenvolvimento
 
@@ -58,6 +58,8 @@ npm run db:seed         # carrega os produtos no D1 local
 npm run build
 npm run preview:full    # o build de dist + Pages Functions + D1 local em http://localhost:8788
 npm run catalog:import   # regenera public/data (catálogo + 64 shards de detalhes) e roda seo:generate
+npm run catalog:audit    # audita o catálogo antes do Merchant Center (só leitura) e imprime o resumo
+npm run catalog:audit -- --out=/tmp/catalog-audit.json   # grava também o relatório completo, sempre fora do repositório
 npm run seo:generate     # regenera merchant-feed.xml, sitemap.xml e robots.txt
 npm run blog:daily        # gera 2 posts de blog com o Groq, acrescenta em public/data/posts.json e roda seo:generate
 npm run blog:daily -- --dry-run      # escolhe os produtos e chama o modelo sem gravar nada
@@ -65,7 +67,7 @@ npm run blog:daily -- --count=3      # outro número de posts (1 a 10)
 npm run hero:videos      # baixa, corta e envia ao R2 os vídeos do Mega Banner (ffmpeg + CLOUDFLARE_API_TOKEN)
 npm test                 # testes da API e das regras no Node, com D1 simulado
 npm run test:e2e         # Chrome headless contra o build, servido pelo wrangler pages dev (D1 zerado a cada suíte)
-E2E_ONLY=cart.mjs npm run test:e2e   # roda uma suíte só (public, account, genius, cart, vitrine, admin, admin-off, midia ou blog)
+E2E_ONLY=cart.mjs npm run test:e2e   # roda uma suíte só (public, account, genius, cart, vitrine, admin, admin-off, midia, blog ou extensao)
 ```
 
 O D1 local usa `wrangler.local.toml` (somente para `wrangler d1 execute`). Em produção, o banco é o bloco `[[d1_databases]]` do `wrangler.toml`, com o `database_id` real, e o schema é aplicado com `npx wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql` e depois `--file=db/seed_products.sql` (com `CLOUDFLARE_API_TOKEN` no ambiente e `CI=true`). O seed não pode ter `BEGIN TRANSACTION`, que o D1 remoto recusa. Bancos criados com o schema de uma fatia anterior recebem `db/migrations/*.sql` (um arquivo por fatia, na ordem); banco novo usa só `db/schema.sql`.
@@ -148,7 +150,7 @@ Endpoints em `functions/api/admin/`:
 - `POST /orders/:id/ship` (`{ trackingCode, carrier }`): só para pedido `paid`; grava o rastreio em maiúsculas, a transportadora e `shipped_at`, e passa para `shipped`. Não há edição depois de salvo.
 - `GET /tickets` e `POST /tickets/:id/reply` (`{ reply?, close? }`): responder mantém aberto; `close` encerra. A abertura de chamado pelo cliente fica para a Fatia 10.
 
-Card de despacho (regras puras em `src/lib/dispatch.js`): foto, SKU, quantidade exata, origem e "Abrir Fornecedor no AliExpress" (`products.supplier_url`, ou o retrato guardado no pedido); nove blocos "Copiar" — Nome Completo, CPF, Data de Nascimento, Telefone, CEP, Endereço + Número, Complemento, Bairro, Cidade/UF (CPF, telefone e CEP só em números; nascimento em dd/mm/aaaa); checklist obrigatório (1. Carrinho AliExpress vazio, 2. Origem BR/CN conferida, 3. Endereço/Complemento/CPF batendo 100%, 4. Pix pago) e campos de rastreio e transportadora. "Salvar envio" só libera com as quatro marcas e os dois campos.
+Card de despacho (regras puras em `src/lib/dispatch.js`): foto, SKU, quantidade exata, origem e "Abrir Fornecedor no AliExpress" (`products.supplier_url`, ou o retrato guardado no pedido); nove blocos "Copiar" — Nome Completo, CPF, Data de Nascimento, Telefone, CEP, Endereço + Número, Complemento, Bairro, Cidade/UF (CPF, telefone e CEP só em números; nascimento em dd/mm/aaaa); checklist obrigatório (1. Carrinho AliExpress vazio, 2. Origem BR/CN conferida, 3. Endereço/Complemento/CPF batendo 100%, 4. Pix pago) e campos de rastreio e transportadora. "Salvar envio" só libera com as quatro marcas e os dois campos. Com a extensão de despacho instalada no Chrome, o card ganha o botão "Enviar para Extensão" (veja "Extensão Chrome de despacho").
 
 ## Mídia no R2 e Mega Banner
 
@@ -165,6 +167,7 @@ Card de despacho (regras puras em `src/lib/dispatch.js`): foto, SKU, quantidade 
 ## SEO e quarentena
 
 - JSON-LD da página do produto em `src/lib/structuredData.js` (`productJsonLd`). Além do que já havia, traz `brand` (a marca informada pela fonte ou, sem ela, "MeLLi Max Shop"), `mpn` (o SKU), `offers.shippingDetails.deliveryTime.handlingTime` (0 a 1 dia), `transitTime` (4 a 8 dias no Selo Verde, 12 a 22 no Selo Vermelho) e `offers.hasMerchantReturnPolicy` (7 dias do art. 49 do CDC, devolução por postagem com frete pago pela loja). Não há `review` nem `aggregateRating`, porque a loja ainda não tem avaliações próprias.
+- A home traz um JSON-LD de `Organization` (`organizationJsonLd`), e o `seller` do produto e o autor e a editora do artigo usam o mesmo nó (`organizationNode`), sempre com `legalName` da empresa (veja "Dados da empresa"). Com CNPJ e endereço fiscal preenchidos, o nó da home ganha `taxID` e `address`.
 - `robots.txt` é gerado por `scripts/generate_seo.mjs` e bloqueia `/painel-mx`, `/api/`, `/minha-conta`, `/checkout` e `/pedido/`. Edite o gerador, não o arquivo.
 - `merchant-feed.xml` leva `<g:google_product_category>` em todos os itens, com o número da taxonomia oficial do Google Shopping em português (versão 2021-09-21). O mapeamento fica em `src/lib/googleCategory.js`: primeiro o título do produto (500 regras por tipo de produto, em 358 categorias do Google), depois a categoria da loja, depois a raiz da categoria; "Importados" só resolve pelo título. `tests/fixtures/google-product-category.json` guarda o nome de cada id usado, copiado de `https://www.google.com/basepages/producttype/taxonomy-with-ids.pt-BR.txt`, e o teste falha se o mapeamento apontar para um id que não existe.
 - `sitemap.xml` é gerado no mesmo script. Até 50.000 URLs sai um `urlset` único (home, blog, posts, institucionais e produtos). Acima disso o script passa a gravar `sitemap-1.xml`, `sitemap-2.xml` e assim por diante, com no máximo 50.000 URLs cada, e o `sitemap.xml` vira um `sitemapindex` que lista esses arquivos; o `robots.txt` continua apontando para `sitemap.xml`. Se o catálogo voltar a caber em um arquivo, os `sitemap-N.xml` antigos são apagados.
@@ -195,3 +198,30 @@ Card de despacho (regras puras em `src/lib/dispatch.js`): foto, SKU, quantidade 
 - Cada artigo passa por até 3 tentativas; nas seguintes o motivo da recusa volta para o modelo. Um artigo só entra se passar em tudo: JSON único com os campos certos; título de 30 a 80 caracteres; subtítulo de 40 a 160; 3 ou 4 parágrafos; 2 a 5 destaques com base no título e nos fatos do produto (os fora disso são descartados); números só os que aparecem nos fatos; nenhuma promessa médica ou proibida; nenhum preço, prazo ou promoção; categoria dentro da lista do blog; tags que retornam produto na busca da loja; `product_slugs` reais, começando pelo produto principal. Caracteres estranhos (aspas curvas, travessões, espaços invisíveis, emoji) são normalizados antes.
 - O post gravado traz `slug` (derivado do título, sem repetir os existentes), `title`, `subtitle`, `date` (dia de Brasília), `category`, `image` (a capa do produto), `video` quando o produto tem, `products`, `body`, `highlights` e `tags`. A página do post (`src/pages/BlogPost.jsx`) mostra os destaques em lista e as tags como links para a busca da loja.
 - Limite conhecido: a maioria das descrições do catálogo é texto genérica do fornecedor, então o artigo costuma partir do título do produto e de conhecimento geral sobre o tipo de produto. Descrições mais completas geram artigos mais específicos. Produtos que não passam na validação são pulados e continuam disponíveis para a execução seguinte; o script sai com código 2 quando pulou algum produto (inclusive quando não conseguiu gerar nenhum post) e com 1 em erro, como chave ausente ou opção inválida.
+
+## Auditoria do catálogo (pré-Merchant Center)
+
+- `npm run catalog:audit` roda `scripts/audit_catalog.mjs` (Node puro, sem dependência). Só lê: nunca altera, pausa ou põe produto em quarentena. Lê `public/data/catalog.json`, os 64 shards e `public/merchant-feed.xml` e imprime o resumo no terminal.
+- Alertas ALTO: kit com quantidade diferente da variação do fornecedor anotada na descrição; título do kit com mais de uma quantidade; várias quantidades pelo mesmo preço; cor ou modelo aleatório; vários tamanhos ou modelos sem dizer qual o preço cobre; mesma capa em outro produto (sobe na lista quando os preços diferem muito ou quando o outro é um kit com outra quantidade); marketplace concorrente ou termo promocional no título (`frete grátis`, `promoção`, `oferta`, `desconto`, `100%` e variáveis, menos composição como "100% algodão"); produto sem imagem; e problemas de feed (produto elegível fora do feed, item sem `google_product_category`, item sem produto ativo, preço diferente do catálogo ou abaixo do piso).
+- Alertas MÉDIO: kit sem a quantidade confirmada na descrição; quantidade diferente no texto da descrição; várias cores sem dizer qual a cor vendida; vários tamanhos com a variação fixa; faixa de medida no título; itens ou cores variadas; anúncio duplicado (mesma capa, título parecido e mesmo preço); título repetido, com menos de 15 ou mais de 150 caracteres, ou em maiúsculas; produto ativo fora do feed pela blindagem do import.
+- Saída: total analisado, produtos e alertas ALTO e MÉDIO, contagem por tipo, saúde do feed (itens, quantos têm categoria, quantas descrições trazem termo promocional) e os 15 alertas ALTO de maior risco, com slug, SKU, preço e motivo. `--top=N` muda o tamanho da lista. `--out=/tmp/catalog-audit.json` grava o relatório completo com todos os alertas; o caminho tem de ficar fora do repositório, nunca em `public/` ou `dist/`. O comando sai com 0 mesmo havendo alertas e com 1 em erro de argumento ou de leitura.
+- A detecção é heurística (título, variação do fornecedor na descrição, capa e feed), então a lista é uma pauta de conferência. Corrija no catálogo de origem e rode `npm run catalog:import`.
+
+## Extensão Chrome de despacho (`extensions/mellimax-dispatch/`)
+
+Leva o pedido aberto no `/painel-mx` até o formulário de endereço do AliExpress sem digitar. Manifest V3, JavaScript puro, sem passo de build e sem dependência. Ela só preenche endereço: nunca clica em "Pagar", "Confirmar pedido" nem finaliza a compra, e nunca tem acesso à chave do painel (não lê cookie nem armazenamento do site).
+
+- Instalar: abra `chrome://extensions`, ligue o "Modo do desenvolvedor", clique em "Carregar sem compactação" e escolha a pasta `extensions/mellimax-dispatch`. O ícone "MeLLi Max Dispatch" passa a aparecer na barra do Chrome.
+- Usar: no `/painel-mx`, abra o pedido na fila e clique em "Enviar para Extensão" (o botão só aparece com a extensão instalada). Abra o item do fornecedor pelo "Abrir Fornecedor no AliExpress" do card ou pelo "Abrir fornecedor" da extensão. Na página de endereço do AliExpress, clique no ícone da extensão e em "Preencher endereço na aba atual". A extensão preenche nome, telefone, CEP, rua com número, complemento, bairro, cidade, estado (também em lista suspensa) e CPF, disparando os eventos que formulários controlados por React esperam, e mostra um aviso discreto com quantos campos preencheu e quais ficaram para conferir à mão. Conferir e pagar é sempre com você.
+- Popup: número do pedido, cliente, CPF, telefone, endereço completo, CEP, SKU, quantidade e link do fornecedor de cada item, "Copiar" por campo, "Abrir fornecedor", "Preencher endereço na aba atual" e "Limpar pedido". Os dados ficam só no `chrome.storage.local` do navegador e somem sozinhos depois de 12 horas.
+- Permissões: `storage`, `activeTab` e `clipboardWrite`. Hosts: só `https://mellimax.shop/*`, `https://*.mellimax-shop.pages.dev/*` e `https://*.aliexpress.com/*`.
+- Arquivos: `manifest.json`, `popup.html`, `popup.js`, `popup.css`, `content-panel.js` (lê os atributos `data-dispatch-*` do card de despacho), `content-aliexpress.js` (preenche o formulário) e `lib/` (`config.js`; `normalize.js`, com a normalização de endereço, CPF, telefone, CEP e UF; `match.js`, com o reconhecimento de cada campo pelo rótulo, placeholder e atributos e com a lista de controles que nunca são clicados).
+- Integração com o painel: o `#dispatch-card` expõe o pedido em `data-dispatch-*` (`dispatchAttributes` em `src/lib/dispatch.js`) e fala com a extensão pelos eventos `mellimax:dispatch` e `mellimax:dispatch-saved`. Sem a extensão, o painel funciona igual e não mostra o botão.
+- Testes: `tests/unit/dispatch-extension.test.mjs` cobre o manifest, as permissões mínimas e as funções puras; a suíte e2e `extensao.mjs` carrega a extensão de verdade no Chrome (uma cópia só com o manifest ajustado para os endereços locais de teste), clica no botão do painel, abre o popup e preenche uma réplica do formulário de endereço, conferindo que "Place order" e o campo de cartão nunca são tocados.
+- Limite conhecido: o preenchimento foi validado nessa réplica, não no AliExpress real, porque o checkout exige login e carrinho. O layout de lá muda com o tempo, então a primeira compra real precisa ser conferida campo a campo; o aviso da extensão diz o que ficou para conferir.
+
+## Dados da empresa (SLU)
+
+- `src/lib/company.js` é a fonte única dos dados institucionais: `brandName`, `legalName` (razão social da SLU, "NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA"), `cnpj`, `fiscalAddress`, `supportEmail` e `supportWhatsapp`. `src/lib/store.js` (`STORE`), o rodapé, as páginas institucionais (`/faq`, `/envios` e `/trocas`, pelo bloco "Dados da empresa") e o JSON-LD leem dali.
+- Hoje o rodapé e o bloco "Dados da empresa" mostram só a razão social e o e-mail de suporte. CNPJ e endereço fiscal ficam ocultos enquanto estiverem vazios, sem rótulo nem placeholder. Não há WhatsApp de suporte cadastrado na loja, então `supportWhatsapp` está vazio.
+- Passo único quando a JUCERJA deferir o protocolo `2026/01314636-7`: preencha `cnpj` (só os 14 dígitos) e `fiscalAddress` em `src/lib/company.js`, rode `npm test` e `npm run build` e envie o commit para a `main`. O rodapé, as páginas institucionais e o JSON-LD (`taxID` e `address`) passam a mostrar os dados sozinhos. Se houver WhatsApp de suporte, preencha `supportWhatsapp` com o número com DDI, só dígitos.

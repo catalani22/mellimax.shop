@@ -166,6 +166,39 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
       ]),
     JSON.stringify(card.fields),
   );
+  const dispatchAttributes = await page.evaluate(`(() => {
+    const card = document.querySelector('#dispatch-card');
+    const get = (name) => card.getAttribute('data-dispatch-' + name) ?? null;
+    return {
+      ...Object.fromEntries(['order', 'name', 'cpf', 'phone', 'cep', 'street', 'number', 'complement', 'neighborhood', 'city', 'state', 'token'].map((name) => [name, get(name)])),
+      items: [...card.querySelectorAll('[data-dispatch-item]')].map((li) => [li.getAttribute('data-dispatch-sku'), li.getAttribute('data-dispatch-qty'), li.getAttribute('data-dispatch-title'), li.getAttribute('data-dispatch-supplier-url')])
+    };
+  })()`);
+  check(
+    "despacho: atributos data-dispatch-* repetem o pedido mostrado, sem token de acesso",
+    JSON.stringify(dispatchAttributes) ===
+      JSON.stringify({
+        order: "9101",
+        name: "Ana Souza",
+        cpf: "52998224725",
+        phone: "11988887777",
+        cep: "01310000",
+        street: "Avenida Paulista",
+        number: "1000",
+        complement: "apto 12, bloco B",
+        neighborhood: "Bela Vista",
+        city: "São Paulo",
+        state: "SP",
+        token: null,
+        items: [
+          ["AE-0002-1005010125051191", "1", "Cortador de Unha", "https://www.aliexpress.com/item/AE-0002-1005010125051191.html"],
+          ["AE-0003-1005012399920067", "2", "Lixadeira de Unha", "https://www.aliexpress.com/item/AE-0003-1005012399920067.html"],
+        ],
+      }),
+    JSON.stringify(dispatchAttributes).slice(0, 300),
+  );
+  check("despacho: sem a extensão instalada o painel não mostra Enviar para Extensão", !(await page.exists("#dispatch-send-extension")));
+
   check(
     "despacho: checklist com as 4 conferências desmarcadas e Salvar envio bloqueado",
     card.checks.map(([key, , label]) => `${key}=${label}`).join(" | ") === "cart=1. Carrinho AliExpress vazio | origin=2. Origem BR/CN conferida | address=3. Endereço/Complemento/CPF batendo 100% | paid=4. Pix pago" &&
@@ -296,8 +329,42 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
     `${replay?.status} httpOnly=${sessionCookie?.httpOnly}`,
   );
 
+  const fakeExtension = `(() => {
+    document.documentElement.dataset.mellimaxDispatch = '1';
+    window.__dispatch = [];
+    document.addEventListener('mellimax:dispatch', (event) => {
+      const payload = JSON.parse(event.detail);
+      window.__dispatch.push(payload);
+      setTimeout(() => document.dispatchEvent(new CustomEvent('mellimax:dispatch-saved', { detail: JSON.stringify({ ok: true, orderId: payload.orderId }) })), 150);
+    });
+    return true;
+  })()`;
+  await page.evaluate(fakeExtension);
+  await signIn(page, adminToken);
+  await idle(page, 3);
+  check("extensão simulada: painel mostra Enviar para Extensão quando a extensão avisa a página", await page.exists("#dispatch-send-extension"));
+  await page.click("#dispatch-send-extension");
+  await page.waitFor("document.body.textContent.includes('pronto na extensão.')", { label: "confirmação de envio à extensão" });
+  const sentToExtension = await page.evaluate("({ title: document.querySelector('#dispatch-title').textContent.trim(), payload: window.__dispatch[0] })");
+  check(
+    "extensão simulada: Enviar para Extensão manda o pedido aberto sem token nem valores",
+    sentToExtension.payload?.orderId === 9102 &&
+      sentToExtension.payload?.name === "Bruno Costa" &&
+      sentToExtension.payload?.cpf === "15350946056" &&
+      sentToExtension.payload?.complement === "" &&
+      sentToExtension.payload?.items.length === 1 &&
+      sentToExtension.title === "Despacho do pedido #9102" &&
+      !("token" in sentToExtension.payload) &&
+      !("total" in sentToExtension.payload),
+    JSON.stringify(sentToExtension).slice(0, 260),
+  );
+  await shots(page, "11-painel-extensao-desktop");
+  await page.click("#admin-logout");
+  await page.waitFor("!!document.querySelector('#admin-token')", { label: "tela de login depois de sair" });
+
   const mobile = await newPage({ mobile: true });
   await mobile.goto("/painel-mx");
+  await mobile.evaluate("document.documentElement.dataset.mellimaxDispatch = '1'; true");
   await signIn(mobile, adminToken);
   await idle(mobile, 3);
   const mobileLayout = await mobile.evaluate(`(() => {
@@ -312,6 +379,11 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
     `(() => ({ ...${VIEWPORT}, fields: document.querySelectorAll('[data-copy]').length, checks: document.querySelectorAll('[data-check]').length, disabled: document.querySelector('#ship-submit').disabled }))()`,
   );
   check("mobile: card com os 9 blocos de cópia, as 4 conferências e envio bloqueado", mobileCard.fields === 9 && mobileCard.checks === 4 && mobileCard.disabled && mobileCard.viewport === 390 && mobileCard.overflow <= 0, JSON.stringify(mobileCard));
+  check("mobile: Enviar para Extensão aparece com a extensão e não gera rolagem", (await mobile.exists("#dispatch-send-extension")) && (await noOverflow(mobile)) === "");
+  await mobile.evaluate(fakeExtension);
+  await mobile.click("#dispatch-send-extension");
+  await mobile.waitFor("document.body.textContent.includes('pronto na extensão.')", { label: "envio à extensão no mobile" });
+  check("mobile: Enviar para Extensão confirma o pedido na tela de 390px", true);
   await mobile.evaluate("document.querySelector('[data-check=\"cart\"]').scrollIntoView({ block: 'center' }); true");
   await shots(mobile, "11-painel-despacho-mobile");
   for (const key of ["cart", "origin", "address", "paid"]) await mobile.click(`[data-check="${key}"]`);

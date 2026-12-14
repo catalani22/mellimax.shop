@@ -4,7 +4,7 @@ import Toast from "../components/Toast";
 import { StatusBadge } from "../components/OrderParts";
 import { AdminError, adminCancel, adminKpis, adminLogin, adminLogout, adminOrders, adminPay, adminReply, adminShip, adminTickets } from "../lib/admin";
 import { copyText } from "../lib/clipboard";
-import { CHECKLIST, CARRIERS, dispatchFields, emptyChecks, originLabel, readyToShip } from "../lib/dispatch";
+import { CHECKLIST, CARRIERS, EXTENSION_READY_EVENT, dispatchAttributes, dispatchData, dispatchFields, emptyChecks, hasDispatchExtension, originLabel, readyToShip, sendDispatchToExtension } from "../lib/dispatch";
 import { formatBRL, formatDateTime } from "../lib/format";
 import { ERROR, INPUT, LABEL, PRIMARY } from "../lib/formStyles";
 import { paymentLabel } from "../lib/orders";
@@ -336,6 +336,8 @@ function DispatchCard({ order, notify, guard, onChanged }) {
   const [form, setForm] = useState({ trackingCode: "", carrier: "" });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [extension, setExtension] = useState(hasDispatchExtension);
+  const [sending, setSending] = useState(false);
   const fields = useMemo(() => dispatchFields(order.customer), [order.customer]);
   const shippable = order.status === "paid";
   const ready = shippable && readyToShip(order, checks, form) && !busy;
@@ -353,8 +355,21 @@ function DispatchCard({ order, notify, guard, onChanged }) {
     await onChanged();
   };
 
+  useEffect(() => {
+    const ready = () => setExtension(true);
+    document.addEventListener(EXTENSION_READY_EVENT, ready);
+    return () => document.removeEventListener(EXTENSION_READY_EVENT, ready);
+  }, []);
+
+  const sendToExtension = async () => {
+    setSending(true);
+    const result = await sendDispatchToExtension(dispatchData(order));
+    setSending(false);
+    notify(result?.ok ? `Pedido #${order.id} pronto na extensão.` : "Não foi possível enviar o pedido para a extensão. Abra o ícone dela nesta página do painel e tente de novo.");
+  };
+
   return (
-    <section id="dispatch-card" className={CARD} aria-labelledby="dispatch-title">
+    <section id="dispatch-card" className={CARD} aria-labelledby="dispatch-title" {...dispatchAttributes(order)}>
       <header className="border-b border-gray-100 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="dispatch-title" className="text-xl font-black text-azul-marinho">
@@ -411,7 +426,15 @@ function DispatchCard({ order, notify, guard, onChanged }) {
           </h3>
           <ul className="mt-2 divide-y divide-gray-100">
             {order.items.map((item) => (
-              <li key={`${item.productId}-${item.sku}`} data-dispatch-item className="flex gap-3 py-3">
+              <li
+                key={`${item.productId}-${item.sku}`}
+                data-dispatch-item
+                data-dispatch-sku={item.sku}
+                data-dispatch-qty={item.qty}
+                data-dispatch-title={item.title}
+                data-dispatch-supplier-url={item.supplierUrl ?? ""}
+                className="flex gap-3 py-3"
+              >
                 <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-fundo" aria-hidden="true">
                   <ProductImage image={item.image} alt="" size={128} className="h-full w-full object-contain" />
                 </span>
@@ -439,10 +462,19 @@ function DispatchCard({ order, notify, guard, onChanged }) {
         </section>
 
         <section aria-labelledby="dispatch-address-title">
-          <h3 id="dispatch-address-title" className="text-base font-bold text-azul-marinho">
-            Dados de quem recebe
-          </h3>
-          <p className="mt-1 text-xs leading-relaxed text-azul-logo">Copie um campo de cada vez e cole no formulário do fornecedor.</p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 id="dispatch-address-title" className="text-base font-bold text-azul-marinho">
+                Dados de quem recebe
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-azul-logo">Copie um campo de cada vez e cole no formulário do fornecedor.</p>
+            </div>
+            {extension && (
+              <button type="button" id="dispatch-send-extension" disabled={sending} onClick={sendToExtension} className={BUTTON}>
+                {sending ? "Enviando…" : "Enviar para Extensão"}
+              </button>
+            )}
+          </div>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {fields.map((field) => (
               <CopyBlock key={field.key} field={field} />

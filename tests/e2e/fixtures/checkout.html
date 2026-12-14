@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>AliExpress Checkout (fixture)</title>
+    <style>
+      body { margin: 0; padding: 24px; font: 14px/1.4 system-ui, sans-serif; color: #1f2937; }
+      h1 { font-size: 20px; }
+      .form-item { position: relative; max-width: 420px; margin-bottom: 14px; }
+      .form-item-label { display: block; margin-bottom: 4px; font-weight: 600; }
+      input, select { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
+      .phone { display: flex; gap: 8px; }
+      .phone select { width: 90px; }
+      .options { position: absolute; z-index: 5; left: 0; right: 0; max-height: 180px; overflow: auto; background: #fff; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15); }
+      .options [role="option"] { padding: 6px 10px; cursor: pointer; }
+      .options [role="option"]:hover { background: #eef2ff; }
+      #pay { margin-top: 20px; padding: 10px 18px; color: #fff; font-weight: 700; background: #e11d48; border: 0; border-radius: 999px; }
+    </style>
+  </head>
+  <body>
+    <h1>Shipping address</h1>
+    <form id="address-form" onsubmit="return false">
+      <div class="form-item" id="item-name"><label class="form-item-label" for="contact-name">Deliver to</label><input id="contact-name" name="contactName" autocomplete="name" /></div>
+      <div class="form-item" id="item-phone"><label class="form-item-label" for="phone-number">Phone number</label><div class="phone"><select aria-label="Country code"><option>+55</option><option>+1</option></select><input id="phone-number" name="phone" autocomplete="tel" /></div></div>
+      <div class="form-item" id="item-cep"><label class="form-item-label" for="zip">Zip/Postal Code</label><input id="zip" name="zipCode" autocomplete="postal-code" /></div>
+      <div class="form-item" id="item-street"><label class="form-item-label" for="address1">Street address</label><input id="address1" name="addressLine1" autocomplete="address-line1" /></div>
+      <div class="form-item" id="item-complement"><label class="form-item-label" for="address2">Address 2 (Optional)</label><input id="address2" name="addressLine2" autocomplete="address-line2" /></div>
+      <div class="form-item" id="item-neighborhood"><label class="form-item-label" for="neighborhood">Neighborhood</label><input id="neighborhood" name="neighborhood" /></div>
+      <div class="form-item" id="item-city"><label class="form-item-label" for="city">City</label><input id="city" name="city" autocomplete="address-level2" /></div>
+      <div class="form-item" id="item-state"><label class="form-item-label" for="state">State/Province/Region</label><input id="state" name="state" role="combobox" readonly placeholder="Please select" aria-expanded="false" autocomplete="address-level1" /><div class="options" id="state-options" role="listbox" hidden></div></div>
+      <div class="form-item" id="item-cpf"><label class="form-item-label" for="tax-id">CPF/CNPJ</label><input id="tax-id" name="taxId" inputmode="numeric" /></div>
+      <div class="form-item" id="item-card"><label class="form-item-label" for="card">Card number</label><input id="card" name="cardNumber" autocomplete="cc-number" inputmode="numeric" /></div>
+    </form>
+    <button id="pay" type="button">Place order</button>
+    <script>
+      (() => {
+        const STATES = ["Acre", "Alagoas", "Amapá", "Amazonas", "Bahia", "Ceará", "Distrito Federal", "Espírito Santo", "Goiás", "Maranhão", "Mato Grosso", "Mato Grosso do Sul", "Minas Gerais", "Pará", "Paraíba", "Paraná", "Pernambuco", "Piauí", "Rio de Janeiro", "Rio Grande do Norte", "Rio Grande do Sul", "Rondônia", "Roraima", "Santa Catarina", "São Paulo", "Sergipe", "Tocantins"];
+        const list = document.getElementById("state-options");
+        for (const name of STATES) {
+          const option = document.createElement("div");
+          option.setAttribute("role", "option");
+          option.textContent = name;
+          list.append(option);
+        }
+        const missing = new URLSearchParams(location.search).get("missing")?.split(",").filter(Boolean) ?? [];
+        for (const id of missing) document.getElementById(`item-${id}`)?.remove();
+        const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+        const state = {};
+        const events = [];
+        const clicks = { pay: 0 };
+        const track = (input) => {
+          let current = `${input.value}`;
+          Object.defineProperty(input, "value", {
+            configurable: true,
+            get() {
+              return proto.get.call(this);
+            },
+            set(value) {
+              current = `${value}`;
+              proto.set.call(this, value);
+            },
+          });
+          input.__tracker = { value: () => current, set: (value) => (current = `${value}`) };
+        };
+        const updateValueIfChanged = (input) => {
+          if (input.__tracker.value() === `${input.value}`) return false;
+          input.__tracker.set(input.value);
+          return true;
+        };
+        const inputs = [...document.querySelectorAll("#address-form input")];
+        const sync = () => {
+          for (const input of inputs) if (state[input.id] !== input.value) input.value = state[input.id];
+        };
+        for (const input of inputs) {
+          track(input);
+          state[input.id] = input.value;
+          input.addEventListener("input", () => {
+            if (updateValueIfChanged(input)) {
+              state[input.id] = input.value;
+              events.push(`${input.id}:input`);
+            }
+          });
+          input.addEventListener("change", () => {
+            events.push(`${input.id}:change`);
+            sync();
+          });
+        }
+        const stateInput = document.getElementById("state");
+        if (stateInput) {
+          stateInput.addEventListener("click", () => {
+            list.hidden = !list.hidden;
+            stateInput.setAttribute("aria-expanded", String(!list.hidden));
+          });
+          list.addEventListener("click", (event) => {
+            const option = event.target.closest('[role="option"]');
+            if (!option) return;
+            stateInput.value = option.textContent;
+            state.state = stateInput.value;
+            list.hidden = true;
+            stateInput.setAttribute("aria-expanded", "false");
+            events.push("state:select");
+          });
+        }
+        document.getElementById("pay").addEventListener("click", () => {
+          clicks.pay++;
+        });
+        window.__result = () => ({ state: { ...state }, events: [...events], clicks: { ...clicks }, expanded: stateInput?.getAttribute("aria-expanded") ?? null, optionsVisible: stateInput ? !list.hidden : null });
+      })();
+    </script>
+  </body>
+</html>

@@ -68,7 +68,7 @@ test("JSON-LD: produto do Selo Verde traz frete, manuseio, prazo, devolução, m
   assert.equal(offers.priceCurrency, "BRL");
   assert.equal(offers.price, product.price_brl.toFixed(2));
   assert.equal(offers.availability, "https://schema.org/InStock");
-  assert.deepEqual(offers.seller, { "@type": "Organization", name: STORE.name });
+  assert.deepEqual(offers.seller, { "@type": "Organization", name: STORE.name, legalName: "NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA" });
   assert.deepEqual(offers.shippingDetails, {
     "@type": "OfferShippingDetails",
     shippingRate: { "@type": "MonetaryAmount", value: 0, currency: "BRL" },

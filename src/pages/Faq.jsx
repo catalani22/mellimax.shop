@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import JsonLd from "../components/JsonLd";
 import InstitutionalPage from "../components/InstitutionalPage";
 import { ORIGIN } from "../lib/origin";
-import { STORE } from "../lib/store";
+import { COMPANY } from "../lib/company.js";
 
 const FAQ = [
   {
@@ -65,7 +65,7 @@ const FAQ = [
   },
   {
     q: "Como falo com a loja?",
-    a: [`Pelo e-mail ${STORE.supportEmail}. Atendemos em dias úteis.`],
+    a: [`Pelo e-mail ${COMPANY.supportEmail}. Atendemos em dias úteis.`],
   },
 ];
 
@@ -106,8 +106,8 @@ export default function Faq() {
       </div>
       <p className="text-sm text-azul-logo">
         Outras dúvidas? Escreva para{" "}
-        <a href={`mailto:${STORE.supportEmail}`} className="font-semibold text-azul-vibrante hover:underline">
-          {STORE.supportEmail}
+        <a href={`mailto:${COMPANY.supportEmail}`} className="font-semibold text-azul-vibrante hover:underline">
+          {COMPANY.supportEmail}
         </a>
         . Veja também{" "}
         <Link to="/envios" className="font-semibold text-azul-vibrante hover:underline">

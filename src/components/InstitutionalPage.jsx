@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { STORE } from "../lib/store";
+import CompanyIdentity from "./CompanyIdentity";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 
 export default function InstitutionalPage({ title, description, intro, children }) {
@@ -18,6 +19,9 @@ export default function InstitutionalPage({ title, description, intro, children 
       <h1 className="mt-3 text-3xl font-black text-azul-marinho">{title}</h1>
       <p className="mt-3 leading-relaxed text-azul-logo">{intro}</p>
       <div className="mt-8 space-y-10">{children}</div>
+      <div className="mt-10">
+        <CompanyIdentity />
+      </div>
     </main>
   );
 }

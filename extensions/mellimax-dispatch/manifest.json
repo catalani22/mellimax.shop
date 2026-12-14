@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "MeLLi Max Dispatch",
+  "description": "Leva o pedido selecionado no painel MeLLi Max para o formulário de endereço do AliExpress. Preenche endereço somente quando você manda; nunca paga nem finaliza a compra.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "102",
+  "permissions": ["storage", "activeTab", "clipboardWrite"],
+  "host_permissions": [
+    "https://mellimax.shop/*",
+    "https://*.mellimax-shop.pages.dev/*",
+    "https://*.aliexpress.com/*"
+  ],
+  "action": {
+    "default_title": "MeLLi Max Dispatch",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://mellimax.shop/painel-mx*", "https://*.mellimax-shop.pages.dev/painel-mx*"],
+      "js": ["lib/config.js", "lib/normalize.js", "content-panel.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*.aliexpress.com/*"],
+      "js": ["lib/config.js", "lib/normalize.js", "lib/match.js", "content-aliexpress.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import ProductImage from "../components/ProductImage";
 import Toast from "../components/Toast";
 import { copyText } from "../lib/clipboard";
 import { formatDate } from "../lib/format";
+import { organizationNode } from "../lib/structuredData";
 import { STORE } from "../lib/store";
 import { useCatalog } from "../lib/useCatalog";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
@@ -133,8 +134,8 @@ export default function BlogPost() {
             dateModified: post.updated ?? post.date,
             articleSection: post.category,
             inLanguage: "pt-BR",
-            author: { "@type": "Organization", name: STORE.name, url: STORE.url },
-            publisher: { "@type": "Organization", name: STORE.name, logo: { "@type": "ImageObject", url: `${STORE.url}/brand/logo-512.webp` } },
+            author: organizationNode({ url: STORE.url }),
+            publisher: organizationNode({ logo: { "@type": "ImageObject", url: `${STORE.url}/brand/logo-512.webp` } }),
             mainEntityOfPage: { "@type": "WebPage", "@id": url },
           }
         : null,

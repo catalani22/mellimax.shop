@@ -1,5 +1,5 @@
 import InstitutionalPage, { Section } from "../components/InstitutionalPage";
-import { STORE } from "../lib/store";
+import { COMPANY } from "../lib/company.js";
 
 const SUMMARY = [
   { value: "7 dias", label: "direito de arrependimento após receber o produto" },
@@ -49,8 +49,8 @@ export default function Trocas() {
         <ol className="list-decimal space-y-2 pl-5 marker:font-semibold marker:text-azul-vibrante">
           <li>
             Envie um e-mail para{" "}
-            <a href={`mailto:${STORE.supportEmail}?subject=${encodeURIComponent("Troca ou devolução")}`} className="font-semibold text-azul-vibrante hover:underline">
-              {STORE.supportEmail}
+            <a href={`mailto:${COMPANY.supportEmail}?subject=${encodeURIComponent("Troca ou devolução")}`} className="font-semibold text-azul-vibrante hover:underline">
+              {COMPANY.supportEmail}
             </a>{" "}
             com o número do pedido, o SKU do produto e o motivo (com fotos, quando houver defeito ou avaria).
           </li>
@@ -70,8 +70,8 @@ export default function Trocas() {
       <Section title="Canal de atendimento">
         <p>
           Atendimento por e-mail:{" "}
-          <a href={`mailto:${STORE.supportEmail}`} className="font-semibold text-azul-vibrante hover:underline">
-            {STORE.supportEmail}
+          <a href={`mailto:${COMPANY.supportEmail}`} className="font-semibold text-azul-vibrante hover:underline">
+            {COMPANY.supportEmail}
           </a>
           . Informe sempre o número do pedido para agilizar o atendimento.
         </p>

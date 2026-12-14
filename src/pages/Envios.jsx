@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import InstitutionalPage, { Section } from "../components/InstitutionalPage";
 import { ORIGIN } from "../lib/origin";
-import { STORE } from "../lib/store";
+import { COMPANY } from "../lib/company.js";
 
 const SEALS = [
   {
@@ -95,8 +95,8 @@ export default function Envios() {
         <p>Assim que o pedido é despachado, o código de rastreio é enviado para o seu e-mail. Com ele, você acompanha cada etapa da entrega diretamente no site da transportadora.</p>
         <p>
           Dúvidas sobre a sua entrega? Escreva para{" "}
-          <a href={`mailto:${STORE.supportEmail}`} className="font-semibold text-azul-vibrante hover:underline">
-            {STORE.supportEmail}
+          <a href={`mailto:${COMPANY.supportEmail}`} className="font-semibold text-azul-vibrante hover:underline">
+            {COMPANY.supportEmail}
           </a>{" "}
           informando o número do pedido.
         </p>
