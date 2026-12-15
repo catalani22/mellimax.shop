@@ -42,6 +42,39 @@ const ICONS = {
   ),
   papelaria: <path d="m4 20 4-1L19 8l-3-3L5 16zM14 6l3 3" />,
   importados: <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" />,
+  relogios: (
+    <>
+      <circle cx="12" cy="12" r="5" />
+      <path d="M12 9.5V12l1.8 1.2M9.5 7.2V4h5v3.2M9.5 16.8V20h5v-3.2" />
+    </>
+  ),
+  games: (
+    <>
+      <path d="M7.5 6h9a4.5 4.5 0 0 1 4.4 5.4l-.8 4a2.6 2.6 0 0 1-4.5 1.2L14 15h-4l-1.6 1.6a2.6 2.6 0 0 1-4.5-1.2l-.8-4A4.5 4.5 0 0 1 7.5 6z" />
+      <path d="M8 10.5h3M9.5 9v3" />
+      <circle cx="15.5" cy="10" r="0.6" />
+      <circle cx="17.5" cy="12" r="0.6" />
+    </>
+  ),
+  "casa-inteligente": (
+    <>
+      <path d="M4 11.5 12 5l8 6.5M5.5 10.5V19h13v-8.5" />
+      <path d="M9.5 15.5a3.5 3.5 0 0 1 5 0M12 19v-2" />
+    </>
+  ),
+  "cozinha-gourmet": (
+    <>
+      <path d="M5 10h11v4.5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14.5zM16 11.5h1.5a2.5 2.5 0 0 1 0 5H16" />
+      <path d="M8.5 7.5V5.5M12 7.5V5.5" />
+    </>
+  ),
+  viagem: (
+    <>
+      <rect x="5" y="8" width="14" height="11" rx="2" />
+      <path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M9 8v11M15 8v11" />
+    </>
+  ),
+  "jardim-camping": <path d="M11.5 6 4 19h15zM11.5 6l4 13M11.5 6V4M11.5 4h3.5l-1 1.5 1 1.5h-3.5" />,
 };
 
 export default function DepartmentIcon({ id, className = "h-6 w-6" }) {

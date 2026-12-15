@@ -20,3 +20,19 @@ export const ORIGIN = {
 };
 
 export const originOf = (badge) => ORIGIN[badge] ?? ORIGIN.CN;
+export const CN_WINDOW = "10 a 22 dias úteis";
+
+export const deliveryRange = (days) => {
+  const match = /(\d+)\s*(?:a|-|–)\s*(\d+)\s*dias/i.exec(String(days ?? ""));
+  if (!match) return null;
+  const range = [Number(match[1]), Number(match[2])];
+  return range[0] > 0 && range[1] >= range[0] ? range : null;
+};
+
+export function originFor(product) {
+  const base = originOf(product?.origin_badge);
+  const range = deliveryRange(product?.delivery_days);
+  if (!range || (range[0] === base.daysRange[0] && range[1] === base.daysRange[1])) return base;
+  const days = `${range[0]} a ${range[1]} dias úteis`;
+  return { ...base, days, daysRange: range, short: base.short.replace(base.days, days), full: base.full.replace(base.days, days) };
+}

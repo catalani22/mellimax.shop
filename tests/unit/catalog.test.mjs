@@ -39,7 +39,7 @@ test("quarentena: catálogo, feed e sitemap publicados não contêm leitor de Bl
   }
   assert.ok(catalog.length >= 3000);
   assert.ok(catalog.every((product) => product.active === 1 && product.images.length > 0));
-  assert.ok(catalog.every((product) => product.origin_badge === "BR"));
+  assert.ok(catalog.every((product) => ["BR", "CN"].includes(product.origin_badge)));
 });
 
 test("robots.txt: bloqueia painel, conta, checkout, pedido e api", () => {
@@ -79,7 +79,7 @@ test("JSON-LD: produto do Selo Verde traz frete, manuseio, prazo, devolução, m
   assert.equal(offers.hasMerchantReturnPolicy.merchantReturnDays, RETURN_DAYS);
   assert.equal(offers.hasMerchantReturnPolicy.merchantReturnDays, 7);
   assert.equal(offers.hasMerchantReturnPolicy.applicableCountry, "BR");
-  assert.equal(offers.hasMerchantReturnPolicy.returnPolicyCategory, "https://schema.org/MerchantReturnFiniteReturn");
+  assert.equal(offers.hasMerchantReturnPolicy.returnPolicyCategory, "https://schema.org/MerchantReturnFiniteReturnWindow");
   assert.equal(offers.hasMerchantReturnPolicy.returnMethod, "https://schema.org/ReturnByMail");
   assert.equal(offers.hasMerchantReturnPolicy.returnFees, "https://schema.org/FreeReturn");
   assert.equal(Object.isFrozen(RETURN_POLICY), true);
@@ -90,7 +90,7 @@ test("JSON-LD: produto do Selo Verde traz frete, manuseio, prazo, devolução, m
 });
 
 test("JSON-LD: produto de importação, marca própria do fornecedor e Campos de alteração segura", () => {
-  const product = { ...catalog[0], origin_badge: "CN" };
+  const product = { ...catalog[0], origin_badge: "CN", delivery_days: "12 a 22 dias úteis" };
   const data = productJsonLd(product, { brand: "Xpto" }, "Descrição", "https://mellimax.shop/produto/x");
   assert.deepEqual(data.offers.shippingDetails.deliveryTime.transitTime, days(12, 22));
   assert.deepEqual(data.offers.shippingDetails.deliveryTime.handlingTime, days(0, 1));
@@ -98,6 +98,8 @@ test("JSON-LD: produto de importação, marca própria do fornecedor e Campos de
   data.offers.hasMerchantReturnPolicy.merchantReturnDays = 999;
   assert.equal(RETURN_POLICY.merchantReturnDays, 7);
   assert.equal(productJsonLd({ ...product, origin_badge: "XX" }, null, "d", "u").offers.shippingDetails.deliveryTime.transitTime.maxValue, 22);
+  assert.deepEqual(productJsonLd({ ...product, delivery_days: "10-16 dias úteis" }, null, "d", "u").offers.shippingDetails.deliveryTime.transitTime, days(10, 16));
+  assert.deepEqual(productJsonLd({ ...product, delivery_days: "" }, null, "d", "u").offers.shippingDetails.deliveryTime.transitTime, days(12, 22));
 });
 
 test("Mega Banner: cada grupo usa o vídeo próprio em /media/hero com a versão de cache", () => {
@@ -123,11 +125,11 @@ test("Mega Banner: cada grupo usa o vídeo próprio em /media/hero com a versão
     assert.equal(all[4].type, "promo");
     assert.equal(all.every((slide) => slide.type !== "video" || slide.src.startsWith("/media/hero/")), true);
   }
-  assert.deepEqual(videoSlides(catalog.slice(0, 5), new Date()), []);
+  assert.deepEqual(videoSlides(catalog.filter((product) => !VIDEO_GROUPS.flat().includes(product.slug)), new Date()), []);
 });
 
-test("Mega Banner: o slot w1-1 agora é o suporte de mesa, com vídeo próprio e sem caixa do fornecedor", () => {
-  const slug = "suporte-de-mesa-ajustavel-para-celular-e-tablet";
+test("Mega Banner: o slot w1-1 é a máquina de costura portátil, com vídeo próprio e sem caixa do fornecedor", () => {
+  const slug = "maquina-de-costura-eletrica-portatil-mini-bivolt";
   const product = catalog.find((item) => item.slug === slug);
   assert.equal(VIDEO_GROUPS[1][0], slug);
   assert.equal(VIDEO_GROUPS.flat().includes("mini-caixa-de-som-bluetooth-esferica-subwoofer"), false);

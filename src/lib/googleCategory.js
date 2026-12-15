@@ -367,7 +367,30 @@ const G = {
   vestuario: 166,
   casaJardim: 536,
   cuidadosPessoais: 2915,
+  acessoriosComputador: 279,
 };
+
+const SOURCED = new Map([
+  ["Acessórios Automotivos", G.veiculos],
+  ["Educativos & Maternidade", G.educativos],
+  ["Cuidados Pessoais", G.cuidadosPessoais],
+  ["Utilidades Domésticas", G.utensiliosCozinha],
+  ["Automação Tuya & Zigbee", G.eletronicos],
+  ["Barista & Café Especial", G.cozinhaAparelhos],
+  ["Fitness & Ciclismo", G.exercicios],
+  ["Ferramentas de Precisão", G.ferramentas],
+  ["Periféricos Gamer", G.acessoriosComputador],
+  ["LED & Luminárias", G.luminarias],
+  ["Gadgets & Acessórios", G.eletronicos],
+  ["Camping & Jardim", G.camping],
+  ["Óculos & Carteiras", G.vestuario],
+  ["Desenho & Organização", G.instrumentosEscrita],
+  ["Higiene & Alimentação Pet", G.pets],
+  ["Relógios & Smartwatches", G.relogiosPulso],
+  ["Áudio & Carregamento", G.fones],
+  ["Mochilas & Bagagem", G.mochilas],
+]);
+export const SOURCED_CATEGORIES = SOURCED;
 
 const has = (words) => new RegExp(`\\b(?:${words})\\b`);
 const around = (first, second) => new RegExp(`\\b(?:${first})\\b.{0,60}\\b(?:${second})\\b|\\b(?:${second})\\b.{0,30}\\b(?:${first})\\b`);
@@ -932,6 +955,8 @@ const ROOTS = [
 ];
 
 export function googleProductCategory(category, title = "") {
+  const sourced = SOURCED.get(String(category ?? "").trim());
+  if (sourced) return sourced;
   const text = ` ${normalize(title)} `;
   const path = normalize(category);
   for (const [pattern, id] of KEYWORDS) if (pattern.test(text)) return id;

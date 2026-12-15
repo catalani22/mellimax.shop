@@ -7,7 +7,7 @@ import { formatBRL } from "../lib/format";
 import { pixPrice } from "../lib/geniusRules";
 import { productImage } from "../lib/images";
 import { useAuth } from "../lib/auth";
-import { originOf } from "../lib/origin";
+import { originFor } from "../lib/origin";
 import { trackReferralClick } from "../lib/referral";
 import { STORE } from "../lib/store";
 import { useCatalog } from "../lib/useCatalog";
@@ -78,7 +78,7 @@ function Gallery({ images, imageCount, title, video }) {
 
   const arrow =
     "absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-azul-marinho shadow-md ring-1 ring-black/10 backdrop-blur transition hover:bg-white";
-  const thumb = "aspect-square w-12 overflow-hidden rounded-lg bg-white ring-2 transition sm:w-20";
+  const thumb = "aspect-square w-12 shrink-0 overflow-hidden rounded-lg bg-white ring-2 transition sm:w-20";
   const active = (item) => keyOf(item) === keyOf(items[index]);
   const thumbnails = [
     ...items.slice(0, images.length).map((item, i) => (
@@ -116,7 +116,7 @@ function Gallery({ images, imageCount, title, video }) {
   ];
 
   return (
-    <div onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className="min-w-0">
       <div className="relative aspect-square overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/5">
         {items[index].type === "video" ? (
           <video
@@ -160,7 +160,7 @@ function Gallery({ images, imageCount, title, video }) {
         )}
       </div>
       {total > 1 && (
-        <div className="mt-3 flex gap-2" role="group" aria-label="Fotos do produto">
+        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto" role="group" aria-label="Fotos do produto">
           {thumbnails}
         </div>
       )}
@@ -231,7 +231,7 @@ export default function Product() {
   const body = useMemo(() => {
     if (detailsStatus === "ready" && details) return details;
     const title = product?.title.replace(/[.;\s]+$/, "");
-    return { intro: product ? [`${title}. ${originOf(product.origin_badge).full}. Garantia de ${WARRANTY_DAYS} dias contra defeitos de fabricação.`] : [], sections: [] };
+    return { intro: product ? [`${title}. ${originFor(product).full}. Garantia de ${WARRANTY_DAYS} dias contra defeitos de fabricação.`] : [], sections: [] };
   }, [detailsStatus, details, product]);
 
   const description = useMemo(
@@ -282,7 +282,7 @@ export default function Product() {
     );
   }
 
-  const origin = originOf(product.origin_badge);
+  const origin = originFor(product);
   const categoryLink = `/?categoria=${encodeURIComponent(product.category)}`;
   const gallery = details?.images?.length ? details.images : product.images;
 
@@ -327,7 +327,7 @@ export default function Product() {
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Gallery key={product.slug} images={gallery} imageCount={product.image_count} title={product.title} video={product.video_url} />
 
-        <div>
+        <div className="min-w-0">
           <span className={`inline-block rounded-lg px-3 py-1.5 text-sm font-bold leading-snug text-white ${origin.className}`}>{origin.full}</span>
           <h1 className="mt-3 text-2xl font-black leading-tight text-azul-marinho sm:text-3xl">{product.title}</h1>
           <p className="mt-1 text-sm text-azul-logo">

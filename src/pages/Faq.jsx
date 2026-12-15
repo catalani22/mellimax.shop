@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import JsonLd from "../components/JsonLd";
 import InstitutionalPage from "../components/InstitutionalPage";
-import { ORIGIN } from "../lib/origin";
+import { CN_WINDOW, ORIGIN } from "../lib/origin";
 import { COMPANY } from "../lib/company.js";
 
 const FAQ = [
@@ -9,7 +9,7 @@ const FAQ = [
     q: "Quais são os prazos de entrega?",
     a: [
       `Selo Verde (${ORIGIN.BR.days}): o produto já está no nosso estoque no Brasil e sai de São Paulo/SP.`,
-      `Selo Vermelho (${ORIGIN.CN.days}): importação direta, com todos os tributos já inclusos no preço.`,
+      `Selo Vermelho (${CN_WINDOW}, conforme o produto): importação direta, com todos os tributos já inclusos no preço.`,
       "Os prazos contam a partir da confirmação do pagamento e podem variar conforme o CEP de destino.",
     ],
   },

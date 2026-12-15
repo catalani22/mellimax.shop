@@ -13,19 +13,19 @@ export const SEASONAL = {
 
 export const VIDEO_GROUPS = [
   [
-    "fones-de-ouvido-bluetooth-tws-sem-fio-com-display-led",
-    "power-bank-mini-sem-fio-2-em-1-10000mah-carregador",
-    "projetor-ultra-hd-para-cinema-em-casa-projecao",
+    "fones-de-ouvido-bluetooth-sem-fio-com-cancelamento",
+    "balanca-digital-corporal-de-bioimpedancia-com-app-mede",
+    "suporte-giratorio-eletrico-360-graus-espelhado-usb",
   ],
   [
-    "suporte-de-mesa-ajustavel-para-celular-e-tablet",
-    "luzes-led-rgb-subaquaticas-com-ventosas-magneticas",
-    "esfregao-e-escova-rotativa-sem-fio-9-em-1-ferramenta",
+    "maquina-de-costura-eletrica-portatil-mini-bivolt",
+    "interruptor-touch-smart-wi-fi-inteligente-tomada",
+    "kit-completo-de-confeitaria-com-24-pecas-sacos",
   ],
   [
-    "hoverboard-inteligente-de-6-5-polegadas-com-sistema",
-    "escova-alisadora-de-cabelo-profissional-aquecida",
-    "lampada-led-bluetooth-e27-12w-com-alto-falante",
+    "brinquedo-automatico-para-gatos-bola-interativa",
+    "limpador-eletrico-removedor-de-cravos-e-poros",
+    "luminaria-esfera-de-cristal-3d-astronauta-na-lua-base",
   ],
 ];
 

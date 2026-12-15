@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import InstitutionalPage, { Section } from "../components/InstitutionalPage";
-import { ORIGIN } from "../lib/origin";
+import { CN_WINDOW, ORIGIN } from "../lib/origin";
 import { COMPANY } from "../lib/company.js";
 
 const SEALS = [
@@ -17,7 +17,7 @@ const SEALS = [
     ...ORIGIN.CN,
     items: [
       "Produto enviado diretamente do fornecedor no exterior (importação direta).",
-      `Entrega em ${ORIGIN.CN.days} após a confirmação do pagamento.`,
+      `Entrega em ${CN_WINDOW} após a confirmação do pagamento, conforme o produto (o prazo aparece na página de cada item).`,
       "Todos os tributos de importação já inclusos no preço: você não paga nada na entrega.",
       "Código de rastreio enviado por e-mail após o despacho.",
     ],
@@ -26,7 +26,7 @@ const SEALS = [
 
 const COMPARE = [
   ["Origem", "Estoque no Brasil (São Paulo/SP)", "Fornecedor no exterior"],
-  ["Prazo", ORIGIN.BR.days, ORIGIN.CN.days],
+  ["Prazo", ORIGIN.BR.days, `${CN_WINDOW} conforme o produto`],
   ["Tributos", "Inclusos no preço", "Inclusos no preço"],
   ["Frete", "Grátis", "Grátis"],
   ["Rastreio", "Sim", "Sim"],
@@ -36,7 +36,7 @@ export default function Envios() {
   return (
     <InstitutionalPage
       title="Envios e prazos"
-      description="Selo Verde: estoque no Brasil, entrega em todo Brasil de 4 a 8 dias úteis. Selo Vermelho: importação, entrega em 12 a 22 dias úteis, tributos inclusos. Frete grátis."
+      description="Selo Verde: estoque no Brasil, entrega em todo Brasil de 4 a 8 dias úteis. Selo Vermelho: importação, entrega em 10 a 22 dias úteis conforme o produto, tributos inclusos. Frete grátis."
       intro="Todo produto sai com frete grátis para todo o Brasil, sem valor mínimo de compra. O selo na foto do produto indica de onde ele sai e quanto tempo leva — sem surpresa na entrega."
     >
       <section aria-label="Selos de envio" className="grid gap-4 sm:grid-cols-2">

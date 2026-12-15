@@ -10,6 +10,7 @@ const cents = (value) => Math.round(value * 100);
 const pix = (price) => (cents(price) - Math.round((cents(price) * 5) / 100)) / 100;
 const oldPix = (price) => Math.round(cents(price) * 0.95) / 100;
 const BR_STRIP = "Entrega em todo Brasil de 4 a 8 dias úteis";
+const CN_STRIP = (product) => `Importação • Entrega em ${String(product.delivery_days).replace("-", " a ")}`;
 
 const readCards = `(() => [...document.querySelectorAll('a[href^="/produto/"]')].slice(0, 12).map((card) => {
   const strip = card.querySelector('span.absolute.inset-x-0');
@@ -120,6 +121,48 @@ export default async function run({ base, newPage, check, shots }) {
   check("checkout anônimo: nenhuma chamada além de /api/auth/config", page.apiCalls().every((call) => call === "GET /api/auth/config"), page.apiCalls().join(","));
   await shots(page, "11-checkout-desktop");
 
+  const fast = catalog.find((product) => product.origin_badge === "CN" && product.delivery_days === "10-16 dias úteis" && product.image_count === 6);
+  const slow = catalog.find((product) => product.origin_badge === "CN" && product.delivery_days === "12-22 dias úteis");
+  const readChina = `(() => ({
+    badge: document.querySelector('main span.inline-block.rounded-lg')?.textContent.trim() ?? '',
+    delivery: document.querySelector('main span.inline-block.rounded-lg')?.parentElement.querySelector('p')?.textContent.trim() ?? '',
+    thumbs: document.querySelectorAll('button[aria-label^="Ver foto"]').length,
+    counter: document.querySelector('span[aria-live="polite"]')?.textContent.trim() ?? '',
+    fields: [...document.querySelectorAll('main dl dt, main dl dd')].map((el) => el.textContent.replace(/\\s+/g, ' ').trim()).join(' '),
+    transit: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)).find((d) => d['@type'] === 'Product')?.offers?.shippingDetails?.deliveryTime?.transitTime ?? null,
+    price: (document.querySelector('main p.text-4xl')?.textContent ?? '').replace(/\\s/g, ' ').trim(),
+    pix: (document.querySelector('main span.text-2xl.text-selo-verde')?.textContent ?? '').replace(/\\s/g, ' ').trim(),
+    overflow: document.documentElement.scrollWidth - window.innerWidth
+  }))()`;
+  await page.goto(`/produto/${fast.slug}`);
+  await page.waitFor("!!document.querySelector('#add-to-cart') && document.querySelectorAll('button[aria-label^=\"Ver foto\"]').length >= 6", { label: "produto da China" });
+  const fastPdp = await page.evaluate(readChina);
+  check(
+    "PDP China: selo vermelho com o prazo do próprio produto (10 a 16 dias úteis)",
+    fastPdp.badge === "Importação • Entrega em 10 a 16 dias úteis • Tributos inclusos • Frete Grátis" && /Entrega em 10 a 16 dias úteis/.test(fastPdp.delivery) && fastPdp.overflow <= 0,
+    `${fastPdp.badge} | ${fastPdp.delivery} | ${fastPdp.overflow}`,
+  );
+  check(
+    "PDP China: galeria completa de 6 fotos, SKU CN-, marca e modelo, preço e Pix do catálogo",
+    fastPdp.thumbs === 6 && fastPdp.counter === "1 / 6" && fastPdp.fields.includes(`SKU CN-${fast.sku.slice(3)}`) && / Categoria \S/.test(fastPdp.fields) && / Marca \S/.test(fastPdp.fields) && / Modelo \S/.test(fastPdp.fields) && fastPdp.price === money(fast.price_brl) && fastPdp.pix === money(pix(fast.price_brl)),
+    JSON.stringify(fastPdp),
+  );
+  check("JSON-LD China: frete grátis com trânsito de 10 a 16 dias", fastPdp.transit?.minValue === 10 && fastPdp.transit?.maxValue === 16, JSON.stringify(fastPdp.transit));
+  await page.goto(`/produto/${slow.slug}`);
+  await page.waitFor("!!document.querySelector('#add-to-cart')", { label: "produto da China com prazo padrão" });
+  const slowPdp = await page.evaluate(readChina);
+  check("PDP China: produto com prazo de 12 a 22 dias mantém o texto padrão", slowPdp.badge === "Importação • Entrega em 12 a 22 dias úteis • Tributos inclusos • Frete Grátis" && slowPdp.transit?.maxValue === 22, JSON.stringify(slowPdp));
+
+  await page.goto("/?departamento=relogios");
+  await page.waitFor("document.querySelectorAll('a[href^=\"/produto/\"]').length >= 8", { label: "departamento Relógios & Smartwatches" });
+  const watchCards = await page.evaluate(readCards);
+  const watchProducts = watchCards.map((card) => bySlug.get(card.slug));
+  check(
+    "vitrine China: tarja vermelha com o prazo de cada produto, sem estourar",
+    watchProducts.length >= 8 && watchProducts.every((product, index) => product?.origin_badge === "CN" && watchCards[index].strip === CN_STRIP(product)) && watchCards.every((card) => !card.over && card.inside && card.textH <= 32 && card.pix.startsWith(`${money(pix(bySlug.get(card.slug).price_brl))} no Pix`)),
+    JSON.stringify(watchCards.map((card, index) => `${card.strip} h=${card.textH}`)),
+  );
+
   const mobile = await newPage({ mobile: true });
   await mobile.goto("/");
   await mobile.waitFor("document.querySelectorAll('a[href^=\"/produto/\"]').length >= 20", { label: "vitrine mobile" });
@@ -141,4 +184,13 @@ export default async function run({ base, newPage, check, shots }) {
   check("mobile carrinho: total no Pix igual ao da PDP", clean(await mobile.text("#cart-pix")) === `${money(pix(same.price_brl))} no Pix ou Cripto (5% OFF)`, await mobile.text("#cart-pix"));
   check("mobile: drawer do carrinho sem rolagem horizontal", (await mobile.evaluate("document.documentElement.scrollWidth - window.innerWidth")) <= 0);
   await shots(mobile, "11-carrinho-mobile");
+  await mobile.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 800, deviceScaleFactor: 3, mobile: true });
+  await mobile.goto(`/produto/${fast.slug}`);
+  await mobile.waitFor("!!document.querySelector('#add-to-cart') && document.querySelectorAll('button[aria-label^=\"Ver foto\"]').length >= 6", { label: "produto com 6 fotos em 320 px" });
+  const narrow = await mobile.evaluate(
+    "(() => { const group = document.querySelector('[role=\"group\"][aria-label=\"Fotos do produto\"]'); return { overflow: document.documentElement.scrollWidth - window.innerWidth, thumbs: group.querySelectorAll('button[aria-label^=\"Ver foto\"]').length, style: getComputedStyle(group).overflowX, scrolls: group.scrollWidth > group.clientWidth, width: window.innerWidth }; })()",
+  );
+  check("mobile 320 px: as 6 miniaturas da China rolam dentro da galeria, sem rolar a página", narrow.width === 320 && narrow.thumbs === 6 && narrow.style === "auto" && narrow.overflow <= 0, JSON.stringify(narrow));
+  await shots(mobile, "11-produto-china-320");
+  await mobile.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
 }

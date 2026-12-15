@@ -3,8 +3,9 @@ import { onlyDigits } from "./documents.js";
 export const COMPANY = Object.freeze({
   brandName: "MeLLi Max Shop",
   legalName: "NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA",
-  cnpj: "",
-  fiscalAddress: "",
+  cnpj: "70.543.694/0001-99",
+  ie: "16911569",
+  fiscalAddress: "Rua Doutor Lacerda Sobrinho, 255, Bloco 01 Apt 1201, Centro, Campos dos Goytacazes/RJ, CEP 28.010-076",
   supportEmail: "suporte@mellimax.shop",
   supportWhatsapp: "",
 });
@@ -24,8 +25,15 @@ export function companyLines(company = COMPANY) {
   return [
     { key: "legalName", label: "Razão social", value: String(company.legalName ?? "").trim() },
     { key: "cnpj", label: "CNPJ", value: company.cnpj ? formatCnpj(company.cnpj) : "" },
+    { key: "ie", label: "Inscrição estadual (RJ)", value: String(company.ie ?? "").trim() },
     { key: "fiscalAddress", label: "Endereço fiscal", value: String(company.fiscalAddress ?? "").trim() },
   ].filter((line) => line.value);
+}
+
+export function fiscalAddressParts(value) {
+  const match = /^(.*),\s*([^,]+)\/([A-Za-z]{2}),\s*CEP\s*([\d.-]+?)\s*$/.exec(String(value ?? "").trim());
+  if (!match) return null;
+  return { street: match[1].trim(), city: match[2].trim(), state: match[3].toUpperCase(), postalCode: match[4].replace(/\D/g, "").replace(/^(\d{5})(\d{3})$/, "$1-$2") };
 }
 
 export function supportContacts(company = COMPANY) {

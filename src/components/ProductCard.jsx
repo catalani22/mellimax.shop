@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 import { formatBRL } from "../lib/format";
 import { pixPrice } from "../lib/geniusRules";
-import { originOf } from "../lib/origin";
+import { originFor } from "../lib/origin";
 import ProductImage from "./ProductImage";
 
 export default function ProductCard({ product }) {
-  const origin = originOf(product.origin_badge);
+  const origin = originFor(product);
 
   return (
     <Link

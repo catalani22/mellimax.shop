@@ -50,6 +50,9 @@ const FEED_EXCLUDE = [
 ];
 const feedExclusion = (title) =>
   FEED_EXCLUDE.find(([label, pattern, require, except]) => (!require || require.test(title)) && pattern.test(title) && !(except && except.test(title)))?.[0] ?? "";
+const REJECTED_FILE = process.env.CATALOG_REJECTED_FILE ?? "/home/netuno/mellimax_reprovados.json";
+const CHINA_FILE = process.env.CATALOG_CHINA_FILE ?? "/home/netuno/mellimax_china_3284.csv";
+const MAX_CHINA_IMAGES = 6;
 const MAIN_FILE = "aliexpress_produtos.json";
 const STORE_FILES = [
   ["cssv_store_catalog.json", "CSSV SHOP Store"],
@@ -88,6 +91,13 @@ const normalizeText = (s) =>
     .toLowerCase()
     .trim();
 const sqlStr = (s) => `'${String(s).replace(/'/g, "''")}'`;
+
+const readRejected = (file) => {
+  const data = JSON.parse(fs.readFileSync(file, "utf8"));
+  const list = Array.isArray(data) ? data : data?.itens;
+  if (!Array.isArray(list) || !list.length) throw new Error(`${file} precisa ter a lista "itens" com os SKUs reprovados.`);
+  return [...new Set(list.map((item) => text(typeof item === "string" ? item : item?.sku)).filter(Boolean))];
+};
 
 export function fromMain(r) {
   const urlsImagens = Array.isArray(r.urls_imagens) ? r.urls_imagens : text(r.urls_imagens).split("|");
@@ -189,6 +199,101 @@ export function fromCn(r) {
 
 export const cnPrice = (landedCost) => Math.max(CN_RULES.MIN_PRICE, round2(landedCost * CN_RULES.MULTIPLIER));
 
+export function parseCsv(content) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  const source = content.charCodeAt(0) === 0xfeff ? content.slice(1) : content;
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (source[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else quoted = false;
+      } else field += ch;
+      continue;
+    }
+    if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\n") {
+      row.push(field.replace(/\r$/, ""));
+      rows.push(row);
+      row = [];
+      field = "";
+    } else field += ch;
+  }
+  if (field.length || row.length) {
+    row.push(field.replace(/\r$/, ""));
+    rows.push(row);
+  }
+  return rows;
+}
+
+export function readChinaCsv(content) {
+  const rows = parseCsv(content);
+  const header = (rows.shift() ?? []).map((name) => name.trim());
+  const required = ["aliexpress_item_id", "title", "price_brl", "category", "google_product_category", "imagem_1"];
+  const missing = required.filter((name) => !header.includes(name));
+  if (missing.length) throw new Error(`CSV da China sem as colunas ${missing.join(", ")} (${CHINA_FILE}).`);
+  return rows.filter((cells) => cells.some((cell) => cell.trim() !== "")).map((cells) => Object.fromEntries(header.map((name, i) => [name, text(cells[i])])));
+}
+
+const jsonObject = (value) => {
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+export function fromChina(row) {
+  const itemId = text(row.aliexpress_item_id);
+  const sku = itemId ? `CN-${itemId}` : "";
+  const title = cleanText(row.title).replace(/^aliexpress\s+/i, "");
+  const unitCost = round2(positive(row.preco_custo_aliexpress_brl));
+  const variation = jsonObject(row.variacoes_aliexpress);
+  const images = uniq(Array.from({ length: MAX_CHINA_IMAGES }, (_, i) => text(row[`imagem_${i + 1}`])).filter(isHttpUrl));
+  return {
+    source: "china",
+    sku,
+    itemId,
+    title,
+    description: "",
+    brand: text(row.marca),
+    model: text(row.modelo),
+    category: text(row.category),
+    country: "china",
+    cost: unitCost,
+    supplierName: text(row.fornecedor_nome),
+    supplierUrl: text(row.url_aliexpress),
+    images,
+    video: "",
+    status: "",
+    quarantine: itemQuarantined(sku, itemId, title),
+    costs: {
+      unit_cost_brl: unitCost,
+      shipping_cost_brl: round2(positive(row.custo_frete_vendedor_brl)),
+      import_tax_brl: round2(positive(row.imposto_estimado_brl)),
+      total_landed_cost_brl: round2(positive(row.custo_total_operacao_brl)),
+    },
+    ordersCount: Math.floor(positive(row.vendas_aliexpress)),
+    productRating: positive(row.avaliacao_produto),
+    supplierRating: positive(row.fornecedor_avaliacao),
+    freeShippingVerified: flag(row.frete_gratis_confirmado_ali),
+    variantSku: text(variation.sku_id_padrao),
+    price: round2(positive(row.price_brl)),
+    deliveryDays: text(row.delivery_days),
+    googleCategory: text(row.google_product_category),
+    department: text(row.department),
+  };
+}
+
 export function cnVerdict(item) {
   const costs = item.costs;
   const landedCost = round2(costs.unit_cost_brl + costs.shipping_cost_brl + costs.import_tax_brl);
@@ -273,7 +378,7 @@ const isBR = (country) => /^(brasil|brazil|br)$/.test(country);
 const BASE_COSTS = (cost) => ({ unit_cost_brl: round2(cost), shipping_cost_brl: 0, import_tax_brl: 0, total_landed_cost_brl: round2(cost) });
 const BASE_METRICS = { ordersCount: 0, productRating: 0, supplierRating: 0, freeShippingVerified: false, variantSku: "" };
 
-export function buildCatalog({ baseItems, cnItems = [] }) {
+export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejectedSkus = [] }) {
   const byKey = new Map();
   let droppedInvalid = 0;
   for (const p of baseItems) {
@@ -310,14 +415,20 @@ export function buildCatalog({ baseItems, cnItems = [] }) {
     if (key) keptKeys.push({ key, p });
     kept.add(p);
   }
-  const byTitle = [...byKey.values()].filter((p) => kept.has(p));
-  const collisionsKeptMain = byTitle.filter((p) => titleCollisions.has(titleKey(p.title)) && p.source === "main").length;
+  const byTitleAll = [...byKey.values()].filter((p) => kept.has(p));
+  const collisionsKeptMain = byTitleAll.filter((p) => titleCollisions.has(titleKey(p.title)) && p.source === "main").length;
+
+  const rejected = new Set(rejectedSkus.filter(Boolean));
+  const byTitle = byTitleAll.filter((p) => !rejected.has(p.sku));
+  const rejectedDropped = { listed: rejected.size, base: byTitleAll.length - byTitle.length, cn: 0, china: 0 };
 
   const products = [];
   const usedSlugs = new Set();
   const usedSkus = new Set();
-  const addProduct = (p, { origin, cost, price, costs, metrics, multiplier }) => {
-    let slug = slugify(p.title).slice(0, 80).replace(/-+$/, "") || `produto-${p.itemId}`;
+  const addProduct = (p, { origin, cost, price, costs, metrics, multiplier, deliveryDays, fullGallery }) => {
+    let slug = slugify(p.title);
+    if (slug.length > 80) slug = slug.slice(0, 80).replace(/-[^-]*$/, "");
+    slug = slug.replace(/-+$/, "") || `produto-${p.itemId}`;
     for (let i = 2; usedSlugs.has(slug); i++) slug = `${slug.replace(/-\d+$/, "")}-${i}`;
     usedSlugs.add(slug);
     let sku = p.sku || `AE-${p.itemId}`;
@@ -329,7 +440,7 @@ export function buildCatalog({ baseItems, cnItems = [] }) {
     const model = p.model && !/^(padr[ãa]o|gen[ée]ric[oa]|-)$/i.test(p.model) ? p.model : "";
     const video = isHttpUrl(p.video) ? p.video : "";
     const excludedBy = feedExclusion(p.title);
-    const gallery = p.images.slice(0, MAX_CATALOG_IMAGES);
+    const gallery = p.images.slice(0, fullGallery ? MAX_CHINA_IMAGES : MAX_CATALOG_IMAGES);
     products.push({
       id: products.length + 1,
       sku,
@@ -341,7 +452,7 @@ export function buildCatalog({ baseItems, cnItems = [] }) {
       detailsSource: cleaned ? "fonte" : "genérica",
       category: p.category,
       origin_badge: origin,
-      delivery_days: DELIVERY[origin],
+      delivery_days: deliveryDays || DELIVERY[origin],
       supplierName: p.supplierName,
       supplierUrl: p.supplierUrl,
       cost_brl: round2(cost),
@@ -377,6 +488,7 @@ export function buildCatalog({ baseItems, cnItems = [] }) {
   const seenKeys = new Set();
   const seenTitles = new Set();
   for (const p of [...cnItems].sort((a, b) => completeness(b) - completeness(a))) {
+    if (rejected.has(p.sku)) { rejectedDropped.cn++; continue; }
     const verdict = cnVerdict(p);
     if (verdict.reason) {
       reject(verdict.reason);
@@ -403,7 +515,35 @@ export function buildCatalog({ baseItems, cnItems = [] }) {
     });
   }
 
-  return { products, stats: { droppedInvalid, droppedByTitle, droppedUnpriceable, titleCollisions: titleCollisions.size, collisionsKeptMain, videosRecovered, cn } };
+  const china = { total: chinaItems.length, imported: 0, duplicated: 0, floor: 0, shielded: 0, rejected: {} };
+  const chinaReject = (reason) => {
+    china.rejected[reason] = (china.rejected[reason] ?? 0) + 1;
+  };
+  for (const p of chinaItems) {
+    if (rejected.has(p.sku)) { rejectedDropped.china++; chinaReject("reprovado"); continue; }
+    if (!p.itemId || !p.title || !(p.price > 0) || !p.images.length || !(p.costs.total_landed_cost_brl > 0)) { chinaReject("sem id, título, preço, custo ou imagem"); continue; }
+    if (byKey.has(p.itemId) || seenKeys.has(p.itemId)) { china.duplicated++; continue; }
+    seenKeys.add(p.itemId);
+    const price = Math.max(MIN_PRICE, p.price);
+    if (price !== p.price) china.floor++;
+    china.imported++;
+    if (p.quarantine || RESTRICTED.test(p.title) || feedExclusion(p.title)) china.shielded++;
+    addProduct(p, {
+      origin: "CN",
+      cost: p.costs.total_landed_cost_brl,
+      price,
+      costs: { unit_cost_brl: p.costs.unit_cost_brl, shipping_cost_brl: p.costs.shipping_cost_brl, import_tax_brl: p.costs.import_tax_brl, total_landed_cost_brl: p.costs.total_landed_cost_brl },
+      metrics: { ordersCount: p.ordersCount, productRating: p.productRating, supplierRating: p.supplierRating, freeShippingVerified: p.freeShippingVerified, variantSku: p.variantSku },
+      multiplier: round2(price / p.costs.total_landed_cost_brl),
+      deliveryDays: p.deliveryDays,
+      fullGallery: true,
+    });
+  }
+
+  return {
+    products,
+    stats: { droppedInvalid, droppedByTitle, droppedUnpriceable, titleCollisions: titleCollisions.size, collisionsKeptMain, videosRecovered, cn, china, rejectedDropped },
+  };
 }
 
 function writeShards(active) {
@@ -466,9 +606,24 @@ function main() {
     for (const row of rows) cnItems.push(fromCn(row));
   }
 
+  let rejectedSkus = [];
+  let chinaItems = [];
+  let statsTitles = 0;
+  try {
+    if (!fs.existsSync(REJECTED_FILE)) throw new Error("arquivo não encontrado");
+    rejectedSkus = readRejected(REJECTED_FILE);
+    if (!fs.existsSync(CHINA_FILE)) throw new Error("arquivo não encontrado");
+    const chinaRows = readChinaCsv(fs.readFileSync(CHINA_FILE, "utf8"));
+    statsTitles = chinaRows.filter((row) => /^aliexpress\s+/i.test(row.title.trim())).length;
+    chinaItems = chinaRows.map(fromChina);
+  } catch (error) {
+    console.error(`ERRO: lista de reprovados ou CSV da China inválidos (${REJECTED_FILE}, ${CHINA_FILE}): ${error.message}`);
+    process.exit(1);
+  }
+
   const baseItems = [...mainItems, ...storeItems];
-  const { products, stats } = buildCatalog({ baseItems, cnItems });
-  const candidates = baseItems.length + cnItems.length;
+  const { products, stats } = buildCatalog({ baseItems, cnItems, chinaItems, rejectedSkus });
+  const candidates = baseItems.length + cnItems.length + chinaItems.length;
 
   const sourceVideos = new Map(mainItems.filter((p) => isHttpUrl(p.video)).map((p) => [p.itemId, p.video]));
   const missingVideos = products.filter((p) => sourceVideos.has(p.itemId) && !p.video_url);
@@ -519,8 +674,17 @@ function main() {
 
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
   const count = (fn) => products.filter(fn).length;
-  const { cn } = stats;
-  console.log(`fontes: main=${mainItems.length} lojas=${storeRows} cn=${cnRows}${cnFiles.length ? ` (${cnFiles.join(", ")})` : " (nenhum arquivo opcional encontrado)"} | candidatos=${candidates}`);
+  const { cn, china, rejectedDropped } = stats;
+  console.log(`fontes: main=${mainItems.length} lojas=${storeRows} cn=${cnRows}${cnFiles.length ? ` (${cnFiles.join(", ")})` : " (nenhum arquivo opcional encontrado)"} china=${china.total} (${path.basename(CHINA_FILE)}) | candidatos=${candidates}`);
+  const rejectedMissing = rejectedDropped.listed - rejectedDropped.base - rejectedDropped.cn - rejectedDropped.china;
+  console.log(`reprovados: ${rejectedDropped.listed} SKUs na lista | removidos base=${rejectedDropped.base} cn=${rejectedDropped.cn} china=${rejectedDropped.china} | fora do catálogo=${rejectedMissing}`);
+  if (rejectedMissing) {
+    console.error("ERRO: há SKU reprovado que não entrou no catálogo depois da deduplicação; confira a lista antes de publicar.");
+    process.exit(1);
+  }
+  console.log(
+    `china: importados=${china.imported} | item id já na base=${china.duplicated} | piso ${MIN_PRICE.toFixed(2)} aplicado=${china.floor} | blindagem feed/quarentena=${china.shielded} | título sem o prefixo AliExpress=${statsTitles}${Object.keys(china.rejected).length ? ` | recusados: ${Object.entries(china.rejected).sort((a, b) => b[1] - a[1]).map(([reason, total]) => `${reason}=${total}`).join("; ")}` : ""}`,
+  );
   console.log(`total único: ${products.length} (descartados sem sku/id=${stats.droppedInvalid}, título duplicado=${stats.droppedByTitle}, sem custo/título=${stats.droppedUnpriceable})`);
   console.log(`deduplicação por título: ${stats.titleCollisions} grupos, fonte principal mantida em ${stats.collisionsKeptMain} | vídeo: ${active.filter((p) => p.video_url).length} ativos com video_url`);
   console.log(`origem: BR=${count((p) => p.origin_badge === "BR")} CN=${count((p) => p.origin_badge === "CN")} (lojas brutas com país inferido BR=${storeInferredBR})`);

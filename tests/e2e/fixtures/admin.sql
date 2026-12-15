@@ -12,17 +12,6 @@ INSERT INTO orders (id, user_id, cpf, status, payment_method, subtotal_brl, disc
   (9107, 9001, '52998224725', 'cancelled', 'pix', 79.90, 4.00, 75.90, json_object('fullName', 'Ana Souza', 'cpf', '52998224725', 'birthDate', '1990-05-12', 'phone', '11988887777', 'cep', '01310000', 'street', 'Avenida Paulista', 'number', '1000', 'complement', 'Sem complemento', 'neighborhood', 'Bela Vista', 'city', 'São Paulo', 'state', 'SP'), '', '', NULL, NULL, datetime('now', '-5 days')),
   (9108, 9002, '15350946056', 'paid', 'card', 79.90, 0, 79.90, json_object('fullName', 'Bruno Costa', 'cpf', '15350946056', 'birthDate', '1985-11-03', 'phone', '21988776655', 'cep', '22041001', 'street', 'Rua do Catete', 'number', '245', 'complement', 'Sem complemento', 'neighborhood', 'Catete', 'city', 'Rio de Janeiro', 'state', 'RJ'), '', '', datetime('now', '-40 days'), NULL, datetime('now', '-41 days'));
 
-INSERT INTO order_items (order_id, product_id, sku, title, qty, unit_price_brl, supplier_url) VALUES
-  (9101, 2, 'AE-0002-1005010125051191', 'Cortador de Unha', 1, 79.90, 'https://www.aliexpress.com/item/9001001.html'),
-  (9101, 3, 'AE-0003-1005012399920067', 'Lixadeira de Unha', 2, 79.90, 'https://www.aliexpress.com/item/9001002.html'),
-  (9102, 5, 'AE-0005-1005011945969630', 'Power Bank', 1, 96.80, 'https://www.aliexpress.com/item/9001003.html'),
-  (9103, 3, 'AE-0003-1005012399920067', 'Lixadeira de Unha', 1, 79.90, 'https://www.aliexpress.com/item/9001002.html'),
-  (9104, 5, 'AE-0005-1005011945969630', 'Power Bank', 1, 96.80, 'https://www.aliexpress.com/item/9001003.html'),
-  (9105, 2, 'AE-0002-1005010125051191', 'Cortador de Unha', 1, 79.90, 'https://www.aliexpress.com/item/9001001.html'),
-  (9106, 5, 'AE-0005-1005011945969630', 'Power Bank', 1, 96.80, 'https://www.aliexpress.com/item/9001003.html'),
-  (9107, 2, 'AE-0002-1005010125051191', 'Cortador de Unha', 1, 79.90, 'https://www.aliexpress.com/item/9001001.html'),
-  (9108, 2, 'AE-0002-1005010125051191', 'Cortador de Unha', 1, 79.90, 'https://www.aliexpress.com/item/9001001.html');
-
 INSERT INTO tickets (id, order_id, user_id, subject, message, status, admin_reply, created_at, updated_at) VALUES
   (9201, 9105, 9001, 'Onde está meu pedido?', 'Fiz o pedido 9105 e ainda não recebi o código de rastreio.', 'open', '', datetime('now', '-2 hours'), datetime('now', '-2 hours')),
   (9202, NULL, 9002, 'Troca de tamanho', 'Comprei o tamanho M, mas preciso do G.', 'open', '', datetime('now', '-1 hour'), datetime('now', '-1 hour')),

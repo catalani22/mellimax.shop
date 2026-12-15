@@ -1,4 +1,4 @@
-import { originOf } from "./origin.js";
+import { deliveryRange, originOf } from "./origin.js";
 
 export const CART_KEY = "mm_cart";
 export const MAX_QTY = 10;
@@ -38,6 +38,7 @@ export const toCartItem = (product, qty = 1) => ({
   price: product.price_brl,
   image: product.images?.[0] ?? "",
   origin: product.origin_badge,
+  ...(product.delivery_days && { deliveryDays: product.delivery_days }),
   qty: Math.min(Math.max(qty, 1), MAX_QTY),
 });
 
@@ -50,6 +51,7 @@ export function withCatalog(item, product) {
     price: Number.isFinite(product.price_brl) ? product.price_brl : item.price,
     image: product.images?.[0] ?? item.image,
     origin: product.origin_badge ?? item.origin,
+    ...((product.delivery_days ?? item.deliveryDays) && { deliveryDays: product.delivery_days ?? item.deliveryDays }),
   };
 }
 
@@ -79,7 +81,7 @@ export function updateCartPrices(items, lines = []) {
 }
 
 export function deliveryWindow(items) {
-  const ranges = items.map((item) => originOf(item.origin).daysRange);
+  const ranges = items.map((item) => deliveryRange(item.deliveryDays) ?? originOf(item.origin).daysRange);
   if (!ranges.length) return null;
   return [Math.min(...ranges.map(([min]) => min)), Math.max(...ranges.map(([, max]) => max))];
 }

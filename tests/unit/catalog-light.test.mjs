@@ -14,7 +14,7 @@ const MAX_CATALOG_BYTES = 8 * 1024 * 1024;
 test("catálogo leve: catalog.json leva só a capa e o total de fotos; a galeria completa fica no shard do produto", () => {
   for (const product of catalog) {
     assert.equal(product.images.length, 1, product.slug);
-    assert.ok(Number.isInteger(product.image_count) && product.image_count >= 1 && product.image_count <= 4, product.slug);
+    assert.ok(Number.isInteger(product.image_count) && product.image_count >= 1 && product.image_count <= (product.origin_badge === "CN" ? 6 : 4), product.slug);
     const entry = shard(product.slug);
     assert.ok(Array.isArray(entry.images), product.slug);
     assert.equal(entry.images.length, product.image_count, product.slug);
@@ -22,8 +22,8 @@ test("catálogo leve: catalog.json leva só a capa e o total de fotos; a galeria
   }
   const bytes = fs.statSync(path.join(PUBLIC, "data", "catalog.json")).size;
   const perProduct = bytes / catalog.length;
-  assert.ok(bytes < 1.6 * 1024 * 1024, String(bytes));
-  assert.ok(perProduct < 500, String(perProduct));
+  assert.ok(bytes < 2.6 * 1024 * 1024, String(bytes));
+  assert.ok(perProduct < 560, String(perProduct));
   assert.ok(MAX_CATALOG_BYTES / perProduct > 15000, `teto comporta ${Math.floor(MAX_CATALOG_BYTES / perProduct)} produtos`);
   assert.equal("cost_brl" in catalog[0], false);
   assert.equal(SHARD_COUNT, 64);

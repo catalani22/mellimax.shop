@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { shardPath, shardOf } from "../../../src/lib/shards.js";
+import { buildDepartments } from "../../../src/lib/departments.js";
 
 export const title = "Páginas públicas";
 const ROOT = path.resolve(new URL("../../..", import.meta.url).pathname);
@@ -12,6 +13,9 @@ const visit = (page, slug) => page.evaluate(`(() => { history.pushState({}, '', 
 
 export default async function run({ newPage, check, shots }) {
   const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
+  const departments = buildDepartments(JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/categories.json"), "utf8")));
+  const ADDED = ["Relógios & Smartwatches", "Games & Periféricos", "Casa Inteligente", "Cozinha Gourmet & Café", "Viagem & Organização", "Jardim & Camping"];
+  const countOf = (id) => departments.find((dept) => dept.id === id)?.count;
   const page = await newPage({});
   await page.goto("/");
   await page.waitFor("document.querySelectorAll('a[href^=\"/produto/\"]').length >= 20", { label: "vitrine carregada" });
@@ -25,11 +29,29 @@ export default async function run({ newPage, check, shots }) {
     overflow: document.documentElement.scrollWidth - window.innerWidth
   }))()`);
   const department = (name) => home.departments.find((text) => text.startsWith(name));
+  const expectedOrder = [...departments.slice(0, 12).map((dept) => dept.name), ...ADDED];
   check("home: 20+ produtos na vitrine", home.cards >= 20, home.cards);
   check("home: título da loja", /MeLLi Max Shop/.test(home.title), home.title);
-  check("barra: Todos (3112) fixado", /^Todos\s*\(3112\)$/.test(home.all ?? ""), home.all);
-  check("departamentos: Casa & Cozinha com 1.104", department("Casa & Cozinha")?.includes("(1104)"), department("Casa & Cozinha"));
-  check("departamentos: Ferramentas & Utilidades com 257", department("Ferramentas & Utilidades")?.includes("(257)"), department("Ferramentas & Utilidades"));
+  check(`barra: Todos (${catalog.length}) fixado`, new RegExp(`^Todos\\s*\\(${catalog.length}\\)$`).test(home.all ?? ""), home.all);
+  check(`departamentos: Casa & Cozinha com ${countOf("casa-cozinha")}`, department("Casa & Cozinha")?.includes(`(${countOf("casa-cozinha")})`), department("Casa & Cozinha"));
+  check(`departamentos: Ferramentas & Utilidades com ${countOf("ferramentas")}`, department("Ferramentas & Utilidades")?.includes(`(${countOf("ferramentas")})`), department("Ferramentas & Utilidades"));
+  check(
+    "barra: os 18 departamentos na ordem certa, com os 6 novos no fim",
+    home.departments.slice(1).length === 18 && home.departments.slice(1).every((text, index) => text.startsWith(expectedOrder[index])) && home.departments.slice(13).every((text, index) => text.startsWith(ADDED[index])),
+    home.departments.join(" | "),
+  );
+  const grid = await page.evaluate(`(() => {
+    const section = document.querySelector('section[aria-labelledby="departamentos"]');
+    const cards = [...section.querySelectorAll('a[data-department-card]')];
+    const top = (card) => Math.round(card.getBoundingClientRect().top);
+    const rows = [...new Set(cards.map(top))];
+    return { count: cards.length, columns: getComputedStyle(cards[0].parentElement).gridTemplateColumns.split(" ").length, rows: rows.length, perRow: rows.map((y) => cards.filter((card) => top(card) === y).length), order: cards.map((card) => card.dataset.departmentCard), height: Math.round(section.getBoundingClientRect().height) };
+  })()`);
+  check(
+    "home desktop: grade simétrica 6×3 com os 6 novos departamentos na terceira linha",
+    grid.count === 18 && grid.columns === 6 && grid.rows === 3 && grid.perRow.every((total) => total === 6) && JSON.stringify(grid.order) === JSON.stringify(departments.map((dept) => dept.id)) && grid.order.slice(12).join() === "relogios,games,casa-inteligente,cozinha-gourmet,viagem,jardim-camping",
+    JSON.stringify(grid),
+  );
   check("home anônima: zero chamadas /api", page.apiCalls().length === 0, page.apiCalls().join(", "));
   check("home: zero .mp4 no load", page.hits(/\\.mp4/) === 0);
   const company = await page.evaluate(`(() => {
@@ -37,22 +59,31 @@ export default async function run({ newPage, check, shots }) {
     const nodes = [...document.querySelectorAll('script[type="application/ld+json"]')].map((el) => JSON.parse(el.textContent));
     return { lines, footer: document.querySelector('footer')?.textContent.replace(/\\s+/g, ' ').trim() ?? '', organization: nodes.find((node) => node['@type'] === 'Organization') ?? null };
   })()`);
+  const COMPANY_LINES = [
+    "Razão social: NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA",
+    "CNPJ: 70.543.694/0001-99",
+    "Inscrição estadual (RJ): 16911569",
+    "Endereço fiscal: Rua Doutor Lacerda Sobrinho, 255, Bloco 01 Apt 1201, Centro, Campos dos Goytacazes/RJ, CEP 28.010-076",
+  ];
   check(
-    "rodapé: mostra a razão social e não mostra CNPJ nem endereço fiscal enquanto não emitidos",
-    JSON.stringify(company.lines) === JSON.stringify(["Razão social: NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA"]) && /suporte@mellimax\.shop/.test(company.footer) && !/CNPJ|Endereço fiscal|WhatsApp|em cadastro|A definir/.test(company.footer),
+    "rodapé: razão social, CNPJ, inscrição estadual e endereço fiscal da SLU, sem placeholder",
+    JSON.stringify(company.lines) === JSON.stringify(COMPANY_LINES) && /suporte@mellimax\.shop/.test(company.footer) && !/WhatsApp|em cadastro|A definir/.test(company.footer),
     JSON.stringify(company.lines),
   );
   check(
-    "home: JSON-LD de Organization com a razão social da SLU, sem CNPJ inventado e sem avaliações",
-    company.organization?.legalName === "NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA" && company.organization?.name === "MeLLi Max Shop" && !("taxID" in company.organization) && !("address" in company.organization) && !/review|aggregateRating/i.test(JSON.stringify(company.organization)),
+    "home: JSON-LD de Organization com taxID e endereço estruturado, sem avaliações",
+    company.organization?.legalName === "NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA" &&
+      company.organization?.name === "MeLLi Max Shop" &&
+      company.organization.taxID === "70.543.694/0001-99" &&
+      JSON.stringify(company.organization.address) === JSON.stringify({ "@type": "PostalAddress", streetAddress: "Rua Doutor Lacerda Sobrinho, 255, Bloco 01 Apt 1201, Centro", addressLocality: "Campos dos Goytacazes", addressRegion: "RJ", postalCode: "28010-076", addressCountry: "BR" }) &&
+      !/review|aggregateRating/i.test(JSON.stringify(company.organization)),
     JSON.stringify(company.organization),
   );
 
   await page.click('button[aria-controls="menu-categorias"]');
   await page.waitFor("!!document.querySelector('#menu-categorias')", { label: "drawer aberto" });
   const drawer = await page.evaluate(`document.querySelector('#menu-categorias').textContent`);
-  const names = ["Ferramentas & Utilidades", "Tecnologia & Áudio", "Casa & Cozinha", "Beleza & Cuidados", "Moda & Acessórios", "Esporte & Lazer", "Importados", "Pets", "Automotivo", "Bebês & Brinquedos", "Papelaria & Arte", "Iluminação"];
-  check("drawer: abre com os 12 departamentos", names.every((name) => drawer.includes(name)), names.filter((name) => !drawer.includes(name)).join(", "));
+  check("drawer: abre com os 18 departamentos", expectedOrder.every((name) => drawer.includes(name)), expectedOrder.filter((name) => !drawer.includes(name)).join(", "));
   check("drawer: botão Ver todos os produtos", /Ver todos os produtos/i.test(drawer));
   await page.press("Escape");
   await page.waitFor("!document.querySelector('#menu-categorias')", { label: "drawer fechado" });
@@ -86,6 +117,10 @@ export default async function run({ newPage, check, shots }) {
   });
   const selected = await page.evaluate(`document.querySelector('nav[aria-label="Departamentos"] a[aria-current="page"]')?.textContent.trim() ?? ""`);
   check("departamento: clique filtra a vitrine e marca a barra", /Casa & Cozinha/.test(selected), selected);
+  await page.click('a[data-department-card="relogios"]');
+  await page.waitFor("location.search.includes('departamento=relogios') && (document.querySelector('ul[aria-label=\"Filtros ativos\"]')?.textContent ?? '').includes('Relógios & Smartwatches')", { label: "departamento novo filtrado" });
+  const watches = await page.evaluate(`({ cards: document.querySelectorAll('a[href^="/produto/"]').length, allChina: [...document.querySelectorAll('a[href^="/produto/"]')].every((card) => card.querySelector('span')?.textContent.includes('Importação')), chip: document.querySelector('ul[aria-label="Filtros ativos"]')?.textContent ?? '' })`);
+  check("departamento novo: Relógios & Smartwatches abre com produtos da China e o chip do filtro", watches.cards >= 1 && watches.allChina && /Relógios & Smartwatches/.test(watches.chip), JSON.stringify(watches));
 
   const product = catalog.find((item) => item.image_count >= 3);
   await page.goto(`/produto/${product.slug}`);
@@ -143,11 +178,11 @@ export default async function run({ newPage, check, shots }) {
   await page.waitFor("!!document.querySelector('[data-company-card]')", { label: "dados da empresa em /trocas" });
   const institutional = await page.evaluate(`(() => { const card = document.querySelector('[data-company-card]'); return { text: card.textContent.replace(/\\s+/g, ' ').trim(), links: [...card.querySelectorAll('a')].map((a) => a.getAttribute('href')) }; })()`);
   check(
-    "institucional: /trocas mostra os dados da empresa com razão social e e-mail, sem placeholder",
+    "institucional: /trocas mostra razão social, CNPJ, inscrição estadual, endereço fiscal e e-mail, sem placeholder",
     /Dados da empresa/.test(institutional.text) &&
-      institutional.text.includes("Razão social: NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA") &&
+      COMPANY_LINES.every((line) => institutional.text.includes(line)) &&
       institutional.text.includes("E-mail: suporte@mellimax.shop") &&
-      !/CNPJ|Endereço fiscal|WhatsApp|em cadastro|A definir/.test(institutional.text) &&
+      !/WhatsApp|em cadastro|A definir/.test(institutional.text) &&
       JSON.stringify(institutional.links) === JSON.stringify(["mailto:suporte@mellimax.shop"]),
     institutional.text,
   );
@@ -164,11 +199,28 @@ export default async function run({ newPage, check, shots }) {
   check("mobile: home sem rolagem horizontal", homeMobile.overflow <= 0, homeMobile.overflow);
   check("mobile: ícone da conta visível no header", homeMobile.width >= 24 && homeMobile.label === "none", JSON.stringify(homeMobile));
   const footerMobile = await mobile.evaluate(`(() => ({ lines: [...document.querySelectorAll('footer [data-company-line]')].map((el) => el.textContent.replace(/\\s+/g, ' ').trim()) }))()`);
-  check("mobile: rodapé com a razão social e sem CNPJ ou endereço fiscal", footerMobile.lines.length === 1 && footerMobile.lines[0] === "Razão social: NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA", JSON.stringify(footerMobile));
+  check("mobile: rodapé com razão social, CNPJ, inscrição estadual e endereço fiscal", JSON.stringify(footerMobile.lines) === JSON.stringify(COMPANY_LINES), JSON.stringify(footerMobile));
+  await mobile.evaluate("window.scrollTo(0, document.querySelector('section[aria-labelledby=\"departamentos\"]').getBoundingClientRect().top + window.scrollY - 60); true");
+  await shots(mobile, "6-departamentos-mobile");
+  const strip = await mobile.evaluate(`(() => {
+    const section = document.querySelector('section[aria-labelledby="departamentos"]');
+    const cards = [...section.querySelectorAll('a[data-department-card]')];
+    const scroller = cards[0].parentElement;
+    const style = getComputedStyle(scroller);
+    return { cards: cards.length, display: style.display, overflowX: style.overflowX, scrollable: scroller.scrollWidth > scroller.clientWidth, height: Math.round(section.getBoundingClientRect().height), productsTop: Math.round(document.querySelector('#vitrine').getBoundingClientRect().top + window.scrollY), overflow: document.documentElement.scrollWidth - window.innerWidth };
+  })()`);
+  check(
+    "mobile: os 18 departamentos numa faixa horizontal rolável, sem rolar a página e sem empilhar",
+    strip.cards === 18 && strip.display === "flex" && strip.overflowX === "auto" && strip.scrollable && strip.overflow <= 0 && strip.height < 260 && strip.productsTop < 800,
+    JSON.stringify(strip),
+  );
+  const lastBadge = await mobile.evaluate(`(() => { const cards = [...document.querySelectorAll('a[data-department-card]')]; const scroller = cards[0].parentElement; scroller.scrollLeft = scroller.scrollWidth; const rect = cards.at(-1).getBoundingClientRect(); return { name: cards.at(-1).textContent.replace(/\\s+/g, ' ').trim(), left: Math.round(rect.left), right: Math.round(rect.right), width: window.innerWidth, overflow: document.documentElement.scrollWidth - window.innerWidth }; })()`);
+  check("mobile: rolando a faixa, o último departamento (Jardim & Camping) fica visível", /Jardim & Camping/.test(lastBadge.name) && lastBadge.left >= 0 && lastBadge.right <= lastBadge.width && lastBadge.overflow <= 0, JSON.stringify(lastBadge));
+  await shots(mobile, "6-departamentos-mobile-fim");
   await mobile.goto("/trocas");
   await mobile.waitFor("!!document.querySelector('[data-company-card]')", { label: "dados da empresa em /trocas no mobile" });
   const cardMobile = await mobile.evaluate(`(() => ({ overflow: document.documentElement.scrollWidth - window.innerWidth, lines: document.querySelectorAll('[data-company-card] [data-company-line]').length, text: document.querySelector('[data-company-card]').textContent.includes('NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA') }))()`);
-  check("mobile: dados da empresa em /trocas sem rolagem horizontal e sem CNPJ", cardMobile.overflow <= 0 && cardMobile.lines === 1 && cardMobile.text, JSON.stringify(cardMobile));
+  check("mobile: dados da empresa em /trocas com as 4 linhas e sem rolagem horizontal", cardMobile.overflow <= 0 && cardMobile.lines === 4 && cardMobile.text, JSON.stringify(cardMobile));
   await mobile.goto("/minha-conta");
   await mobile.waitFor("!!document.querySelector('[role=\"tab\"]')", { label: "conta mobile" });
   const accountOverflow = await mobile.evaluate(`document.documentElement.scrollWidth - window.innerWidth`);

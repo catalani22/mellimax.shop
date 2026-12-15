@@ -1,6 +1,6 @@
-import { COMPANY } from "./company.js";
+import { COMPANY, fiscalAddressParts } from "./company.js";
 import { productImage } from "./images.js";
-import { originOf } from "./origin.js";
+import { originFor } from "./origin.js";
 import { STORE } from "./store.js";
 
 export const RETURN_DAYS = 7;
@@ -11,7 +11,7 @@ const days = (minValue, maxValue) => ({ "@type": "QuantitativeValue", minValue, 
 export const RETURN_POLICY = Object.freeze({
   "@type": "MerchantReturnPolicy",
   applicableCountry: "BR",
-  returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturn",
+  returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
   merchantReturnDays: RETURN_DAYS,
   returnMethod: "https://schema.org/ReturnByMail",
   returnFees: "https://schema.org/FreeReturn",
@@ -20,6 +20,13 @@ export const RETURN_POLICY = Object.freeze({
 
 export function organizationNode(extra = {}, company = COMPANY) {
   return { "@type": "Organization", name: company.brandName, legalName: company.legalName, ...extra };
+}
+
+export function postalAddress(company = COMPANY) {
+  if (!company.fiscalAddress) return null;
+  const parts = fiscalAddressParts(company.fiscalAddress);
+  if (!parts) return { "@type": "PostalAddress", streetAddress: company.fiscalAddress, addressCountry: "BR" };
+  return { "@type": "PostalAddress", streetAddress: parts.street, addressLocality: parts.city, addressRegion: parts.state, postalCode: parts.postalCode, addressCountry: "BR" };
 }
 
 export function organizationJsonLd(company = COMPANY) {
@@ -37,12 +44,13 @@ export function organizationJsonLd(company = COMPANY) {
     ),
   };
   if (company.cnpj) node.taxID = company.cnpj;
-  if (company.fiscalAddress) node.address = { "@type": "PostalAddress", streetAddress: company.fiscalAddress, addressCountry: "BR" };
+  const address = postalAddress(company);
+  if (address) node.address = address;
   return node;
 }
 
 export function productJsonLd(product, details, description, url) {
-  const [minDays, maxDays] = originOf(product.origin_badge).daysRange;
+  const [minDays, maxDays] = originFor(product).daysRange;
   return {
     "@context": "https://schema.org",
     "@type": "Product",

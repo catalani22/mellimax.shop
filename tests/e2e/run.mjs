@@ -4,6 +4,7 @@ import net from "node:net";
 import path from "node:path";
 import { weekGroup } from "../../src/lib/heroCampaign.js";
 import { launchChrome, newPage } from "./cdp.mjs";
+import { fixtureProducts, supplierUrl } from "./suites/fixtureProducts.mjs";
 
 const ROOT = path.resolve(new URL("../..", import.meta.url).pathname);
 const PORT = Number(process.env.E2E_PORT ?? 8798);
@@ -11,6 +12,7 @@ const CHROME_PORT = Number(process.env.E2E_CHROME_PORT ?? 9334);
 const BASE = `http://127.0.0.1:${PORT}`;
 const STATE = path.join(ROOT, ".wrangler", "e2e");
 const PRODUCTS = path.join(ROOT, ".wrangler", "e2e-products.sql");
+const ITEMS = path.join(ROOT, ".wrangler", "e2e-items.sql");
 const SHOTS = process.env.E2E_SHOTS ?? "";
 const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,vitrine.mjs,admin.mjs,admin-off.mjs,midia.mjs,blog.mjs,extensao.mjs").split(",");
 const FIXTURE_SUITES = ["admin.mjs", "extensao.mjs"];
@@ -41,6 +43,27 @@ function writeProducts(count = 60) {
   );
 }
 
+function writeItems() {
+  const [first, second, third] = fixtureProducts();
+  const rows = [
+    [9101, first, 1, 79.9, 1],
+    [9101, second, 2, 79.9, 2],
+    [9102, third, 1, 96.8, 3],
+    [9103, second, 1, 79.9, 2],
+    [9104, third, 1, 96.8, 3],
+    [9105, first, 1, 79.9, 1],
+    [9106, third, 1, 96.8, 3],
+    [9107, first, 1, 79.9, 1],
+    [9108, first, 1, 79.9, 1],
+  ];
+  fs.writeFileSync(
+    ITEMS,
+    `INSERT INTO order_items (order_id, product_id, sku, title, qty, unit_price_brl, supplier_url) VALUES\n${rows
+      .map(([order, product, qty, price, n]) => `  (${order}, ${Number(product.id)}, ${quote(product.sku)}, ${quote(product.title)}, ${qty}, ${price.toFixed(2)}, ${quote(`https://www.aliexpress.com/item/900100${n}.html`)})`)
+      .join(",\n")};\n`,
+  );
+}
+
 const portFree = () =>
   new Promise((resolve) => {
     const socket = net.connect(PORT, "127.0.0.1");
@@ -68,7 +91,8 @@ async function startServer({ admin = true, fixture = false } = {}) {
   fs.cpSync(path.join(R2_STATE, "v3", "r2"), path.join(STATE, "v3", "r2"), { recursive: true });
   const base = ["d1", "execute", "DB", "--local", "--config", "wrangler.local.toml", "--persist-to", STATE];
   writeProducts();
-  for (const file of ["db/schema.sql", PRODUCTS, ...(fixture ? [ADMIN_FIXTURE] : [])]) {
+  writeItems();
+  for (const file of ["db/schema.sql", PRODUCTS, ...(fixture ? [ADMIN_FIXTURE, ITEMS] : [])]) {
     execFileSync("npx", ["wrangler", ...base, `--file=${file}`], { cwd: ROOT, env, stdio: "ignore" });
   }
   for (let i = 0; i < 20 && !(await portFree()); i++) await sleep(250);

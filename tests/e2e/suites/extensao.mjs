@@ -2,6 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { launchChromeWithExtension } from "../cdp.mjs";
+import { fixtureProducts, supplierUrl } from "./fixtureProducts.mjs";
 
 export const title = "Extensão de despacho";
 const ROOT = path.resolve(new URL("../../..", import.meta.url).pathname);
@@ -84,6 +85,7 @@ const POPUP_VIEW = `(() => ({
 const TOAST = "document.querySelector('#mellimax-dispatch-toast')?.shadowRoot?.querySelector('.text')?.textContent.replace(/\\s+/g, ' ').trim() ?? ''";
 
 export default async function run({ base, newPage, check, shots, adminToken }) {
+  const [itemA, itemB] = fixtureProducts();
   const server = await startFixture();
   buildCopy(base);
   const chrome = await launchChromeWithExtension({ port: EXT_PORT, extensionPath: COPY, extraArgs: [`--host-resolver-rules=MAP *.aliexpress.com 127.0.0.1:${FIXTURE_PORT}`] });
@@ -123,8 +125,8 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
           token: null,
           "birth-date": null,
           items: [
-            { sku: "AE-0002-1005010125051191", qty: "1", title: "Cortador de Unha", url: "https://www.aliexpress.com/item/AE-0002-1005010125051191.html" },
-            { sku: "AE-0003-1005012399920067", qty: "2", title: "Lixadeira de Unha", url: "https://www.aliexpress.com/item/AE-0003-1005012399920067.html" },
+            { sku: itemA.sku, qty: "1", title: itemA.title, url: supplierUrl(itemA.sku) },
+            { sku: itemB.sku, qty: "2", title: itemB.title, url: supplierUrl(itemB.sku) },
           ],
         }),
       JSON.stringify(attributes),
@@ -177,11 +179,11 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
     check(
       "popup: lista SKU, quantidade e link do fornecedor de cada item",
       view.items.length === 2 &&
-        view.items[0].sku === "AE-0002-1005010125051191" &&
-        view.items[0].text === "Cortador de Unha" &&
-        view.items[0].meta === "SKU AE-0002-1005010125051191 · Quantidade 1" &&
-        view.items[1].text === "2× Lixadeira de Unha" &&
-        view.items[1].meta === "SKU AE-0003-1005012399920067 · Quantidade 2" &&
+        view.items[0].sku === itemA.sku &&
+        view.items[0].text === itemA.title &&
+        view.items[0].meta === `SKU ${itemA.sku} · Quantidade 1` &&
+        view.items[1].text === `2× ${itemB.title}` &&
+        view.items[1].meta === `SKU ${itemB.sku} · Quantidade 2` &&
         view.items.every((item) => !item.disabled && item.url.startsWith("https://www.aliexpress.com/item/")),
       JSON.stringify(view.items),
     );
@@ -224,10 +226,10 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
     await shop.evaluate("document.querySelector('#mellimax-dispatch-toast')?.remove(); true");
 
     const before = (await targets()).map((target) => target.id);
-    await popup.click('[data-fornecedor="AE-0002-1005010125051191"]');
+    await popup.click(`[data-fornecedor="${itemA.sku}"]`);
     await pause(1500);
     const opened = (await targets()).filter((target) => !before.includes(target.id));
-    check("popup: Abrir fornecedor abre o link do item em outra aba", opened.length === 1 && opened[0].url === "https://www.aliexpress.com/item/AE-0002-1005010125051191.html", opened.map((target) => target.url).join(", "));
+    check("popup: Abrir fornecedor abre o link do item em outra aba", opened.length === 1 && opened[0].url === supplierUrl(itemA.sku), opened.map((target) => target.url).join(", "));
     for (const target of opened) await chrome.browser.send("Target.closeTarget", { targetId: target.id });
 
     await shop.goto("/checkout?missing=state,cpf");

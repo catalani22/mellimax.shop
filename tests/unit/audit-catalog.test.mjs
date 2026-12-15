@@ -217,7 +217,8 @@ test("catalog:audit: no catálogo real o feed está completo e os alertas são o
   );
   assert.ok(report.summary.productsWithHigh > 50, String(report.summary.productsWithHigh));
   assert.ok(report.summary.productsWithHigh < 300, String(report.summary.productsWithHigh));
-  assert.ok(report.summary.byCode.some((code) => code.code === "KIT_QTD_DIVERGENTE" && code.count >= 5));
+  assert.ok(report.summary.byCode.some((code) => code.code === "KIT_QTD_DIVERGENTE" && code.count >= 1));
+  assert.ok(report.summary.byCode.some((code) => code.code === "CAPA_DUPLICADA" && code.count >= 5));
   assert.ok(report.alerts.filter((alert) => alert.code === "CAPA_DUPLICADA").every((alert) => /capa também usada em/.test(alert.reason)));
   assert.equal(report.alerts.filter((alert) => alert.code === "KIT_SEM_ESPECIFICACAO").length, report.summary.byCode.find((code) => code.code === "KIT_SEM_ESPECIFICACAO").count);
 });

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fixtureProducts, supplierUrl } from "./fixtureProducts.mjs";
 
 export const title = "Painel admin";
 
@@ -61,6 +62,7 @@ const noOverflow = async (page) => {
 };
 
 export default async function run({ base, newPage, check, shots, adminToken }) {
+  const [itemA, itemB] = fixtureProducts();
   const shell = await fetch(`${base}/painel-mx`);
   check(
     "/painel-mx responde 200 com X-Robots-Tag noindex, nofollow",
@@ -141,9 +143,9 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   check(
     "despacho: foto, SKU, quantidade exata, origem e botão Abrir Fornecedor no AliExpress",
     card.items.length === 2 &&
-      card.items[0].sku === "AE-0002-1005010125051191" &&
+      card.items[0].sku === itemA.sku &&
       card.items[0].qty === "1" &&
-      card.items[1].sku === "AE-0003-1005012399920067" &&
+      card.items[1].sku === itemB.sku &&
       card.items[1].qty === "2" &&
       card.items.every(
         (item) => /Origem: Brasil/.test(item.info) && item.img.startsWith("https://") && item.link === `https://www.aliexpress.com/item/${item.sku}.html` && item.rel === "noopener noreferrer nofollow" && item.text === "Abrir Fornecedor no AliExpress",
@@ -191,8 +193,8 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
         state: "SP",
         token: null,
         items: [
-          ["AE-0002-1005010125051191", "1", "Cortador de Unha", "https://www.aliexpress.com/item/AE-0002-1005010125051191.html"],
-          ["AE-0003-1005012399920067", "2", "Lixadeira de Unha", "https://www.aliexpress.com/item/AE-0003-1005012399920067.html"],
+          [itemA.sku, "1", itemA.title, supplierUrl(itemA.sku)],
+          [itemB.sku, "2", itemB.title, supplierUrl(itemB.sku)],
         ],
       }),
     JSON.stringify(dispatchAttributes).slice(0, 300),

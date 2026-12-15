@@ -122,7 +122,7 @@ const auditJsonLd = (data, product) => {
     shipping.deliveryTime?.transitTime?.maxValue === 8 &&
     policy.applicableCountry === "BR" &&
     policy.merchantReturnDays === RETURN_DAYS &&
-    policy.returnPolicyCategory === "https://schema.org/MerchantReturnFiniteReturn" &&
+    policy.returnPolicyCategory === "https://schema.org/MerchantReturnFiniteReturnWindow" &&
     policy.returnMethod === "https://schema.org/ReturnByMail" &&
     policy.returnFees === "https://schema.org/FreeReturn" &&
     !("review" in data) &&
