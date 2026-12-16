@@ -78,7 +78,13 @@ CREATE TABLE IF NOT EXISTS orders (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   carrier TEXT NOT NULL DEFAULT '',
-  shipped_at TEXT
+  shipped_at TEXT,
+  payment_status TEXT NOT NULL DEFAULT '',
+  payment_provider_id TEXT,
+  payment_txid TEXT,
+  payment_url TEXT,
+  payment_payload TEXT NOT NULL DEFAULT '',
+  discount_brl REAL NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id, created_at);
@@ -86,6 +92,7 @@ CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_orders_cpf ON orders(cpf);
 CREATE INDEX IF NOT EXISTS idx_orders_payment ON orders(payment_method, payment_id);
 CREATE INDEX IF NOT EXISTS idx_orders_tracking ON orders(tracking_code);
+CREATE INDEX IF NOT EXISTS idx_orders_awaiting_method ON orders(status, payment_method, created_at);
 
 CREATE TABLE IF NOT EXISTS order_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

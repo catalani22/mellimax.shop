@@ -21,7 +21,8 @@ export const SHARE_MIN_SECONDS = 12;
 export const SHARE_MAX_HOURS = 24;
 
 export const DISCOUNTS = { 1: 10, 2: 15, 3: 20 };
-export const PAYMENT_DISCOUNTS = { card: 0, pix: 5, crypto: 5 };
+export const PAYMENT_METHODS = ["pix_cora", "infinitepay", "crypto_nowpayments"];
+export const PAYMENT_DISCOUNTS = { pix_cora: 5, infinitepay: 0, crypto_nowpayments: 5 };
 export const GENIUS_NETWORKS = ["whatsapp", "facebook", "x", "telegram", "share"];
 export const REFERRAL_PATTERN = /^[a-hjkmnp-z2-9]{8}$/;
 
@@ -59,7 +60,7 @@ export function keepProgress(level, stats) {
 const toCents = (value) => Math.round((Number(value) || 0) * 100);
 const clampPercent = (value) => Math.min(Math.max(Number(value) || 0, 0), 100);
 
-export function priceBreakdown(subtotal, { couponPercent = 0, method = "card" } = {}) {
+export function priceBreakdown(subtotal, { couponPercent = 0, method = "infinitepay" } = {}) {
   const subtotalCents = toCents(subtotal);
   const couponCents = Math.round((subtotalCents * clampPercent(couponPercent)) / 100);
   const afterCoupon = subtotalCents - couponCents;
@@ -74,7 +75,7 @@ export function priceBreakdown(subtotal, { couponPercent = 0, method = "card" } 
   };
 }
 
-export const pixPrice = (price) => priceBreakdown(price, { method: "pix" }).total;
+export const pixPrice = (price) => priceBreakdown(price, { method: "pix_cora" }).total;
 
 export function normalizeReferral(value) {
   const code = typeof value === "string" ? value.trim().toLowerCase() : "";

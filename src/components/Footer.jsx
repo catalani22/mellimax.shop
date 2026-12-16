@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
-import { COMPANY, whatsappLink } from "../lib/company.js";
-import { STORE } from "../lib/store";
-import { CompanyLines } from "./CompanyIdentity";
+import { COMPANY, formatWhatsapp, socialLinks, whatsappLink } from "../lib/company.js";
+import { STORE } from "../lib/store.js";
+import { CompanyLines } from "./CompanyIdentity.jsx";
 
 const INSTITUTIONAL = [
   { to: "/blog", label: "Blog" },
@@ -14,6 +14,7 @@ const PAYMENTS = ["Pix", "Cartão de Crédito", "Cripto"];
 
 export default function Footer() {
   const whatsapp = whatsappLink(COMPANY.supportWhatsapp);
+  const social = socialLinks();
   return (
     <footer className="bg-azul-marinho text-white">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
@@ -29,9 +30,20 @@ export default function Footer() {
             {COMPANY.supportEmail}
           </a>
           {whatsapp && (
-            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="mt-1.5 block text-sm text-white/80 hover:text-amarelo">
-              WhatsApp
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" data-contact="whatsapp" className="mt-1.5 block text-sm text-white/80 hover:text-amarelo">
+              WhatsApp {formatWhatsapp(COMPANY.supportWhatsapp)}
             </a>
+          )}
+          {social.length > 0 && (
+            <ul className="mt-3 space-y-1.5" aria-label="Redes sociais">
+              {social.map((network) => (
+                <li key={network.key}>
+                  <a href={network.url} target="_blank" rel="noopener noreferrer" data-social={network.key} className="text-sm text-white/80 hover:text-amarelo">
+                    {network.label} <span className="text-white/60">{network.handle}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
 

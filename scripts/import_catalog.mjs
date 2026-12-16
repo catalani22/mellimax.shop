@@ -11,6 +11,7 @@ const DATA_DIR = path.join(ROOT, "public", "data");
 const SHARDS_DIR = path.join(DATA_DIR, "details");
 const LEGACY_DETAILS_DIR = path.join(DATA_DIR, "produtos");
 const SEED_FILE = path.join(ROOT, "db", "seed_products.sql");
+const PRICE_FILE = path.join(ROOT, "db", "sync_prices.sql");
 const MAX_CATALOG_BYTES = 8 * 1024 * 1024;
 const MAX_SHARD_BYTES = 2 * 1024 * 1024;
 const STORE_NAME = "MeLLi Max Shop";
@@ -198,6 +199,9 @@ export function fromCn(r) {
 }
 
 export const cnPrice = (landedCost) => Math.max(CN_RULES.MIN_PRICE, round2(landedCost * CN_RULES.MULTIPLIER));
+export const CHINA_PRICING = Object.freeze({ MULTIPLIER: 3, MIN_PRICE: 79.9, TAIL: 0.9 });
+export const chinaListPrice = (totalCost) => Math.floor(totalCost * CHINA_PRICING.MULTIPLIER) + CHINA_PRICING.TAIL;
+export const chinaPrice = (totalCost) => (Number(totalCost) > 0 ? Math.max(CHINA_PRICING.MIN_PRICE, chinaListPrice(Number(totalCost))) : CHINA_PRICING.MIN_PRICE);
 
 export function parseCsv(content) {
   const rows = [];
@@ -237,7 +241,7 @@ export function parseCsv(content) {
 export function readChinaCsv(content) {
   const rows = parseCsv(content);
   const header = (rows.shift() ?? []).map((name) => name.trim());
-  const required = ["aliexpress_item_id", "title", "price_brl", "category", "google_product_category", "imagem_1"];
+  const required = ["aliexpress_item_id", "title", "custo_total_operacao_brl", "category", "google_product_category", "imagem_1"];
   const missing = required.filter((name) => !header.includes(name));
   if (missing.length) throw new Error(`CSV da China sem as colunas ${missing.join(", ")} (${CHINA_FILE}).`);
   return rows.filter((cells) => cells.some((cell) => cell.trim() !== "")).map((cells) => Object.fromEntries(header.map((name, i) => [name, text(cells[i])])));
@@ -287,7 +291,7 @@ export function fromChina(row) {
     supplierRating: positive(row.fornecedor_avaliacao),
     freeShippingVerified: flag(row.frete_gratis_confirmado_ali),
     variantSku: text(variation.sku_id_padrao),
-    price: round2(positive(row.price_brl)),
+    listedPrice: round2(positive(row.price_brl)),
     deliveryDays: text(row.delivery_days),
     googleCategory: text(row.google_product_category),
     department: text(row.department),
@@ -515,18 +519,21 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
     });
   }
 
-  const china = { total: chinaItems.length, imported: 0, duplicated: 0, floor: 0, shielded: 0, rejected: {} };
+  const china = { total: chinaItems.length, imported: 0, duplicated: 0, floor: 0, repriced: 0, shielded: 0, rejected: {}, listed: [], current: [] };
   const chinaReject = (reason) => {
     china.rejected[reason] = (china.rejected[reason] ?? 0) + 1;
   };
   for (const p of chinaItems) {
     if (rejected.has(p.sku)) { rejectedDropped.china++; chinaReject("reprovado"); continue; }
-    if (!p.itemId || !p.title || !(p.price > 0) || !p.images.length || !(p.costs.total_landed_cost_brl > 0)) { chinaReject("sem id, título, preço, custo ou imagem"); continue; }
+    if (!p.itemId || !p.title || !p.images.length || !(p.costs.total_landed_cost_brl > 0)) { chinaReject("sem id, título, custo ou imagem"); continue; }
     if (byKey.has(p.itemId) || seenKeys.has(p.itemId)) { china.duplicated++; continue; }
     seenKeys.add(p.itemId);
-    const price = Math.max(MIN_PRICE, p.price);
-    if (price !== p.price) china.floor++;
+    const price = chinaPrice(p.costs.total_landed_cost_brl);
+    if (price !== chinaListPrice(p.costs.total_landed_cost_brl)) china.floor++;
+    if (price !== p.listedPrice) china.repriced++;
     china.imported++;
+    china.listed.push(p.listedPrice);
+    china.current.push(price);
     if (p.quarantine || RESTRICTED.test(p.title) || feedExclusion(p.title)) china.shielded++;
     addProduct(p, {
       origin: "CN",
@@ -671,6 +678,7 @@ function main() {
     );
   }
   fs.writeFileSync(SEED_FILE, lines.join("\n") + "\n");
+  fs.writeFileSync(PRICE_FILE, products.map((p) => `UPDATE products SET price_brl = ${p.price_brl.toFixed(2)}, pix_price_brl = ${p.pix_price_brl.toFixed(2)}, updated_at = datetime('now') WHERE id = ${p.id} AND sku = ${sqlStr(p.sku)};`).join("\n") + "\n");
 
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
   const count = (fn) => products.filter(fn).length;
@@ -683,7 +691,7 @@ function main() {
     process.exit(1);
   }
   console.log(
-    `china: importados=${china.imported} | item id já na base=${china.duplicated} | piso ${MIN_PRICE.toFixed(2)} aplicado=${china.floor} | blindagem feed/quarentena=${china.shielded} | título sem o prefixo AliExpress=${statsTitles}${Object.keys(china.rejected).length ? ` | recusados: ${Object.entries(china.rejected).sort((a, b) => b[1] - a[1]).map(([reason, total]) => `${reason}=${total}`).join("; ")}` : ""}`,
+    `china: importados=${china.imported} | item id já na base=${china.duplicated} | preço 3x sobre custo fechado recalculado=${china.repriced} | no piso ${MIN_PRICE.toFixed(2)}=${china.floor} | blindagem feed/quarentena=${china.shielded} | título sem o prefixo AliExpress=${statsTitles}${Object.keys(china.rejected).length ? ` | recusados: ${Object.entries(china.rejected).sort((a, b) => b[1] - a[1]).map(([reason, total]) => `${reason}=${total}`).join("; ")}` : ""}`,
   );
   console.log(`total único: ${products.length} (descartados sem sku/id=${stats.droppedInvalid}, título duplicado=${stats.droppedByTitle}, sem custo/título=${stats.droppedUnpriceable})`);
   console.log(`deduplicação por título: ${stats.titleCollisions} grupos, fonte principal mantida em ${stats.collisionsKeptMain} | vídeo: ${active.filter((p) => p.video_url).length} ativos com video_url`);
@@ -696,9 +704,19 @@ function main() {
   console.log(`blindagem feed (active=1, merchant_eligible=0): ${count((p) => p.feedExclusion && p.active === 1)} itens | ${FEED_EXCLUDE.map(([label]) => `${label}=${count((p) => p.feedExclusion === label && p.active === 1)}`).join("; ")}`);
   console.log(`active: 1=${active.length} 0=${count((p) => p.active === 0)}`);
   console.log(`preço mínimo aplicado (piso 79.90): ${count((p) => round2(p.cost_brl * p.multiplier) < MIN_PRICE)}`);
+  if (china.imported) {
+    const spread = (values) => {
+      const sorted = [...values].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return `mín ${sorted[0].toFixed(2)} | mediana ${((sorted[middle - 1] + sorted[middle]) / 2).toFixed(2)} | máx ${sorted[sorted.length - 1].toFixed(2)}`;
+    };
+    console.log(`preço da China antes (price_brl do CSV): ${spread(china.listed)}`);
+    const aboveFloor = china.current.filter((price) => price !== MIN_PRICE);
+    console.log(`preço da China depois (3x + 0,90, piso ${MIN_PRICE.toFixed(2)}): ${spread(china.current)} | acima do piso terminando em ,90=${aboveFloor.filter((price) => Math.round(price * 100) % 100 === 90).length}/${aboveFloor.length}`);
+  }
   console.log(`imagens: 0=${count((p) => !p.images.length)} 1=${count((p) => p.images.length === 1)} 2-4=${count((p) => p.images.length >= 2 && p.images.length <= 4)} >4=${count((p) => p.images.length > 4)}`);
   console.log(`categorias: ${categories.length} | top5: ${categories.slice(0, 5).map((c) => `${c.name} (${c.count})`).join("; ")}`);
-  console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos, só a capa: ${Math.round(Buffer.byteLength(catalogJson) / catalog.length)} bytes por produto, teto de ${kb(MAX_CATALOG_BYTES)} comporta cerca de ${Math.floor((MAX_CATALOG_BYTES * 0.9) / (Buffer.byteLength(catalogJson) / catalog.length))} produtos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)}`);
+  console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos, só a capa: ${Math.round(Buffer.byteLength(catalogJson) / catalog.length)} bytes por produto, teto de ${kb(MAX_CATALOG_BYTES)} comporta cerca de ${Math.floor((MAX_CATALOG_BYTES * 0.9) / (Buffer.byteLength(catalogJson) / catalog.length))} produtos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)} | sync_prices.sql=${kb(fs.statSync(PRICE_FILE).size)}`);
 
   const allLines = active.flatMap((p) => [...p.details.intro, ...p.details.sections.flatMap((s) => [s.heading, ...s.items])]);
   const leftovers = allLines.filter((l) => MARKETPLACE.test(l) || DEADLINE.test(l)).length;

@@ -19,6 +19,7 @@ import Trocas from "./pages/Trocas";
 const Account = lazy(() => import("./pages/Account"));
 const Checkout = lazy(() => import("./pages/Checkout"));
 const OrderPayment = lazy(() => import("./pages/OrderPayment"));
+const OrderConfirmation = lazy(() => import("./pages/OrderConfirmation"));
 const CartDrawer = lazy(() => import("./components/CartDrawer"));
 const Admin = lazy(() => import("./pages/Admin"));
 
@@ -89,6 +90,7 @@ function Shell() {
             <Route path="/trocas" element={<Trocas />} />
             <Route path="/minha-conta" element={lazyPage(Account)} />
             <Route path="/checkout" element={lazyPage(Checkout)} />
+            <Route path="/pedido/confirmacao" element={lazyPage(OrderConfirmation)} />
             <Route path="/pedido/:id" element={lazyPage(OrderPayment)} />
             <Route path="*" element={<NotFound />} />
           </Routes>

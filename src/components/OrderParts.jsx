@@ -4,7 +4,7 @@ import { formatBRL, formatDateShort } from "../lib/format";
 import { paymentLabel, statusLabel } from "../lib/orders";
 
 const STATUS_CLASS = {
-  pending: "bg-amarelo text-azul-marinho",
+  awaiting_payment: "bg-amarelo text-azul-marinho",
   paid: "bg-azul-vibrante/10 text-azul-vibrante",
   shipped: "bg-azul-vibrante/10 text-azul-vibrante",
   delivered: "bg-selo-verde/10 text-selo-verde",

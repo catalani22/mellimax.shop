@@ -94,12 +94,12 @@ test("próximo nível e manutenção informam o que falta", () => {
 });
 
 test("preço: cupom Genius soma com Pix ou Cripto sem erro de arredondamento", () => {
-  close(priceBreakdown(100, { couponPercent: 10, method: "pix" }), { subtotal: 100, coupon: 10, afterCoupon: 90, payment: 4.5, total: 85.5 }, "100/10/pix");
-  close(priceBreakdown(79.9, { couponPercent: 15, method: "pix" }), { subtotal: 79.9, coupon: 11.99, afterCoupon: 67.91, payment: 3.4, total: 64.51 }, "79.90/15/pix");
-  close(priceBreakdown(79.9, { couponPercent: 15, method: "crypto" }), { coupon: 11.99, payment: 3.4, total: 64.51 }, "79.90/15/cripto");
-  close(priceBreakdown(199.9, { method: "pix" }), { coupon: 0, payment: 10, total: 189.9 }, "199.90/0/pix");
-  close(priceBreakdown(199.9, { method: "card" }), { coupon: 0, payment: 0, total: 199.9 }, "199.90/0/cartao");
-  close(priceBreakdown(259.99, { couponPercent: 20, method: "pix" }), { coupon: 52, afterCoupon: 207.99, payment: 10.4, total: 197.59 }, "259.99/20/pix");
+  close(priceBreakdown(100, { couponPercent: 10, method: "pix_cora" }), { subtotal: 100, coupon: 10, afterCoupon: 90, payment: 4.5, total: 85.5 }, "100/10/pix");
+  close(priceBreakdown(79.9, { couponPercent: 15, method: "pix_cora" }), { subtotal: 79.9, coupon: 11.99, afterCoupon: 67.91, payment: 3.4, total: 64.51 }, "79.90/15/pix");
+  close(priceBreakdown(79.9, { couponPercent: 15, method: "crypto_nowpayments" }), { coupon: 11.99, payment: 3.4, total: 64.51 }, "79.90/15/cripto");
+  close(priceBreakdown(199.9, { method: "pix_cora" }), { coupon: 0, payment: 10, total: 189.9 }, "199.90/0/pix");
+  close(priceBreakdown(199.9, { method: "infinitepay" }), { coupon: 0, payment: 0, total: 199.9 }, "199.90/0/cartao");
+  close(priceBreakdown(259.99, { couponPercent: 20, method: "pix_cora" }), { coupon: 52, afterCoupon: 207.99, payment: 10.4, total: 197.59 }, "259.99/20/pix");
   close(priceBreakdown(300, { couponPercent: 150 }), { coupon: 300, total: 0 }, "cupom limitado a 100");
   close(priceBreakdown("abc", { couponPercent: "x" }), { subtotal: 0, coupon: 0, payment: 0, total: 0 }, "entradas inválidas");
   close(priceBreakdown(79.9, { couponPercent: 10 }), { coupon: 7.99, payment: 0, total: 71.91 }, "79.90/10/cartao");

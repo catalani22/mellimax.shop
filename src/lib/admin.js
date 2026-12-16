@@ -30,7 +30,8 @@ export async function adminApi(path, { method = "GET", body } = {}) {
 export const adminLogin = (token) => adminApi("/login", { method: "POST", body: { token } });
 export const adminLogout = () => adminApi("/logout", { method: "POST", body: {} });
 export const adminKpis = () => adminApi("/kpis");
-export const adminOrders = ({ status = "", q = "" } = {}) => adminApi(`/orders?${new URLSearchParams({ ...(status && { status }), ...(q && { q }) })}`);
+export const adminOrders = ({ status = "", method = "", q = "" } = {}) =>
+  adminApi(`/orders?${new URLSearchParams({ ...(status && { status }), ...(method && { method }), ...(q && { q }) })}`);
 export const adminPay = (id) => adminApi(`/orders/${id}/pay`, { method: "POST", body: {} });
 export const adminCancel = (id) => adminApi(`/orders/${id}/cancel`, { method: "POST", body: {} });
 export const adminShip = (id, payload) => adminApi(`/orders/${id}/ship`, { method: "POST", body: payload });

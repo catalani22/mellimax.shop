@@ -337,7 +337,7 @@ export default function Product() {
           <div className="mt-6 rounded-xl bg-white p-5 ring-1 ring-black/5">
             <p className="text-4xl font-black text-azul-marinho">{formatBRL(product.price_brl)}</p>
             <p className="mt-1 text-sm text-azul-logo">
-              no cartão de crédito em até {INSTALLMENTS}x de {formatBRL(product.price_brl / INSTALLMENTS)} (simulação sem juros)
+              no cartão de crédito em até {INSTALLMENTS}x de {formatBRL(product.price_brl / INSTALLMENTS)} (simulação; as condições ficam no checkout da InfinitePay)
             </p>
             <p className="mt-3 inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-selo-verde/10 px-3 py-2">
               <span className="text-2xl font-extrabold text-selo-verde">{formatBRL(pixPrice(product.price_brl))}</span>

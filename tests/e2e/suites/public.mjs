@@ -57,7 +57,14 @@ export default async function run({ newPage, check, shots }) {
   const company = await page.evaluate(`(() => {
     const lines = [...document.querySelectorAll('footer [data-company-line]')].map((el) => el.textContent.replace(/\\s+/g, ' ').trim());
     const nodes = [...document.querySelectorAll('script[type="application/ld+json"]')].map((el) => JSON.parse(el.textContent));
-    return { lines, footer: document.querySelector('footer')?.textContent.replace(/\\s+/g, ' ').trim() ?? '', organization: nodes.find((node) => node['@type'] === 'Organization') ?? null };
+    const footerNode = document.querySelector('footer');
+    return {
+      lines,
+      footer: footerNode?.textContent.replace(/\\s+/g, ' ').trim() ?? '',
+      social: [...footerNode.querySelectorAll('[data-social]')].map((anchor) => anchor.dataset.social + ' ' + anchor.getAttribute('href') + ' ' + anchor.textContent.replace(/\\s+/g, ' ').trim()),
+      whatsapp: footerNode.querySelector('[data-contact="whatsapp"]')?.getAttribute('href') ?? '',
+      organization: nodes.find((node) => node['@type'] === 'Organization') ?? null
+    };
   })()`);
   const COMPANY_LINES = [
     "Razão social: NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA",
@@ -67,8 +74,26 @@ export default async function run({ newPage, check, shots }) {
   ];
   check(
     "rodapé: razão social, CNPJ, inscrição estadual e endereço fiscal da SLU, sem placeholder",
-    JSON.stringify(company.lines) === JSON.stringify(COMPANY_LINES) && /suporte@mellimax\.shop/.test(company.footer) && !/WhatsApp|em cadastro|A definir/.test(company.footer),
+    JSON.stringify(company.lines) === JSON.stringify(COMPANY_LINES) && /suporte@mellimax\.shop/.test(company.footer) && !/em cadastro|A definir/.test(company.footer),
     JSON.stringify(company.lines),
+  );
+  check(
+    "rodapé: WhatsApp (21) 98627-1011 e as três redes /mellimax.shop",
+    /WhatsApp \+55 21 98627-1011/.test(company.footer) &&
+      company.whatsapp === "https://wa.me/5521986271011" &&
+      JSON.stringify(company.social) ===
+        JSON.stringify([
+          "instagram https://www.instagram.com/mellimax.shop Instagram @mellimax.shop",
+          "facebook https://www.facebook.com/mellimax.shop Facebook /mellimax.shop",
+          "tiktok https://www.tiktok.com/@mellimax.shop TikTok @mellimax.shop",
+        ]),
+    JSON.stringify({ whatsapp: company.whatsapp, social: company.social }),
+  );
+  check(
+    "JSON-LD: Organization publica as redes sociais (sameAs) e o telefone do WhatsApp",
+    JSON.stringify(company.organization?.sameAs) === JSON.stringify(["https://www.instagram.com/mellimax.shop", "https://www.facebook.com/mellimax.shop", "https://www.tiktok.com/@mellimax.shop"]) &&
+      company.organization?.contactPoint?.telephone === "+5521986271011",
+    JSON.stringify({ sameAs: company.organization?.sameAs, telephone: company.organization?.contactPoint?.telephone }),
   );
   check(
     "home: JSON-LD de Organization com taxID e endereço estruturado, sem avaliações",
@@ -182,8 +207,9 @@ export default async function run({ newPage, check, shots }) {
     /Dados da empresa/.test(institutional.text) &&
       COMPANY_LINES.every((line) => institutional.text.includes(line)) &&
       institutional.text.includes("E-mail: suporte@mellimax.shop") &&
-      !/WhatsApp|em cadastro|A definir/.test(institutional.text) &&
-      JSON.stringify(institutional.links) === JSON.stringify(["mailto:suporte@mellimax.shop"]),
+      institutional.text.includes("WhatsApp: +55 21 98627-1011") &&
+      !/em cadastro|A definir/.test(institutional.text) &&
+      JSON.stringify(institutional.links) === JSON.stringify(["mailto:suporte@mellimax.shop", "https://wa.me/5521986271011"]),
     institutional.text,
   );
   await shots(page, "6-dados-empresa-desktop");

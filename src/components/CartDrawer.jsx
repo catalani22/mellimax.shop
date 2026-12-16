@@ -124,7 +124,7 @@ export default function CartDrawer() {
                 <span className="tabular-nums">{formatBRL(subtotal)}</span>
               </p>
               <p id="cart-pix" className="mt-1 text-xs font-bold text-selo-verde">
-                {formatBRL(priceBreakdown(subtotal, { method: "pix" }).total)} no Pix ou Cripto (5% OFF)
+                {formatBRL(priceBreakdown(subtotal, { method: "pix_cora" }).total)} no Pix ou Cripto (5% OFF)
               </p>
               <p className="mt-1 text-xs leading-relaxed text-azul-logo">Frete grátis para todo o Brasil. Seu cupom Genius, se tiver, é aplicado no checkout.</p>
               <button

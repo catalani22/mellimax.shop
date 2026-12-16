@@ -280,7 +280,7 @@ test("compras sobem o nível; o cupom vale em todas as compras e troca ao subir 
   assert.deepEqual(await events(env, buyer), ["issued", "used", "used", "validated"]);
 
   await env.DB.prepare("UPDATE users SET genius_since = datetime('now', '-1 hour') WHERE id = ?").bind(buyer.id).run();
-  await order(env, buyer, "pending");
+  await order(env, buyer, "awaiting_payment");
   await order(env, buyer, "cancelled");
   await order(env, buyer);
   state = await genius(env, buyer);
@@ -370,7 +370,7 @@ test("indicação convertida conta quando o indicado tem compra aprovada", async
   let state = await genius(env, owner);
   assert.deepEqual([state.referrals.registered, state.referrals.converted, state.level], [2, 0, 0]);
 
-  await order(env, friend1, "pending");
+  await order(env, friend1, "awaiting_payment");
   state = await genius(env, owner);
   assert.deepEqual([state.referrals.converted, state.level], [0, 0], "pedido não pago não converte");
 

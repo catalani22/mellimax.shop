@@ -19,3 +19,4 @@ db/seed_products.sql
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+db/sync_prices.sql

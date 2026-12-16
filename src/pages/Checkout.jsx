@@ -11,7 +11,7 @@ import { formatBRL, formatDateShort } from "../lib/format";
 import { ERROR, INPUT, PRIMARY } from "../lib/formStyles";
 import { geniusSummary, validateCouponCode } from "../lib/genius";
 import { PAYMENT_DISCOUNTS, priceBreakdown } from "../lib/geniusRules";
-import { PAYMENT_OPTIONS, createOrder } from "../lib/orders";
+import { PAYMENT_OPTIONS, createOrder, paymentMethods } from "../lib/orders";
 import { STORE } from "../lib/store";
 import { useCart } from "../lib/useCart";
 import { useCatalog } from "../lib/useCatalog";
@@ -21,6 +21,7 @@ const CARD = "rounded-xl bg-white p-5 ring-1 ring-black/5 sm:p-6";
 const SECONDARY = "rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-azul-vibrante ring-1 ring-azul-vibrante transition hover:bg-azul-vibrante/5 disabled:cursor-not-allowed disabled:opacity-60";
 const INSTALLMENTS = 12;
 const NO_COUPON = { state: "idle", percent: 0, validUntil: "", message: "" };
+const ALL_METHODS = Object.fromEntries(PAYMENT_OPTIONS.map((option) => [option.id, true]));
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const today = () => {
   const now = new Date();
@@ -66,7 +67,7 @@ function EmptyCart() {
   );
 }
 
-function Summary({ lines, subtotal, couponPercent = 0, method = "pix", coupon = null, note = "" }) {
+function Summary({ lines, subtotal, couponPercent = 0, method = "pix_cora", coupon = null, note = "" }) {
   const totals = priceBreakdown(subtotal, { couponPercent, method });
   const windowDays = deliveryWindow(lines);
   return (
@@ -101,7 +102,7 @@ function Summary({ lines, subtotal, couponPercent = 0, method = "pix", coupon = 
         )}
         {totals.payment > 0 && (
           <div className="flex justify-between gap-4 text-selo-verde">
-            <dt>Desconto de {PAYMENT_DISCOUNTS[method] ?? 0}% ({method === "pix" ? "Pix" : "Cripto"})</dt>
+            <dt>Desconto de {PAYMENT_DISCOUNTS[method] ?? 0}% ({method === "pix_cora" ? "Pix Direto" : "Cripto"})</dt>
             <dd className="tabular-nums">−{formatBRL(totals.payment)}</dd>
           </div>
         )}
@@ -116,9 +117,9 @@ function Summary({ lines, subtotal, couponPercent = 0, method = "pix", coupon = 
           </dd>
         </div>
       </dl>
-      {method === "card" && (
+      {method === "infinitepay" && (
         <p className="mt-1 text-xs text-azul-logo">
-          ou {INSTALLMENTS}x de {formatBRL(totals.total / INSTALLMENTS)} sem juros no cartão de crédito
+          ou até {INSTALLMENTS}x de {formatBRL(totals.total / INSTALLMENTS)} no cartão de crédito, nas condições do checkout da InfinitePay
         </p>
       )}
       {coupon?.state === "valid" && (
@@ -167,7 +168,8 @@ function CheckoutForm({ user, lines, subtotal }) {
     ...(user.address ?? {}),
     cep: formatCep(user.address?.cep ?? ""),
   }));
-  const [method, setMethod] = useState("pix");
+  const [method, setMethod] = useState("pix_cora");
+  const [methods, setMethods] = useState(ALL_METHODS);
   const [couponCode, setCouponCode] = useState("");
   const [coupon, setCoupon] = useState(NO_COUPON);
   const [couponBusy, setCouponBusy] = useState(false);
@@ -176,6 +178,20 @@ function CheckoutForm({ user, lines, subtotal }) {
   const [error, setError] = useState("");
   const totals = priceBreakdown(subtotal, { couponPercent: coupon.percent, method });
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+
+  useEffect(() => {
+    let alive = true;
+    paymentMethods()
+      .then((data) => {
+        if (!alive || !data?.methods) return;
+        setMethods(data.methods);
+        setMethod((current) => (data.methods[current] === false ? (PAYMENT_OPTIONS.find((option) => data.methods[option.id] !== false)?.id ?? current) : current));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -245,7 +261,12 @@ function CheckoutForm({ user, lines, subtotal }) {
         },
         expectedSubtotal: subtotal,
       });
+      const redirect = typeof data.payment?.redirectUrl === "string" && /^https:\/\//.test(data.payment.redirectUrl) ? data.payment.redirectUrl : "";
       clear();
+      if (redirect) {
+        window.location.assign(redirect);
+        return;
+      }
       navigate(`/pedido/${data.orderId}`);
     } catch (err) {
       if (err.status === 409 && err.data?.priceChanged) {
@@ -388,16 +409,18 @@ function CheckoutForm({ user, lines, subtotal }) {
             <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Forma de pagamento">
               {PAYMENT_OPTIONS.map((option) => {
                 const selected = method === option.id;
+                const available = methods[option.id] !== false;
                 const optionTotal = priceBreakdown(subtotal, { couponPercent: coupon.percent, method: option.id }).total;
                 return (
                   <label
                     key={option.id}
                     id={`payment-${option.id}`}
-                    className={`flex cursor-pointer flex-col gap-1.5 rounded-xl p-4 ring-1 transition ${
+                    aria-disabled={available ? undefined : true}
+                    className={`flex flex-col gap-1.5 rounded-xl p-4 ring-1 transition ${available ? "cursor-pointer" : "cursor-not-allowed opacity-60"} ${
                       selected ? "bg-azul-vibrante/5 ring-2 ring-azul-vibrante" : "ring-gray-200 hover:ring-azul-vibrante/50"
                     }`}
                   >
-                    <input type="radio" name="paymentMethod" value={option.id} checked={selected} onChange={() => setMethod(option.id)} className="sr-only" />
+                    <input type="radio" name="paymentMethod" value={option.id} checked={selected} disabled={!available} onChange={() => setMethod(option.id)} className="sr-only" />
                     <span className="flex items-center gap-2 text-sm font-bold text-azul-marinho">
                       <span
                         aria-hidden="true"
@@ -407,14 +430,18 @@ function CheckoutForm({ user, lines, subtotal }) {
                       </span>
                       {option.label}
                     </span>
-                    <span className="text-xs font-semibold text-azul-logo">{option.note}</span>
+                    <span data-payment-badge className="text-xs font-bold text-selo-verde">
+                      {option.badge}
+                    </span>
+                    <span className="text-xs font-semibold text-azul-logo">{available ? option.note : "Indisponível no momento."}</span>
                     <span className="text-base font-black tabular-nums text-azul-marinho">{formatBRL(optionTotal)}</span>
                   </label>
                 );
               })}
             </div>
             <p className="mt-3 text-xs leading-relaxed text-azul-logo">
-              Os 5% do Pix ou da Cripto e o cupom Genius entram no total acima. No cartão, o valor pode ser dividido em até {INSTALLMENTS}x sem juros.
+              Os 5% do Pix Direto ou da Cripto e o cupom Genius entram no total acima. No cartão o valor é cheio: no checkout da InfinitePay você parcela em até {INSTALLMENTS}x ou paga
+              por Pix automático com 5% OFF.
             </p>
           </section>
 

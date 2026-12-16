@@ -1,13 +1,18 @@
 import { ApiError, requireAddress, requireBirthDate, requireCpf, requirePhone } from "./auth.js";
+import { createCheckoutLink } from "./infinitepay.js";
 import { textField } from "./http.js";
-import { burnCoupon, syncGenius, validateCoupon } from "./genius.js";
+import { validateCoupon } from "./genius.js";
+import { createInvoice } from "./nowpayments.js";
+import { cancelPendingOrder, confirmOrderPaid, PAYMENT_METHODS, paymentAvailability, ProviderError, providerFetch, requestOrigin, requireMethod } from "./payments.js";
+import { buildPixBrCode, pixTxid } from "./pix.js";
 import { priceBreakdown } from "../../../src/lib/geniusRules.js";
 
-export const PAYMENT_METHODS = ["pix", "card", "crypto"];
+export { cancelPendingOrder, confirmOrderPaid, PAYMENT_METHODS };
+
 const MAX_ITEMS = 20;
 const MAX_QTY = 10;
 const ORDERS_PER_HOUR = 20;
-const ORDER_COLUMNS = "id, status, payment_method, subtotal_brl, discount_genius_brl, discount_pix_brl, total_brl, coupon_code, created_at, paid_at, shipped_at, tracking_code, carrier";
+const ORDER_COLUMNS = "id, status, payment_method, payment_status, payment_txid, payment_url, payment_payload, subtotal_brl, discount_genius_brl, discount_pix_brl, total_brl, coupon_code, created_at, paid_at, shipped_at, tracking_code, carrier";
 
 const number = (value) => Number(value ?? 0);
 
@@ -65,7 +70,25 @@ const itemView = (row) => {
   return { productId: number(row.product_id), sku: row.sku, title: row.title, qty, unitPrice, total: (Math.round(unitPrice * 100) * qty) / 100 };
 };
 
-export const orderView = (row, items, shipping = null) => ({
+const paymentView = (row) => {
+  if (!row.payment_method) return null;
+  let stored = {};
+  try {
+    stored = JSON.parse(row.payment_payload || "{}") ?? {};
+  } catch {
+    stored = {};
+  }
+  const awaiting = row.status === "awaiting_payment";
+  return {
+    method: row.payment_method,
+    status: awaiting ? row.payment_status || "awaiting" : "paid",
+    txid: row.payment_txid || null,
+    brCode: row.payment_method === "pix_cora" && awaiting ? stored.brCode ?? null : null,
+    url: awaiting && row.payment_method !== "pix_cora" && row.payment_url ? row.payment_url : null,
+  };
+};
+
+export const orderView = (row, items, shipping = null, payment = undefined) => ({
   id: number(row.id),
   status: row.status,
   paymentMethod: row.payment_method,
@@ -81,12 +104,31 @@ export const orderView = (row, items, shipping = null) => ({
   shippedAt: row.shipped_at ?? null,
   items,
   shipping,
+  ...(payment ? { payment } : {}),
 });
 
-export async function createOrder(db, user, payload) {
+const startPayment = async ({ db, env, request, method, orderId, lines, couponCents, total, customer }) => {
+  if (method === "pix_cora") {
+    const txid = pixTxid(orderId);
+    const brCode = buildPixBrCode({ key: env.CORA_PIX_KEY, amount: total, txid });
+    await db.prepare("UPDATE orders SET payment_txid = ?, payment_payload = ? WHERE id = ?").bind(txid, JSON.stringify({ provider: "cora", txid, brCode }), orderId).run();
+    return { method, status: "awaiting", txid, brCode };
+  }
+  const origin = requestOrigin(request);
+  const options = { fetchImpl: providerFetch(env) };
+  const started = method === "infinitepay" ? await createCheckoutLink(env, { orderId, lines, discountCents: couponCents, customer, origin }, options) : await createInvoice(env, { orderId, amount: total, origin }, options);
+  await db.prepare("UPDATE orders SET payment_url = ?, payment_provider_id = ?, payment_payload = ? WHERE id = ?").bind(started.url, started.providerId, JSON.stringify(started.payload), orderId).run();
+  return { method, status: "awaiting", redirectUrl: started.url };
+};
+
+const discardOrder = async (db, orderId) => {
+  await db.prepare("DELETE FROM order_items WHERE order_id = ?").bind(orderId).run();
+  await db.prepare("DELETE FROM orders WHERE id = ?").bind(orderId).run();
+};
+
+export async function createOrder(db, user, payload, env = {}, request = null) {
   const items = normalizeItems(payload.items);
-  const method = PAYMENT_METHODS.includes(payload.paymentMethod) ? payload.paymentMethod : "";
-  if (!method) throw new ApiError(400, "Forma de pagamento inválida.");
+  const method = requireMethod(env, payload.paymentMethod);
   const shipping = requireShipping(payload.shipping);
   const recent = await db.prepare("SELECT COUNT(*) AS total FROM orders WHERE user_id = ? AND created_at > datetime('now', '-1 hour')").bind(user.id).first();
   if (number(recent?.total) >= ORDERS_PER_HOUR) throw new ApiError(429, "Muitos pedidos em pouco tempo. Aguarde alguns minutos e tente novamente.");
@@ -113,9 +155,9 @@ export async function createOrder(db, user, payload) {
   const totals = priceBreakdown(subtotalCents / 100, { couponPercent: coupon?.discountPercent ?? 0, method });
   const inserted = await db
     .prepare(
-      "INSERT INTO orders (user_id, cpf, status, payment_method, subtotal_brl, discount_genius_brl, coupon_code, discount_pix_brl, total_brl, shipping_address_json) VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO orders (user_id, cpf, status, payment_method, payment_status, subtotal_brl, discount_genius_brl, coupon_code, discount_pix_brl, discount_brl, total_brl, shipping_address_json) VALUES (?, ?, 'awaiting_payment', ?, 'awaiting', ?, ?, ?, ?, ?, ?, ?)",
     )
-    .bind(user.id, shipping.cpf, method, totals.subtotal, totals.coupon, coupon?.code ?? "", totals.payment, totals.total, JSON.stringify(shipping))
+    .bind(user.id, shipping.cpf, method, totals.subtotal, totals.coupon, coupon?.code ?? "", totals.payment, totals.payment, totals.total, JSON.stringify(shipping))
     .run();
   const orderId = number(inserted.meta?.last_row_id);
   const values = lines.flatMap((line) => [orderId, line.productId, line.sku, line.title, line.qty, line.unitPrice, line.supplierUrl]);
@@ -125,17 +167,40 @@ export async function createOrder(db, user, payload) {
       .bind(...values)
       .run();
   } catch (error) {
-    await db.prepare("DELETE FROM orders WHERE id = ?").bind(orderId).run();
+    await discardOrder(db, orderId);
+    throw error;
+  }
+  let payment;
+  try {
+    payment = await startPayment({
+      db,
+      env,
+      request,
+      method,
+      orderId,
+      lines,
+      couponCents: Math.round(totals.coupon * 100),
+      total: totals.total,
+      customer: { name: shipping.fullName, email: user.email, phone: shipping.phone },
+    });
+  } catch (error) {
+    await discardOrder(db, orderId);
+    if (error instanceof ApiError) throw error;
+    if (error instanceof ProviderError) {
+      console.error(`inicio do pagamento ${method} do pedido ${orderId}: ${error.providerStatus} ${error.code}`);
+      throw new ApiError(502, "Não foi possível iniciar esta forma de pagamento agora. Escolha outra forma ou tente novamente em alguns minutos.");
+    }
     throw error;
   }
   return {
     orderId,
-    status: "pending",
+    status: "awaiting_payment",
     subtotal: totals.subtotal,
     couponDiscount: totals.coupon,
     paymentDiscount: totals.payment,
     total: totals.total,
     paymentMethod: method,
+    payment,
   };
 }
 
@@ -161,31 +226,11 @@ export async function findOrder(db, userId, orderId) {
   const row = await db.prepare(`SELECT ${ORDER_COLUMNS}, shipping_address_json FROM orders WHERE id = ? AND user_id = ?`).bind(orderId, userId).first();
   if (!row) throw new ApiError(404, "Pedido não encontrado.");
   const items = (await db.prepare("SELECT product_id, sku, title, qty, unit_price_brl FROM order_items WHERE order_id = ? ORDER BY id").bind(orderId).all()).results ?? [];
-  return orderView(row, items.map(itemView), JSON.parse(row.shipping_address_json || "{}"));
+  return orderView(row, items.map(itemView), JSON.parse(row.shipping_address_json || "{}"), paymentView(row));
 }
 
-const afterPayment = async (db, orderId) => {
-  const order = await db.prepare("SELECT user_id, coupon_code FROM orders WHERE id = ?").bind(orderId).first();
-  const soft = (step, label) => step.catch((error) => console.error(`pos-pagamento ${label} do pedido ${orderId}:`, error?.message ?? error));
-  if (order.coupon_code) await soft(burnCoupon(db, order.coupon_code, order.user_id, orderId), "cupom");
-  await soft(syncGenius(db, order.user_id), "genius");
-  const user = await db.prepare("SELECT referred_by_user_id FROM users WHERE id = ?").bind(order.user_id).first();
-  if (user?.referred_by_user_id) await soft(syncGenius(db, user.referred_by_user_id), "genius-indicacao");
+export const orderPayment = async (db, userId, orderId) => {
+  const row = await db.prepare(`SELECT ${ORDER_COLUMNS}, user_id FROM orders WHERE id = ?`).bind(orderId).first();
+  if (!row || number(row.user_id) !== number(userId)) throw new ApiError(404, "Pedido não encontrado.");
+  return { row, payment: paymentView(row) };
 };
-
-export async function confirmOrderPaid(db, orderId) {
-  const result = await db
-    .prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND status = 'pending'")
-    .bind(orderId)
-    .run();
-  if (number(result.meta?.changes) !== 1) return false;
-  await afterPayment(db, orderId);
-  return true;
-}
-
-export const cancelPendingOrder = async (db, orderId) =>
-  number(
-    (
-      await db.prepare("UPDATE orders SET status = 'cancelled', updated_at = datetime('now') WHERE id = ? AND status = 'pending'").bind(orderId).run()
-    ).meta?.changes,
-  ) === 1;

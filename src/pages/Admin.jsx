@@ -7,7 +7,7 @@ import { copyText } from "../lib/clipboard";
 import { CHECKLIST, CARRIERS, EXTENSION_READY_EVENT, dispatchAttributes, dispatchData, dispatchFields, emptyChecks, hasDispatchExtension, originLabel, readyToShip, sendDispatchToExtension } from "../lib/dispatch";
 import { formatBRL, formatDateTime } from "../lib/format";
 import { ERROR, INPUT, LABEL, PRIMARY } from "../lib/formStyles";
-import { paymentLabel } from "../lib/orders";
+import { paymentLabel, paymentStatusLabel } from "../lib/orders";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 
@@ -18,7 +18,8 @@ const CONFIRM = "rounded-lg bg-selo-verde px-4 py-2.5 text-sm font-bold text-whi
 const FILTERS = [
   { id: "", label: "Todos" },
   { id: "paid", label: "Para enviar" },
-  { id: "pending", label: "Aguardando pagamento" },
+  { id: "awaiting_payment", label: "Aguardando pagamento" },
+  { id: "pix_cora", label: "Aguardando Pix (Cora)" },
   { id: "shipped", label: "Enviados" },
   { id: "delivered", label: "Entregues" },
   { id: "cancelled", label: "Cancelados" },
@@ -29,8 +30,10 @@ const KPIS = [
   ["averageTicket", "Ticket médio (mês)"],
   ["openTickets", "Chamados abertos"],
 ];
+const CORA = "pix_cora";
+const filterQuery = (id) => (id === CORA ? { status: "awaiting_payment", method: CORA } : { status: id, method: "" });
 const NOTICE = {
-  pending: ["bg-amarelo/25 ring-amarelo", "text-azul-marinho", "Aguardando pagamento"],
+  awaiting_payment: ["bg-amarelo/25 ring-amarelo", "text-azul-marinho", "Aguardando pagamento"],
   paid: ["bg-selo-verde/10 ring-selo-verde/30", "text-selo-verde", "Pagamento confirmado"],
   shipped: ["bg-azul-vibrante/10 ring-azul-vibrante/30", "text-azul-vibrante", "Pedido enviado"],
   delivered: ["bg-selo-verde/10 ring-selo-verde/30", "text-selo-verde", "Pedido entregue"],
@@ -317,7 +320,12 @@ function CopyBlock({ field }) {
 function StatusNotice({ order }) {
   const [tone, color, title] = NOTICE[order.status] ?? ["bg-gray-100 ring-gray-200", "text-azul-marinho", "Em análise"];
   const detail = {
-    pending: "Confira o extrato da conta e confirme abaixo somente depois que o dinheiro cair.",
+    awaiting_payment:
+      order.paymentMethod === "infinitepay"
+        ? "A confirmação chega sozinha quando o pagamento é aprovado na InfinitePay; confira antes de enviar."
+        : order.paymentMethod === "crypto_nowpayments"
+          ? "A confirmação chega sozinha quando a blockchain confirma o pagamento; confira antes de enviar."
+          : "Confira o extrato da conta Cora e confirme abaixo somente depois que o dinheiro cair.",
     paid: `Recebido em ${order.paidAt ? formatDateTime(order.paidAt) : "data não registrada"}. Faça a conferência obrigatória e salve o envio.`,
     shipped: `Enviado ${order.shippedAt ? `em ${formatDateTime(order.shippedAt)}` : ""} por ${order.carrier || "transportadora não registrada"}. Rastreio: ${order.trackingCode || "não informado"}.`,
     delivered: `Rastreio: ${order.trackingCode || "não informado"}.`,
@@ -383,6 +391,8 @@ function DispatchCard({ order, notify, guard, onChanged }) {
         </p>
         <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
           {[
+            ...(order.paymentMethod === CORA && order.paymentTxid ? [["Txid Pix", order.paymentTxid]] : []),
+            ...(order.status === "awaiting_payment" && order.paymentStatus && order.paymentStatus !== "awaiting" ? [["Situação do pagamento", paymentStatusLabel(order.paymentStatus)]] : []),
             ["Subtotal", formatBRL(order.subtotal)],
             ...(order.couponDiscount > 0 ? [[`Cupom Genius ${order.couponCode}`.trim(), `−${formatBRL(order.couponDiscount)}`]] : []),
             ...(order.paymentDiscount > 0 ? [[`Desconto no ${paymentLabel(order.paymentMethod)}`, `−${formatBRL(order.paymentDiscount)}`]] : []),
@@ -399,16 +409,22 @@ function DispatchCard({ order, notify, guard, onChanged }) {
       <div className="space-y-6 p-5 sm:p-6">
         <StatusNotice order={order} />
 
-        {order.status === "pending" && (
+        {order.status === "awaiting_payment" && (
           <div className="flex flex-wrap items-center gap-2">
-            <ConfirmButton
-              id="confirm-payment"
-              label="Confirmar pagamento recebido"
-              confirmLabel={`Clique de novo para confirmar ${formatBRL(order.total)}`}
-              busy={Boolean(busy)}
-              onConfirm={() => act("pay", () => adminPay(order.id), `Pagamento do pedido #${order.id} confirmado.`)}
-              className={CONFIRM}
-            />
+            {order.paymentMethod === CORA ? (
+              <button type="button" id="confirm-payment" disabled={Boolean(busy)} onClick={() => act("pay", () => adminPay(order.id), `Pagamento do pedido #${order.id} confirmado.`)} className={CONFIRM}>
+                Confirmar Pagamento
+              </button>
+            ) : (
+              <ConfirmButton
+                id="confirm-payment"
+                label="Confirmar pagamento recebido"
+                confirmLabel={`Clique de novo para confirmar ${formatBRL(order.total)}`}
+                busy={Boolean(busy)}
+                onConfirm={() => act("pay", () => adminPay(order.id), `Pagamento do pedido #${order.id} confirmado.`)}
+                className={CONFIRM}
+              />
+            )}
             <ConfirmButton
               id="cancel-order"
               label="Cancelar pedido"
@@ -578,6 +594,7 @@ function OrdersQueue({ kpis, version, notify, guard, onChanged }) {
   const query = `${filter}|${term.trim()}`;
   const [state, setState] = useState({ status: "loading", query: "", version: -1, orders: [], message: "" });
   const [selected, setSelected] = useState(null);
+  const [confirming, setConfirming] = useState(0);
   const busy = state.status === "loading" || state.query !== query || state.version !== version;
   const orders = state.query === query ? state.orders : [];
   const total = Object.values(kpis?.byStatus ?? {}).reduce((sum, value) => sum + value, 0);
@@ -585,7 +602,7 @@ function OrdersQueue({ kpis, version, notify, guard, onChanged }) {
   const sequence = useRef(0);
   const load = useCallback(async () => {
     const current = ++sequence.current;
-    const result = await guard(() => adminOrders({ status: filter, q: term.trim() }));
+    const result = await guard(() => adminOrders({ ...filterQuery(filter), q: term.trim() }));
     if (current !== sequence.current) return;
     if (result.ok) setState({ status: "ready", query, version, orders: result.data.orders ?? [], message: "" });
     else setState({ status: "error", query, version, orders: [], message: result.error.message });
@@ -601,6 +618,18 @@ function OrdersQueue({ kpis, version, notify, guard, onChanged }) {
 
   const order = orders.find((entry) => entry.id === selected) ?? null;
 
+  const confirmPix = async (entry) => {
+    setConfirming(entry.id);
+    const result = await guard(() => adminPay(entry.id));
+    setConfirming(0);
+    if (!result.ok) {
+      notify(result.error.message);
+      return;
+    }
+    notify(`Pagamento do pedido #${entry.id} confirmado.`);
+    await onChanged();
+  };
+
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section className={`${CARD} order-last self-start p-4 lg:order-first`} aria-labelledby="queue-title">
@@ -609,7 +638,7 @@ function OrdersQueue({ kpis, version, notify, guard, onChanged }) {
         </h2>
         <div role="group" aria-label="Filtrar pedidos por status" className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
           {FILTERS.map((item) => {
-            const count = item.id ? kpis?.byStatus?.[item.id] ?? 0 : total;
+            const count = item.id === CORA ? kpis?.awaitingByMethod?.pix_cora ?? 0 : item.id ? kpis?.byStatus?.[item.id] ?? 0 : total;
             return (
               <button
                 key={item.id}
@@ -670,6 +699,16 @@ function OrdersQueue({ kpis, version, notify, guard, onChanged }) {
                     <span className="font-bold tabular-nums text-azul-marinho">{formatBRL(entry.total)}</span>
                   </span>
                 </button>
+                {filter === CORA && (
+                  <span className="mt-1.5 flex flex-wrap items-center gap-2 pl-1">
+                    <span className="break-all font-mono text-xs text-azul-logo" data-order-txid={entry.id}>
+                      Txid {entry.paymentTxid || "não registrado"}
+                    </span>
+                    <button type="button" id={`confirm-pix-${entry.id}`} disabled={Boolean(confirming)} onClick={() => confirmPix(entry)} className={`${CONFIRM} px-3 py-1.5 text-xs disabled:opacity-60`}>
+                      {confirming === entry.id ? "Confirmando…" : "Confirmar Pagamento"}
+                    </button>
+                  </span>
+                )}
               </li>
             ))}
           </ul>

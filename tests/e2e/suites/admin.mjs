@@ -122,7 +122,7 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
     JSON.stringify(kpis),
   );
   const chips = await page.evaluate(CHIPS);
-  check("fila: contadores por status nos filtros", chips.join(" | ") === "Todos (8) | Para enviar (3) | Aguardando pagamento (2) | Enviados (1) | Entregues (1) | Cancelados (1)", chips.join(" | "));
+  check("fila: contadores por status nos filtros", chips.join(" | ") === "Todos (8) | Para enviar (3) | Aguardando pagamento (2) | Aguardando Pix (Cora) (1) | Enviados (1) | Entregues (1) | Cancelados (1)", chips.join(" | "));
   const queue = await page.evaluate(`(() => ({
     rows: ${ROWS},
     pressed: [...document.querySelectorAll('[data-order-row][aria-pressed="true"]')].map((el) => Number(el.dataset.orderRow)),
@@ -247,7 +247,7 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   const shippedRow = (await api(base, "/orders?status=shipped", adminToken)).data?.orders?.find((order) => order.id === 9101);
   check("despacho: envio salvo com rastreio em maiúsculas, transportadora e data", shippedRow?.status === "shipped" && shippedRow.trackingCode === "JTBR 555-ABC" && shippedRow.carrier === "Correios" && Boolean(shippedRow.shippedAt), JSON.stringify(shippedRow && [shippedRow.status, shippedRow.trackingCode, shippedRow.carrier]));
   const afterShip = await page.evaluate(CHIPS);
-  check("fila: contadores atualizam depois do envio", afterShip.join(" | ") === "Todos (8) | Para enviar (2) | Aguardando pagamento (2) | Enviados (2) | Entregues (1) | Cancelados (1)", afterShip.join(" | "));
+  check("fila: contadores atualizam depois do envio", afterShip.join(" | ") === "Todos (8) | Para enviar (2) | Aguardando pagamento (2) | Aguardando Pix (Cora) (1) | Enviados (2) | Entregues (1) | Cancelados (1)", afterShip.join(" | "));
 
   await page.click('[data-filter="shipped"]');
   await idle(page, 2);
@@ -256,20 +256,37 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   const sent = await page.evaluate(CARD_STATE);
   check("despacho: pedido enviado mostra rastreio e transportadora e não deixa enviar de novo", sent.status === "Enviado" && /JTBR 555-ABC/.test(sent.notice) && /Correios/.test(sent.notice) && !sent.submit, JSON.stringify(sent));
 
-  await page.click('[data-filter="pending"]');
-  await idle(page, 2);
-  check("fila: Aguardando pagamento lista os pedidos pendentes", (await page.evaluate(ROWS)).join(",") === "9104,9103");
+  await page.click('[data-filter="pix_cora"]');
+  await idle(page, 1);
+  const cora = await page.evaluate(`(() => {
+    const row = document.querySelector('[data-order-row="9103"]');
+    return {
+      rows: ${ROWS},
+      txid: document.querySelector('[data-order-txid="9103"]')?.textContent.replace(/\\s+/g, ' ').trim() ?? '',
+      row: row?.textContent.replace(/\\s+/g, ' ').trim() ?? '',
+      buttons: [...document.querySelectorAll('[id^="confirm-pix-"]')].map((button) => [button.id, button.textContent.trim()])
+    };
+  })()`);
+  check("fila Aguardando Pix (Cora): só o Pix aguardando, com número, txid, cliente, valor com desconto e o botão de 1 clique", cora.rows.join(",") === "9103" && cora.txid === "Txid MMLX00009103" && /#9103/.test(cora.row) && /Ana Souza/.test(cora.row) && cora.row.includes(money(75.9)) && JSON.stringify(cora.buttons) === JSON.stringify([["confirm-pix-9103", "Confirmar Pagamento"]]), JSON.stringify(cora));
   await openOrder(page, 9103);
+  const coraCard = await page.evaluate(`(() => ({ ...${CARD_STATE}, txid: document.querySelector('#dispatch-card dl')?.textContent.replace(/\\s+/g, ' ').trim() ?? '' }))()`);
+  check("despacho Pix (Cora): mostra o txid e o botão Confirmar Pagamento de 1 clique, sem liberar envio", coraCard.status === "Aguardando pagamento" && coraCard.confirm === "Confirmar Pagamento" && /Txid Pix MMLX00009103/.test(coraCard.txid) && coraCard.cancel === "Cancelar pedido" && !coraCard.submit, JSON.stringify(coraCard));
+  await page.click("#confirm-payment");
+  await page.waitFor("document.body.textContent.includes('Nenhum pedido nesta fila')", { label: "fila Cora vazia depois da confirmação" });
+  const coraPaid = (await api(base, "/orders?status=paid", adminToken)).data?.orders?.find((order) => order.id === 9103);
+  check("despacho Pix (Cora): Confirmar Pagamento com 1 clique marca o pedido como pago com data", coraPaid?.status === "paid" && Boolean(coraPaid.paidAt) && coraPaid.paymentTxid === "MMLX00009103" && coraPaid.paymentStatus === "paid", JSON.stringify(coraPaid && [coraPaid.status, coraPaid.paidAt, coraPaid.paymentTxid]));
+  const afterCora = await page.evaluate(CHIPS);
+  check("fila: contadores atualizam depois da confirmação do Pix", afterCora.join(" | ") === "Todos (8) | Para enviar (3) | Aguardando pagamento (1) | Aguardando Pix (Cora) (0) | Enviados (2) | Entregues (1) | Cancelados (1)", afterCora.join(" | "));
+
+  await page.click('[data-filter="awaiting_payment"]');
+  await idle(page, 1);
+  check("fila: Aguardando pagamento lista só o pedido que ainda falta pagar", (await page.evaluate(ROWS)).join(",") === "9104");
+  await openOrder(page, 9104);
   const pending = await page.evaluate(CARD_STATE);
-  check("despacho: pedido pendente pede confirmação do pagamento e não libera envio", pending.status === "Aguardando pagamento" && pending.confirm === "Confirmar pagamento recebido" && pending.cancel === "Cancelar pedido" && !pending.submit, JSON.stringify(pending));
+  check("despacho: pedido de cripto aguardando pede a confirmação em dois cliques e não libera envio", pending.status === "Aguardando pagamento" && pending.confirm === "Confirmar pagamento recebido" && pending.cancel === "Cancelar pedido" && !pending.submit, JSON.stringify(pending));
   await page.click("#confirm-payment");
   await page.waitFor("document.querySelector('#confirm-payment')?.textContent.includes('Clique de novo')", { label: "confirmação em dois cliques" });
-  check("despacho: confirmar pagamento exige um segundo clique", (await page.evaluate(ROWS)).join(",") === "9104,9103");
-  await page.click("#confirm-payment");
-  await idle(page, 1);
-  const paidRow = (await api(base, "/orders?status=paid", adminToken)).data?.orders?.find((order) => order.id === 9103);
-  check("despacho: pagamento confirmado muda o pedido para Pagamento aprovado", paidRow?.status === "paid" && Boolean(paidRow.paidAt), JSON.stringify(paidRow && [paidRow.status, paidRow.paidAt]));
-  await page.waitFor("document.querySelector('#dispatch-title')?.textContent.includes('#9104')", { label: "próximo pedido pendente selecionado" });
+  check("despacho: confirmar pagamento fora do Pix Direto exige um segundo clique", (await page.evaluate(ROWS)).join(",") === "9104");
   await page.click("#cancel-order");
   await page.waitFor("document.querySelector('#cancel-order')?.textContent.includes('Clique de novo')", { label: "cancelamento em dois cliques" });
   await page.click("#cancel-order");

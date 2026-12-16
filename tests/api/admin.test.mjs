@@ -30,7 +30,7 @@ const product = (env, id, extra = {}) =>
   env.DB.prepare("INSERT INTO products (id, sku, aliexpress_item_id, slug, title, cost_brl, price_brl, pix_price_brl, supplier_url, images_json, origin_badge, active) VALUES (?, ?, ?, ?, ?, 30, 100, 95, ?, ?, ?, 1)")
     .bind(id, `SKU-${id}`, `AE-${id}`, `produto-${id}`, `Produto ${id}`, extra.supplierUrl ?? `https://supplier.example/${id}`, JSON.stringify([`https://img.example/${id}.jpg`]), extra.origin ?? "BR")
     .run();
-const order = (env, { id, userId = 1, status = "pending", total = 100, method = "pix", paidAt = null, shippedAt = null, tracking = "", carrier = "", coupon = "", createdAt = stamp(), address = shipping() }) =>
+const order = (env, { id, userId = 1, status = "awaiting_payment", total = 100, method = "pix_cora", paidAt = null, shippedAt = null, tracking = "", carrier = "", coupon = "", createdAt = stamp(), address = shipping() }) =>
   env.DB
     .prepare("INSERT INTO orders (id, user_id, cpf, status, payment_method, subtotal_brl, total_brl, coupon_code, paid_at, shipped_at, tracking_code, carrier, shipping_address_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(id, userId, CPF, status, method, total, total, coupon, paidAt, shippedAt, tracking, carrier, address, createdAt)
@@ -72,7 +72,7 @@ test("admin: sem ADMIN_SECRET_TOKEN configurado todo acesso e bloqueado com 503 
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { error: UNAVAILABLE });
   }
-  assert.deepEqual(ORDER_STATUSES, ["pending", "paid", "shipped", "delivered", "cancelled"]);
+  assert.deepEqual(ORDER_STATUSES, ["awaiting_payment", "paid", "shipped", "delivered", "cancelled"]);
 });
 
 test("admin: login aceita a chave, emite cookie HttpOnly e recusa chave errada com limite", async () => {
@@ -149,7 +149,7 @@ test("admin: kpis de faturamento em horario de Brasilia, ticket medio e contagem
   await order(env, { id: 1, status: "paid", total: 100, paidAt: stamp() });
   await order(env, { id: 2, status: "shipped", total: 200, paidAt: stamp(), shippedAt: stamp(), tracking: "JTBR1", carrier: "J&T Express" });
   await order(env, { id: 3, status: "delivered", total: 50, paidAt: stamp() });
-  await order(env, { id: 4, status: "pending", total: 10 });
+  await order(env, { id: 4, status: "awaiting_payment", total: 10 });
   await order(env, { id: 5, status: "cancelled", total: 20 });
   await order(env, { id: 6, status: "paid", total: 500, paidAt: stamp(40) });
   await order(env, { id: 7, status: "paid", total: 70, paidAt: null });
@@ -160,7 +160,16 @@ test("admin: kpis de faturamento em horario de Brasilia, ticket medio e contagem
   const response = await getRoute(kpisRoute.onRequestGet, env, "/api/admin/kpis");
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
-    kpis: { revenueToday: 420, ordersToday: 4, revenueMonth: 420, ordersMonth: 4, averageTicket: 105, byStatus: { pending: 1, paid: 3, shipped: 1, delivered: 1, cancelled: 1 }, openTickets: 2 },
+    kpis: {
+      revenueToday: 420,
+      ordersToday: 4,
+      revenueMonth: 420,
+      ordersMonth: 4,
+      averageTicket: 105,
+      byStatus: { awaiting_payment: 1, paid: 3, shipped: 1, delivered: 1, cancelled: 1 },
+      awaitingByMethod: { pix_cora: 1, infinitepay: 0, crypto_nowpayments: 0 },
+      openTickets: 2,
+    },
   });
 
   assert.equal(dayStart(new Date("2026-12-05T02:59:59Z")).toISOString(), "2026-12-04T03:00:00.000Z");
@@ -169,7 +178,7 @@ test("admin: kpis de faturamento em horario de Brasilia, ticket medio e contagem
   assert.equal(monthStart(new Date("2027-01-01T02:00:00Z")).toISOString(), "2026-12-01T03:00:00.000Z");
 
   const empty = await getRoute(kpisRoute.onRequestGet, setup({ ADMIN_SECRET_TOKEN: TOKEN }), "/api/admin/kpis");
-  assert.deepEqual((await empty.json()).kpis, { revenueToday: 0, ordersToday: 0, revenueMonth: 0, ordersMonth: 0, averageTicket: 0, byStatus: { pending: 0, paid: 0, shipped: 0, delivered: 0, cancelled: 0 }, openTickets: 0 });
+  assert.deepEqual((await empty.json()).kpis, { revenueToday: 0, ordersToday: 0, revenueMonth: 0, ordersMonth: 0, averageTicket: 0, byStatus: { awaiting_payment: 0, paid: 0, shipped: 0, delivered: 0, cancelled: 0 }, awaitingByMethod: { pix_cora: 0, infinitepay: 0, crypto_nowpayments: 0 }, openTickets: 0 });
 });
 
 test("admin: lista pedidos com filtro por status e busca por id, nome, CPF ou e-mail", async () => {
@@ -181,7 +190,7 @@ test("admin: lista pedidos com filtro por status e busca por id, nome, CPF ou e-
   await product(env, 1);
   await product(env, 2, { supplierUrl: "", origin: "CN" });
   await order(env, { id: 1, status: "paid", paidAt: stamp(), tracking: "", carrier: "", address: shipping({ complement: "" }) });
-  await order(env, { id: 2, status: "pending", userId: 2, method: "card", total: 250, address: shipping({ fullName: "Bruno Costa" }) });
+  await order(env, { id: 2, status: "awaiting_payment", userId: 2, method: "infinitepay", total: 250, address: shipping({ fullName: "Bruno Costa" }) });
   await order(env, { id: 3, userId: 3, status: "cancelled", total: 30, address: shipping({ fullName: "Carla Dias_100%_fim" }) });
   await item(env, 1, 1, 2);
   await item(env, 1, 2, 1);
@@ -198,7 +207,11 @@ test("admin: lista pedidos com filtro por status e busca por id, nome, CPF ou e-
   assert.deepEqual(orders[3], {
     id: 1,
     status: "paid",
-    paymentMethod: "pix",
+    paymentMethod: "pix_cora",
+    paymentStatus: "",
+    paymentTxid: "",
+    paymentUrl: "",
+    paymentProviderId: "",
     subtotal: 100,
     couponDiscount: 0,
     paymentDiscount: 0,
@@ -220,7 +233,12 @@ test("admin: lista pedidos com filtro por status e busca por id, nome, CPF ou e-
   assert.equal(orders[0].status, "paid");
 
   const list = async (query) => (await getRoute(ordersRoute.onRequestGet, env, `/api/admin/orders${query}`)).json().then((data) => data.orders.map((entry) => entry.id));
-  assert.deepEqual(await list("?status=pending"), [2]);
+  assert.deepEqual(await list("?status=awaiting_payment"), [2]);
+  assert.deepEqual(await list("?status=awaiting_payment&method=infinitepay"), [2]);
+  assert.deepEqual(await list("?method=infinitepay"), [2]);
+  assert.deepEqual(await list("?method=pix_cora"), [4, 3, 1]);
+  assert.deepEqual(await list("?method=crypto_nowpayments"), []);
+  assert.equal((await getRoute(ordersRoute.onRequestGet, env, "/api/admin/orders?method=boleto")).status, 400);
   assert.deepEqual(await list("?status=cancelled"), [3]);
   assert.deepEqual(await list("?status=shipped"), []);
   assert.deepEqual(await list("?status=paid"), [1, 4]);
@@ -244,7 +262,7 @@ test("admin: despachar exige pedido pago e grava rastreio, transportadora e data
   adminCookie = await adminOf(env);
   await user(env, 1);
   await product(env, 1);
-  await order(env, { id: 1, status: "pending" });
+  await order(env, { id: 1, status: "awaiting_payment" });
   await order(env, { id: 2, status: "paid", paidAt: stamp() });
   await order(env, { id: 3, status: "cancelled" });
   await order(env, { id: 4, status: "delivered", paidAt: stamp(), shippedAt: stamp() });

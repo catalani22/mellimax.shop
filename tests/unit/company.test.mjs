@@ -4,8 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import { onlyDigits } from "../../src/lib/documents.js";
-import { COMPANY, companyLines, fiscalAddressParts, formatCnpj, supportContacts, whatsappLink } from "../../src/lib/company.js";
+import { COMPANY, companyLines, fiscalAddressParts, formatCnpj, formatWhatsapp, socialLinks, supportContacts, whatsappLink } from "../../src/lib/company.js";
 import { organizationJsonLd, organizationNode, postalAddress, productJsonLd, RETURN_POLICY } from "../../src/lib/structuredData.js";
 import { STORE } from "../../src/lib/store.js";
 import { loadJsx } from "../helpers/jsx.mjs";
@@ -16,6 +17,7 @@ const SRC = path.resolve(new URL("../../src", import.meta.url).pathname);
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
 const catalog = JSON.parse(read("public/data/catalog.json"));
 const identity = await loadJsx("src/components/CompanyIdentity.jsx");
+const Footer = (await loadJsx("src/components/Footer.jsx")).default;
 const render = (component, props = {}) => renderToStaticMarkup(createElement(component, props));
 const decode = (html) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const html = (component, props) => decode(render(component, props).replace(/<[^>]+>/g, ""));
@@ -67,7 +69,15 @@ test("company.js: linhas da empresa aparecem só quando preenchidas", () => {
   assert.equal(formatCnpj("123"), "123");
   assert.equal(whatsappLink("+55 (11) 99999-9999"), "https://wa.me/5511999999999");
   assert.equal(whatsappLink(""), "");
-  assert.deepEqual(supportContacts().map((contact) => contact.key), ["email"]);
+  assert.deepEqual(supportContacts().map((contact) => `${contact.key} ${contact.value} ${contact.href}`), [
+    "email suporte@mellimax.shop mailto:suporte@mellimax.shop",
+    "whatsapp +55 21 98627-1011 https://wa.me/5521986271011",
+  ]);
+  assert.equal(COMPANY.supportWhatsapp, "5521986271011");
+  assert.equal(formatWhatsapp(COMPANY.supportWhatsapp), "+55 21 98627-1011");
+  assert.equal(formatWhatsapp("5511999999999"), "+55 11 99999-9999");
+  assert.equal(formatWhatsapp("21986271011"), "+21986271011");
+  assert.equal(formatWhatsapp(""), "");
   assert.deepEqual(supportContacts({ ...COMPANY, supportWhatsapp: "5511999999999" }).map((contact) => `${contact.key} ${contact.href}`), ["email mailto:suporte@mellimax.shop", "whatsapp https://wa.me/5511999999999"]);
 });
 
@@ -82,7 +92,9 @@ test("company.js: rodapé e páginas institucionais mostram razão social, CNPJ,
   assert.ok(card.includes("Inscrição estadual (RJ): 16911569"));
   assert.ok(card.includes(ADDRESS));
   assert.ok(card.includes("suporte@mellimax.shop"));
-  for (const text of ["WhatsApp", "em cadastro", "A definir"]) assert.equal(card.includes(text), false, text);
+  for (const text of ["em cadastro", "A definir"]) assert.equal(card.includes(text), false, text);
+  assert.ok(card.includes("WhatsApp: +55 21 98627-1011"), "canal de atendimento com o WhatsApp da loja");
+  assert.ok(decode(render(identity.default)).includes('href="https://wa.me/5521986271011" target="_blank" rel="noopener noreferrer"'));
   for (const file of sourceFiles(SRC).filter((name) => /\.(jsx|js)$/.test(name))) {
     assert.equal(/em cadastro|A definir/.test(fs.readFileSync(file, "utf8")), false, file.replace(SRC, "src"));
   }
@@ -96,7 +108,7 @@ test("company.js: CNPJ, IE e endereço fiscal somem juntos quando apagados e o W
   const card = html(identity.default, { company });
   assert.ok(card.includes("CNPJ: 12.345.678/0001-99"));
   assert.ok(card.includes("Endereço fiscal: Avenida Paulista, 1000"));
-  assert.ok(card.includes("WhatsApp: +5511999999999"));
+  assert.ok(card.includes("WhatsApp: +55 11 99999-9999"));
   assert.ok(decode(render(identity.default, { company })).includes('href="https://wa.me/5511999999999" target="_blank" rel="noopener noreferrer"'));
 });
 
@@ -108,6 +120,8 @@ test("structuredData.js: Organization publica a razão social, o CNPJ (taxID) e 
   assert.equal(node.legalName, LEGAL);
   assert.equal(node.url, STORE.url);
   assert.equal(node.contactPoint.email, "suporte@mellimax.shop");
+  assert.equal(node.contactPoint.telephone, "+5521986271011");
+  assert.deepEqual(node.sameAs, ["https://www.instagram.com/mellimax.shop", "https://www.facebook.com/mellimax.shop", "https://www.tiktok.com/@mellimax.shop"]);
   assert.equal(node.taxID, "70.543.694/0001-99");
   assert.deepEqual(node.address, {
     "@type": "PostalAddress",
@@ -123,7 +137,10 @@ test("structuredData.js: Organization publica a razão social, o CNPJ (taxID) e 
   const complete = organizationJsonLd({ ...filled, supportWhatsapp: "5511999999999" });
   assert.equal(complete.taxID, "12345678000199");
   assert.deepEqual(complete.address, { "@type": "PostalAddress", streetAddress: filled.fiscalAddress, addressCountry: "BR" });
-  const blank = organizationJsonLd(empty);
+  assert.equal("telephone" in complete.contactPoint, true);
+  const blank = organizationJsonLd({ ...empty, supportWhatsapp: "", social: [] });
+  assert.equal("telephone" in blank.contactPoint, false);
+  assert.equal("sameAs" in blank, false);
   assert.equal("taxID" in blank, false);
   assert.equal("address" in blank, false);
   assert.equal(postalAddress(empty), null);
@@ -150,4 +167,29 @@ test("structuredData.js: Produto e Artigo citam a empresa pela razão social sem
   assert.match(blog, /author: organizationNode\(/);
   assert.match(blog, /publisher: organizationNode\(/);
   assert.match(read("src/pages/Home.jsx"), /<JsonLd data=\{organizationJsonLd\(\)\} \/>/);
+});
+
+test("company.js: redes sociais /mellimax.shop no rodapé, no bloco de atendimento e no JSON-LD", () => {
+  const social = socialLinks();
+  assert.deepEqual(
+    social.map((network) => `${network.label} ${network.handle} ${network.url}`),
+    ["Instagram @mellimax.shop https://www.instagram.com/mellimax.shop", "Facebook /mellimax.shop https://www.facebook.com/mellimax.shop", "TikTok @mellimax.shop https://www.tiktok.com/@mellimax.shop"],
+  );
+  assert.deepEqual(
+    socialLinks({ social: [{ url: "https://www.instagram.com/mellimax.shop?utm=1" }, { url: "http://tiktok.com/@mellimax.shop" }, { url: "https://tiktok.com" }, { url: "https://instagram.com.evil.com/mellimax.shop" }, { url: "javascript:alert(1)" }] }),
+    [],
+  );
+  assert.deepEqual(socialLinks({}), []);
+  assert.deepEqual(socialLinks(null), []);
+
+  const markup = decode(renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Footer))));
+  const anchors = [...markup.matchAll(/<a href="(https:\/\/(?:www\.)?(?:instagram|facebook|tiktok)\.com\/[^"]+)" target="_blank" rel="noopener noreferrer" data-social="(\w+)"/g)].map((match) => `${match[2]} ${match[1]}`);
+  assert.deepEqual(anchors, social.map((network) => `${network.key} ${network.url}`));
+  assert.ok(markup.includes('href="https://wa.me/5521986271011" target="_blank" rel="noopener noreferrer" data-contact="whatsapp"'));
+  const text = markup.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+  assert.ok(text.includes("WhatsApp +55 21 98627-1011"));
+  assert.ok(text.includes("Instagram @mellimax.shop") && text.includes("Facebook /mellimax.shop") && text.includes("TikTok @mellimax.shop"));
+  assert.ok(/Pix/.test(text) && /Cartão de Crédito/.test(text) && /Cripto/.test(text));
+  assert.equal(/Mercado Pago|Mercado Livre|mercadopago|mercadolivre/i.test(text), false);
+  assert.equal(/NETUNO BZ/.test(text), true);
 });

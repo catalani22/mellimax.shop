@@ -1,9 +1,10 @@
 import { ApiError, createAdminSession, isLoopback, isThrottled, limitKey, parseCookies, readAdminSession, recordAttempt, secretMatches } from "./auth.js";
 import { textField } from "./http.js";
+import { PAYMENT_METHODS } from "./payments.js";
 
 export const ADMIN_COOKIE = "mx_admin";
 export const ADMIN_SECONDS = 8 * 3600;
-export const ORDER_STATUSES = ["pending", "paid", "shipped", "delivered", "cancelled"];
+export const ORDER_STATUSES = ["awaiting_payment", "paid", "shipped", "delivered", "cancelled"];
 const TOKEN_MIN_LENGTH = 32;
 const LOGIN_WINDOW_MINUTES = 15;
 const LOGIN_MAX_FAILURES = 5;
@@ -14,7 +15,7 @@ const TRACKING_PATTERN = /^[A-Z0-9][A-Z0-9 -]{2,59}$/;
 const THROTTLE_MESSAGE = "Muitas tentativas. Aguarde 15 minutos e tente novamente.";
 const BRASILIA_OFFSET_MS = 3 * 3600 * 1000;
 const ORDER_COLUMNS =
-  "o.id, o.user_id, o.cpf, o.status, o.payment_method, o.subtotal_brl, o.discount_genius_brl, o.discount_pix_brl, o.total_brl, o.coupon_code, o.paid_at, o.shipped_at, o.tracking_code, o.carrier, o.created_at, o.updated_at, o.shipping_address_json, u.email AS user_email";
+  "o.id, o.user_id, o.cpf, o.status, o.payment_method, o.payment_status, o.payment_txid, o.payment_url, o.payment_provider_id, o.subtotal_brl, o.discount_genius_brl, o.discount_pix_brl, o.total_brl, o.coupon_code, o.paid_at, o.shipped_at, o.tracking_code, o.carrier, o.created_at, o.updated_at, o.shipping_address_json, u.email AS user_email";
 const SHIPPING_FIELDS = ["fullName", "cpf", "birthDate", "phone", "cep", "street", "number", "complement", "neighborhood", "city", "state"];
 
 const number = (value) => Number(value ?? 0);
@@ -109,17 +110,20 @@ async function revenueSince(db, from) {
 }
 
 export async function adminKpis(db, now = new Date()) {
-  const [statusRows, today, month, tickets] = await Promise.all([
+  const [statusRows, today, month, tickets, methodRows] = await Promise.all([
     db.prepare("SELECT status, COUNT(*) AS total FROM orders GROUP BY status").all(),
     revenueSince(db, dayStart(now)),
     revenueSince(db, monthStart(now)),
     db.prepare("SELECT COUNT(*) AS total FROM tickets WHERE status = 'open'").first(),
+    db.prepare("SELECT payment_method, COUNT(*) AS total FROM orders WHERE status = 'awaiting_payment' GROUP BY payment_method").all(),
   ]);
   const byStatus = Object.fromEntries(ORDER_STATUSES.map((status) => [status, 0]));
   for (const row of statusRows.results ?? []) {
     const status = row.status === "canceled" ? "cancelled" : String(row.status);
     byStatus[status] = number(byStatus[status]) + number(row.total);
   }
+  const awaitingByMethod = Object.fromEntries(PAYMENT_METHODS.map((method) => [method, 0]));
+  for (const row of methodRows.results ?? []) awaitingByMethod[row.payment_method] = number(awaitingByMethod[row.payment_method]) + number(row.total);
   return {
     revenueToday: round(today.revenue),
     ordersToday: today.orders,
@@ -127,6 +131,7 @@ export async function adminKpis(db, now = new Date()) {
     ordersMonth: month.orders,
     averageTicket: month.orders ? round(month.revenue / month.orders) : 0,
     byStatus,
+    awaitingByMethod,
     openTickets: number(tickets?.total),
   };
 }
@@ -149,6 +154,10 @@ const orderView = (row, items) => ({
   id: number(row.id),
   status: row.status,
   paymentMethod: row.payment_method,
+  paymentStatus: row.payment_status ?? "",
+  paymentTxid: row.payment_txid ?? "",
+  paymentUrl: row.payment_url ?? "",
+  paymentProviderId: row.payment_provider_id ?? "",
   subtotal: number(row.subtotal_brl),
   couponDiscount: number(row.discount_genius_brl),
   paymentDiscount: number(row.discount_pix_brl),
@@ -195,12 +204,16 @@ async function loadItems(db, ids) {
   return grouped;
 }
 
-export async function listAdminOrders(db, { status = "", query = "", limit = LIST_LIMIT } = {}) {
+export async function listAdminOrders(db, { status = "", query = "", method = "", limit = LIST_LIMIT } = {}) {
   const where = [];
   const args = [];
   if (status) {
     where.push("o.status = ?");
     args.push(status);
+  }
+  if (method) {
+    where.push("o.payment_method = ?");
+    args.push(method);
   }
   const text = String(query ?? "")
     .trim()
@@ -240,7 +253,7 @@ export const afterUpdate = async (db, orderId, updated, pendingMessage, closedMe
   if (updated) return findAdminOrder(db, orderId);
   const row = await db.prepare("SELECT status FROM orders WHERE id = ?").bind(orderId).first();
   if (!row) throw new ApiError(404, "Pedido não encontrado.");
-  throw new ApiError(409, row.status === "pending" ? pendingMessage : closedMessage(row.status));
+  throw new ApiError(409, row.status === "awaiting_payment" ? pendingMessage : closedMessage(row.status));
 };
 
 export async function shipOrder(db, orderId, payload) {

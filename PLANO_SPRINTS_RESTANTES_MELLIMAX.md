@@ -1,7 +1,7 @@
 # Plano Completo de Execução — Sprints Restantes (`mellimax.shop`)
 
 - **Repositório:** `https://github.com/catalani22/mellimax.shop` (branch `main`)
-- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B, 6, 7, 8, 11, 12, 13, 14, 15 e 16 no ar, com o banco D1 remoto ativo desde 05/12; 4.759 produtos ativos (1.483 do estoque Brasil e 3.276 da China), 4.743 no `merchant-feed.xml` (todos com `google_product_category`), 4.769 URLs no `sitemap.xml`; 167 testes no Node e 415 checagens headless verdes
+- **Base atual publicada:** o último commit da `main` entra em produção sozinho (Cloudflare Pages conectado ao GitHub). Sprint 1 + Fatias 5B a 16 no ar (checkout real desde 16/12), com o banco D1 remoto ativo desde 05/12; 4.759 produtos ativos (1.483 do estoque Brasil e 3.276 da China), 4.743 no `merchant-feed.xml` (todos com `google_product_category`), 4.769 URLs no `sitemap.xml`; 202 testes no Node e 448 checagens headless verdes
 - **Stack:** Vite `6.4.6` + React `19.3.1` + Tailwind `4.3.5` + `react-router-dom` `7.18.7` + Cloudflare Pages + Pages Functions + D1 (`DB`) + R2 (`MEDIA`)
 - **Executor:** OpenCode (`GLM 5.4 Coding Plan`) em micro-sessões curtas (2.000 tokens de saída por sessão, sempre rodando `/compact` antes de cada nova fatia)
 
@@ -96,46 +96,28 @@ FATIA 8 — CARRINHO PERSISTENTE + CHECKOUT DETERMINISTICO (em /home/netuno/mell
 4. Rode npm run build, teste fluxo completo no Chrome headless, commit "feat: carrinho persistente e checkout deterministico (fatia 8)" e push para main.
 ```
 
-### Fatia 9 — Gateway Mercado Pago (Pix Dinâmico + Cartão + Webhook HMAC)
+### Fatia 9 — Checkout Real: Pix Direto Cora PJ (BR Code EMV) + InfinitePay (Cartão e Pix)
 
-- **Adiada pelo dono em 07/12/2026 até o CNPJ PJ sair.** Ao implementar, o webhook deve chamar `confirmOrderPaid()` de `functions/api/_lib/orders.js` (Fatia 11), que já muda o status uma única vez, registra o cupom e promove o Genius.
+- **Concluída em 16/12/2026.** Substitui o plano original de gateway (descartado pelo dono): a loja não tem rota, botão, texto nem variável de Mercado Pago ou Mercado Livre, e `tests/unit/payments-ui.test.mjs` falha se algum aparecer em `src/`, `functions/` ou `extensions/`.
 
-- **Escopo técnico:**
-  - Configurar variáveis/secrets no Cloudflare Pages: `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`.
-  - Criar `functions/api/payments/mercadopago.js`:
-    - Para Pix: cria pagamento via POST `https://api.mercadopago.com/v1/payments` (`payment_method_id: "pix"`), retorna `qr_code`, `qr_code_base64` e `ticket_url`.
-    - Para Cartão de Crédito: processa token gerado pelo Mercado Pago SDK/Bricks no checkout em até 12x.
-  - Criar `functions/api/webhooks/mercadopago.js`:
-    - Valida assinatura `x-signature` com `MP_WEBHOOK_SECRET`.
-    - Consulta o status oficial na API do Mercado Pago; quando `approved`, atualiza `orders.status = 'paid'`, incrementa `used_count` do cupom Genius (se usado) e promove nível Genius do cliente se atingir meta.
-  - Na tela do pedido (`/pedido/:id/pagamento`), exibir QR Code Pix com botão Copiar código Pix e verificação de status apenas sob clique ("Já paguei / Verificar pagamento") ou SSE leve, sem polling agressivo.
-- **Prompt pronto para o OpenCode (após `/compact`):**
+- **Escopo entregue:**
+  - Checkout com três formas na ordem de prioridade, cada uma com selo curto e total recalculado na hora: 1. Pix Direto (Cora PJ), padrão, "5% OFF · Instantâneo"; 2. Cartão ou Pix (InfinitePay), "Até 12x · Aprovação rápida", pelo valor cheio (no checkout da InfinitePay o cliente parcela em até 12x ou paga por Pix automático com 5% OFF); 3. Criptomoedas (NOWPayments), "5% OFF · BTC / USDC". As formas vêm de `GET /api/payments`.
+  - Pix Direto: `functions/api/_lib/pix.js` gera o BR Code EMV do Banco Central (`00`, `26` com a GUI `br.gov.bcb.pix` e a chave `CORA_PIX_KEY`, `52`, `53`, `54`, `58`, `59` `MELLI MAX SHOP`, `60` `CAMPOS`, `62` com o txid `MMLX` + número do pedido e `63` com o CRC16-CCITT `0x1021`/`0xFFFF`). A página do pedido desenha o QR Code em SVG no navegador (codificador próprio, `src/lib/qrcode.js`), com Pix Copia e Cola, botão "Copiar código Pix", valor exato, número do pedido e botão "Enviar comprovante no WhatsApp".
+  - Painel `/painel-mx`: fila "Aguardando Pix (Cora)" com número, txid, cliente e valor com desconto, e o botão "Confirmar Pagamento" de 1 clique (`POST /api/admin/orders/:id/pay`), que marca `paid` e grava `paid_at`.
+  - InfinitePay Checkout Integrado: `POST /links` com `X-Api-Key`, `handle`, `order_nsu`, `items` em centavos, `redirect_url` (`/pedido/confirmacao?order=<id>`), `webhook_url`, `customer` e `options` (pagamento único, sem endereço, cartão e Pix, 5% de desconto no Pix, validade de 7 dias). `POST /api/webhooks/infinitepay` e `POST /api/orders/verify-infinitepay` chamam `POST /payment_check` e só marcam o pedido como pago com `paid: true`; aviso forjado ou ainda não confirmado responde 400, e o replay não duplica estado.
+- **Segurança:** os cinco segredos ficam só no Cloudflare Pages (`CORA_PIX_KEY`, `INFINITEPAY_HANDLE`, `INFINITEPAY_API_KEY`, `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`); nenhum valor é impresso, logado ou commitado. Redirecionamento só para `https` de domínio do provedor; o endpoint do webhook não confia no corpo sem verificar no provedor; custo, imposto, margem e multiplicador nunca saem do banco.
+- **Testes:** `tests/unit/pix-emv.test.mjs` (TLV, txid, valor e CRC com o valor de referência `0x29B1`), `tests/unit/qrcode.test.mjs` (SVG renderizado decodificado pelo leitor independente `jsqr`), `tests/api/payments.test.mjs` (verificação obrigatória pelo `payment_check`, webhook forjado recusado, idempotência) e as suítes e2e `cart.mjs`, `payments.mjs` e `admin.mjs`.
 
-```text
-FATIA 9 — GATEWAY MERCADO PAGO PIX + CARTAO + WEBHOOK (em /home/netuno/mellimax.shop):
-1. Crie functions/api/payments/mercadopago.js suportando Pix (QR Code + copia-e-cola com 5% OFF) e Cartao (token MP Bricks ate 12x) vinculados ao order_id no D1.
-2. Crie functions/api/webhooks/mercadopago.js validando assinatura x-signature, confirmando status na API do MP e atualizando orders.status='paid' + contagem de cupom/nivel Genius.
-3. Crie tela /pedido/:id/pagamento exibindo QR Code Pix, botao copiar e botao manual de conferir status (sem setInterval agressivo).
-4. Rode npm run build, teste mocks no Chrome headless, commit "feat: pagamento mercado pago pix, cartao e webhook (fatia 9)" e push para main.
-```
+### Fatia 10 — Checkout Real: Criptomoedas (NOWPayments Invoice + IPN HMAC-SHA512)
 
-### Fatia 10 — Gateway Cripto (NOWPayments) + Meus Pedidos + Tickets de Pós-Venda
+- **Concluída em 16/12/2026**, na mesma entrega da Fatia 9. A aba Meus pedidos já existia (Fatia 8) e a resposta a chamados pelo painel já existia (Fatia 11); a abertura de chamado pelo cliente continua fora do escopo entregue.
 
-- **Adiada pelo dono em 07/12/2026 até o CNPJ PJ sair.** A aba Meus pedidos já existe (Fatia 8) e a resposta a chamados pelo painel já existe (Fatia 11); fica faltando a abertura de chamado pelo cliente.
+- **Escopo entregue:**
+  - `functions/api/_lib/nowpayments.js`: `POST https://api.nowpayments.io/v1/invoice` com `x-api-key`, `price_amount` (total em BRL com 5% OFF), `price_currency: "brl"`, `order_id`, `order_description` ("Pedido <id> - MeLLi Max Shop"), `ipn_callback_url`, `success_url` (`/pedido/confirmacao?order=<id>&provider=nowpayments`) e `cancel_url` (`/checkout?canceled=<id>`); o cliente vai para o `invoice_url`.
+  - `POST /api/webhooks/nowpayments`: HMAC-SHA512 por Web Crypto do JSON com as chaves em ordem alfabética (formato clássico), comparação em tempo constante com `x-nowpayments-sig` e 401 imediato sem tocar no banco quando o cabeçalho falta ou não bate. `finished` e `confirmed` marcam `paid` com `paid_at` e `payment_provider_id`; `partially_paid` vira `payment_status = 'partially_paid'` com os detalhes em `payment_payload`; `failed`, `expired` e `refunded` atualizam `payment_status` guardando o histórico, sem regredir pedido já pago.
+  - Migration idempotente `0008_checkout_real.sql` + `scripts/migrate.mjs`: colunas `payment_status`, `payment_provider_id`, `payment_txid`, `payment_url`, `payment_payload` e `discount_brl` em `orders`, e o status `pending` convertido em `awaiting_payment`.
+- **Testes:** `tests/unit/nowpayments-signature.test.mjs` (assinatura válida, inválida, corpo fora de ordem e serializações com acento escapado, geradas com o `crypto` do Node), `tests/unit/migration.test.mjs` (aplicar duas vezes não altera esquema nem dados) e o IPN em `tests/api/payments.test.mjs` e na suíte e2e `payments.mjs`.
 
-- **Escopo técnico:**
-  - Configurar secrets no Cloudflare Pages: `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`.
-  - Criar `functions/api/payments/nowpayments.js` (cria cobrança cripto com 5% OFF aplicado sobre `price_brl`, retornando `invoice_url` / endereço + valor em USDT/BTC) e `functions/api/webhooks/nowpayments.js` (valida assinatura HMAC-SHA512 `x-nowpayments-sig` e marca pedido como `paid`).
-  - Completar a aba Meus Pedidos em `/minha-conta` (`GET /api/orders/my`): lista pedidos do cliente logado, itens, status (`pending`, `paid`, `shipped`, `delivered`, `cancelled`), código de rastreio clicável (J&T Express / Correios / 17TRACK) e formulário para abrir Ticket de Suporte/Troca (`POST /api/tickets/create`, gravando na tabela `tickets`).
-- **Prompt pronto para o OpenCode (após `/compact`):**
-
-```text
-FATIA 10 — PAGAMENTO CRIPTO NOWPAYMENTS + MEUS PEDIDOS E TICKETS (em /home/netuno/mellimax.shop):
-1. Crie functions/api/payments/nowpayments.js e functions/api/webhooks/nowpayments.js (validacao HMAC x-nowpayments-sig) para pagamentos em cripto com 5% OFF.
-2. Crie functions/api/orders/my.js e functions/api/tickets/create.js no D1.
-3. Complete a aba Meus Pedidos e Tickets em src/pages/Account.jsx com exibicao de status, codigo de rastreio e abertura de chamado pos-venda.
-4. Rode npm run build, teste no Chrome headless, commit "feat: gateway cripto nowpayments, meus pedidos e tickets (fatia 10)" e push para main.
-```
 
 ---
 
@@ -255,9 +237,9 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 | 5B | Concluída | `5e48545` | Pendências pontuais absorvidas na Fatia 6 |
 | 6 | Concluída; login e conta ativos com o D1 remoto | `a878f21` | Banco criado em 05/12 |
 | 7 | Concluída; em produção com o banco ativo | dois commits de 04/12, listados no registro | Manutenção e tempo de 12 segundos aprovados pelo dono em 05/12 |
-| 8 | Concluída; o pedido fica aguardando pagamento até as Fatias 9 e 10 | commit "feat: d1 remoto ativo, carrinho, checkout completo e meus pedidos (fatia 8)" | Pagamento online ainda não disponível |
-| 9 | Adiada pelo dono até o CNPJ PJ sair | — | Webhook deve usar `confirmOrderPaid()` |
-| 10 | Adiada pelo dono até o CNPJ PJ sair | — | Falta a abertura de chamado pelo cliente |
+| 8 | Concluída; o pedido fica em `awaiting_payment` até a confirmação da forma de pagamento | commit "feat: d1 remoto ativo, carrinho, checkout completo e meus pedidos (fatia 8)" | Desde 16/12 as formas são as das Fatias 9 e 10 |
+| 9 | Concluída; Pix Direto Cora PJ com BR Code EMV e InfinitePay (cartão e Pix) no ar | commit "feat: checkout real cora, infinitepay e nowpayments, precos da china 3x (fatias 9 e 10)" | O gateway do plano original foi descartado pelo dono; confirmação do Pix é manual no painel |
+| 10 | Concluída; criptomoedas pela NOWPayments (invoice + IPN HMAC-SHA512) no ar | mesmo commit da Fatia 9 | Falta a abertura de chamado pelo cliente |
 | 11 | Concluída; `/painel-mx` ativo, com `ADMIN_SECRET_TOKEN` cadastrada em 07/12 | commit "feat: painel admin protegido, despacho deterministico e ajustes vitrine (fatia 11)" | Antecipada antes das Fatias 9 e 10 |
 | 12 | Concluída; mídia no R2 no ar e Mega Banner sem hotlink do AliExpress | commit "feat: r2 media, videos proprios mega banner, seo e quarentena bluray (fatia 12)" | Entraram no mesmo commit a quarentena do leitor de Blu-ray e o JSON-LD do Search Console |
 | 13 | Concluída no motor; a base China ainda não foi importada porque o arquivo não existe | commit "feat: sharding 64 shards, catalogo 2.0 cn e polimentos banner/admin (fatia 13)" | Sharding de 64 shards, Catálogo 2.0 com portões para a base CN, "Sair" do painel revogando a sessão no D1, slot w1-1 trocado e setas do Mega Banner no celular. Entram com a Fatia 14 os ~3.000 itens CN |
@@ -290,7 +272,11 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 - [ ] Enviar o feed novo ao Google Merchant Center e conferir se as categorias são aceitas sem aviso.
 - [ ] Revisar os 2 posts de teste gerados em 08/12 (furadeira a bateria e estabilizador de bastão de selfie; os dois produtos saíram na limpeza de 15/12) e, se quiser, apagar ou editar em `public/data/posts.json` seguido de `npm run seo:generate`.
 - [ ] Conferir no Google Search Console, depois da nova indexação, se sumiram os avisos de `brand`, `mpn`, `shippingDetails.deliveryTime.handlingTime` e `hasMerchantReturnPolicy`. Os avisos de `review` e `aggregateRating` continuam, porque a loja não tem avaliações próprias.
-- [ ] Contas/credenciais para as Fatias 9, 10, 14 e 15: Mercado Pago e NOWPayments (adiadas até o CNPJ sair) e Google Merchant Center.
+- [x] Credenciais das Fatias 9 e 10: cadastradas pelo dono no Cloudflare Pages (`CORA_PIX_KEY`, `INFINITEPAY_HANDLE`, `INFINITEPAY_API_KEY`, `NOWPAYMENTS_API_KEY` e `NOWPAYMENTS_IPN_SECRET`) e usadas desde 16/12.
+- [ ] Conta do Google Merchant Center para enviar o feed.
+- [ ] Fazer uma compra real de valor baixo em cada forma (Pix Direto, InfinitePay e cripto) e conferir o pedido no painel: os provedores hospedados não têm ambiente de teste e a validação de ponta a ponta foi feita com uma chamada real no preview e com provedor simulado no e2e.
+- [ ] No app InfinitePay, conferir "Habilitar checkout integrado" e a faixa de parcelas sem repasse de taxa ("Parcelamento e taxas"): a loja promete só "até 12x", e o desconto de 5% no Pix é aplicado pelo checkout da InfinitePay.
+- [ ] Confirmar a primeira confirmação manual de um Pix Direto no `/painel-mx` contra o extrato da conta Cora.
 - [x] Localização da base de produtos China (Fatia 13): entregue em 14/12 (CSV de 3.284 linhas). As chaves do Groq já foram localizadas (10 chaves no arquivo de chaves do servidor, lidas pelo gerador sem passar pelo git).
 - [x] Prompt da Fatia 15: recebido em 09/12 e executado em 14/12 com o escopo novo (auditoria pré-Merchant, extensão de despacho e preparo fiscal da SLU).
 - [x] Tratar os 100 alertas ALTO da auditoria de 14/12: 75 saíram com a limpeza dos SKUs reprovados em 15/12 e 25 produtos do estoque Brasil seguem com alerta; o lote da China trouxe outros (ver item abaixo).
@@ -318,7 +304,7 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 
 ### Decisões do dono em 07/12
 
-1. As Fatias 9 e 10 (Mercado Pago e NOWPayments) ficam para depois que o CNPJ PJ sair; a Fatia 11 (painel) foi antecipada.
+1. As Fatias 9 e 10 (Mercado Pago e NOWPayments) ficam para depois que o CNPJ PJ sair; a Fatia 11 (painel) foi antecipada. (Superado em 16/12: o gateway do plano original foi descartado e as Fatias 9 e 10 saíram com Cora PJ, InfinitePay e NOWPayments.)
 2. A loja continua recebendo pedidos enquanto o pagamento online não existe. O dono confere o Pix recebido fora da loja e confirma no painel antes de despachar.
 3. Preço no Pix padronizado pelo `priceBreakdown` em toda a loja; a vitrine foi alinhada para baixo.
 4. Painel em rota oculta `/painel-mx`, login por `ADMIN_SECRET_TOKEN`, checklist obrigatório de 4 itens.
@@ -358,6 +344,14 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
 4. 18 departamentos: os 12 atuais preservados e 6 novos na terceira linha; no celular, faixa horizontal compacta em vez de 9 linhas empilhadas.
 5. Dados fiscais oficiais da SLU publicados depois do deferimento da JUCERJA.
 6. `hasMerchantReturnPolicy` passa a usar `MerchantReturnFiniteReturnWindow`, o valor que o Search Console aceita.
+
+### Decisões do dono em 16/12 (implementadas nas Fatias 9 e 10)
+
+1. Zero Mercado Pago e zero Mercado Livre em toda a loja; marca pública sempre "MeLLi Max Shop" e razão social só nos blocos legais.
+2. Preço da China recalculado a 3× sobre o custo fechado, com piso de R$ 79,90 e final `,90`; os 1.483 produtos do estoque Brasil ficam intocados.
+3. Checkout real com Cora PJ (Pix Direto por BR Code EMV, confirmação em 1 clique no painel), InfinitePay (cartão em até 12x e Pix com 5% OFF) e NOWPayments (invoice e IPN com HMAC-SHA512).
+4. "Frete grátis" continua nas descrições e no feed, e nenhum produto sai por heurística de auditoria; `/painel-mx` continua stealth.
+5. WhatsApp (21) 98627-1011 e redes sociais `/mellimax.shop` no Instagram, Facebook e TikTok.
 
 ### Registro de execução
 
@@ -444,4 +438,11 @@ Maintained by the executor. Atualizar ao fechar cada fatia.
   - Blog: os 5 posts citavam 13 produtos reprovados. As referências saíram e os 3 posts que ficariam sem produto ganharam produtos parecidos do catálogo limpo; o texto dos artigos não foi alterado.
   - Testes: 167 no Node (10 novos: 9 do CSV da China, dos reprovados, dos departamentos, do prazo por produto e da categoria do Google, e 1 da política de devolução) e 415 checagens no Chrome headless (11 novas: barra e grade com os 18 departamentos, departamento novo filtrado, faixa do celular e último badge visível, dados da empresa no rodapé e em `/trocas`, página e vitrine da China com o prazo de 10 a 16 dias, JSON-LD com `taxID` e `address`, e a galeria de 6 fotos em 320 px), em uma rodada só, todos verdes. O fixture do painel passou a montar os itens dos pedidos a partir do catálogo, para o teste não depender de SKU fixo.
   - Limitações: os vídeos novos do Mega Banner ainda não foram vistos pelo dono; 67 pares da China têm o mesmo título e 52 títulos oferecem várias quantidades pelo mesmo preço; 10 produtos da China ficam fora do feed pelas blindagens da loja; os artigos do blog citam produtos que saíram do catálogo; a ficha técnica do CSV só traz anotações de origem, então a descrição publicada do lote é a genérica.
-
+- **16/12/2026 — Recalibração da China e checkout real: Cora PJ, InfinitePay e NOWPayments (Fatias 9 e 10)** (commit "feat: checkout real cora, infinitepay e nowpayments, precos da china 3x (fatias 9 e 10)"):
+  - Preços da China: `price_brl = max(79,90, floor(custo_total_operacao_brl × 3) + 0,90)`, com `pix_price_brl = pixPrice(preço)`. Antes: mínimo R$ 79,90, mediana R$ 321,15 e máximo R$ 1.192,74. Depois: mínimo R$ 79,90, mediana R$ 223,90 e máximo R$ 1.192,90; 3.270 dos 3.276 preços mudaram (755 subiram e 2.515 caíram) e 403 produtos ficaram no piso. Os 1.483 produtos do estoque Brasil saíram byte a byte iguais aos do commit anterior. O feed (`4.743` itens) e o sitemap foram regenerados com os preços novos.
+  - Banco: migration idempotente `0008_checkout_real.sql` aplicada no D1 local e no remoto por `scripts/migrate.mjs` (colunas de pagamento em `orders` e `pending` convertido em `awaiting_payment`), sem perder dados; backup do banco remoto antes da aplicação.
+  - Checkout: três formas na ordem de prioridade (Pix Direto Cora PJ com 5% OFF, Cartão ou Pix InfinitePay pelo valor cheio, Criptomoedas NOWPayments com 5% OFF), com selo curto e total recalculado a cada troca. Pix Direto gera o BR Code EMV com CRC16-CCITT e txid derivado do pedido; a página do pedido mostra o QR Code em SVG desenhado no navegador, o copia e cola, o botão de copiar e o de enviar comprovante pelo WhatsApp. InfinitePay cria o link do Checkout Integrado e as duas rotas de confirmação só marcam o pedido como pago depois do `payment_check`. NOWPayments cria a invoice e o IPN só é aceito com HMAC-SHA512 válido, em tempo constante, com 401 imediato quando a assinatura falta ou não bate.
+  - Painel `/painel-mx`: fila "Aguardando Pix (Cora)" com número, txid, cliente e valor com desconto, e "Confirmar Pagamento" em 1 clique; as outras formas seguem com a confirmação em dois cliques.
+  - Marca e contato: nenhum arquivo de `src/`, `functions/` ou `extensions/` cita Mercado Pago ou Mercado Livre (teste impede o retorno); a razão social fica só nos blocos legais. WhatsApp (21) 98627-1011 e as redes `/mellimax.shop` (Instagram, Facebook e TikTok) entram no rodapé, no bloco "Dados da empresa" e no JSON-LD (`contactPoint.telephone` e `sameAs`).
+  - Testes: 202 no Node (35 novos: preço da China, EMV e CRC, QR Code decodificado pelo `jsqr`, assinatura do NOWPayments, migration idempotente, API de pagamentos e regras de interface) e 448 checagens no Chrome headless (33 novas: três formas com selos, QR Code e copia e cola, confirmação do Pix em 1 clique no painel e a suíte `payments.mjs` com provedor simulado no runtime real).
+  - Limitações: o QR do Pix Direto é estático com identificação (o padrão do Banco Central prevê `txid` próprio só para o QR dinâmico com location), então a confirmação é manual no painel; os provedores hospedados não têm ambiente de teste, então a validação de ponta a ponta dependeu de uma chamada real de cada um no preview e de mock no e2e; a abertura de chamado pelo cliente continua fora do escopo.

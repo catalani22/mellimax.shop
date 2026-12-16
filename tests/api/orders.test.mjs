@@ -2,13 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createSession } from "../../functions/api/_lib/auth.js";
 import { PAYMENT_METHODS } from "../../functions/api/_lib/orders.js";
+import { emvCrcValid, parseEmv } from "../../functions/api/_lib/pix.js";
 import * as ordersRoute from "../../functions/api/orders/index.js";
 import * as orderRoute from "../../functions/api/orders/[id].js";
 import { cpfFrom, get, member, post, sessionOf, setup } from "../helpers/harness.mjs";
+import { PAY_ENV, PIX_KEY, happyProviders } from "../helpers/payments.mjs";
 
 const registerRoute = await member("../../functions/api/auth/register.js");
 
 const CPF = "52998224725";
+const paymentEnv = () => setup({ ...PAY_ENV, PAYMENT_FETCH: happyProviders() });
 const pick = ({ subtotal, couponDiscount, paymentDiscount, total, paymentMethod }) => ({ subtotal, couponDiscount, paymentDiscount, total, paymentMethod });
 
 const product = (env, id, price = 100, active = 1) =>
@@ -48,7 +51,7 @@ const shipping = (overrides = {}) => ({
   ...overrides,
 });
 
-const payload = (items, overrides = {}) => ({ items, paymentMethod: "pix", shipping: shipping(), ...overrides });
+const payload = (items, overrides = {}) => ({ items, paymentMethod: "pix_cora", shipping: shipping(), ...overrides });
 const session = (user) => ({ cookie: user?.cookie });
 const place = (env, user, body) => ordersRoute.onRequestPost({ request: post("/api/orders", body, session(user)), env });
 const list = (env, user) => ordersRoute.onRequestGet({ request: get("/api/orders", session(user)), env });
@@ -56,7 +59,7 @@ const detail = (env, user, id) => orderRoute.onRequestGet({ request: get("/api/o
 const count = async (env, table) => (await env.DB.prepare(`SELECT COUNT(*) AS total FROM ${table}`).first()).total;
 
 test("orders: criar, listar e detalhar exigem login", async () => {
-  const env = setup();
+  const env = paymentEnv();
   await product(env, 1);
   assert.equal((await place(env, null, payload([{ productId: 1, qty: 1 }]))).status, 401);
   assert.equal((await list(env, null)).status, 401);
@@ -66,26 +69,35 @@ test("orders: criar, listar e detalhar exigem login", async () => {
 });
 
 test("orders: cria pedido pending com precos do servidor e snapshot dos itens", async () => {
-  const env = setup();
+  const env = paymentEnv();
   await product(env, 1, 100);
   await product(env, 2, 79.9);
   const user = await signup(env, 1);
   const response = await place(env, user, payload([{ productId: 1, qty: 2, price: 1, title: "Hacker" }, { productId: 2, qty: 1 }]));
   assert.equal(response.status, 201, await response.clone().text());
-  assert.deepEqual(await response.json(), {
-    orderId: 1,
-    status: "pending",
-    subtotal: 279.9,
-    couponDiscount: 0,
-    paymentDiscount: 14,
-    total: 265.9,
-    paymentMethod: "pix",
-  });
+  const created = await response.json();
+  assert.deepEqual(pick(created), { subtotal: 279.9, couponDiscount: 0, paymentDiscount: 14, total: 265.9, paymentMethod: "pix_cora" });
+  assert.equal(created.orderId, 1);
+  assert.equal(created.status, "awaiting_payment");
+  assert.deepEqual(Object.keys(created.payment).sort(), ["brCode", "method", "status", "txid"]);
+  assert.equal(created.payment.method, "pix_cora");
+  assert.equal(created.payment.status, "awaiting");
+  assert.equal(created.payment.txid, "MMLX00000001");
+  assert.equal(emvCrcValid(created.payment.brCode), true);
+  assert.equal(parseEmv(created.payment.brCode)[54], "265.90");
+  assert.equal(parseEmv(created.payment.brCode)[62].slice(4), "MMLX00000001");
+  assert.equal(parseEmv(created.payment.brCode)[26].includes(PIX_KEY), true);
 
   const order = await env.DB.prepare("SELECT * FROM orders WHERE id = 1").first();
   assert.equal(order.user_id, user.id);
-  assert.equal(order.status, "pending");
-  assert.equal(order.payment_method, "pix");
+  assert.equal(order.status, "awaiting_payment");
+  assert.equal(order.payment_status, "awaiting");
+  assert.equal(order.payment_method, "pix_cora");
+  assert.equal(order.payment_txid, "MMLX00000001");
+  assert.equal(order.payment_url, null);
+  assert.equal(order.paid_at, null);
+  assert.equal(JSON.parse(order.payment_payload).brCode, created.payment.brCode);
+  assert.equal(order.discount_brl, 14);
   assert.equal(order.subtotal_brl, 279.9);
   assert.equal(order.discount_genius_brl, 0);
   assert.equal(order.discount_pix_brl, 14);
@@ -117,24 +129,32 @@ test("orders: cria pedido pending com precos do servidor e snapshot dos itens", 
   );
 });
 
-test("orders: forma de pagamento define o desconto e o cupom Genius soma com Pix e Cripto", async () => {
-  const env = setup();
+test("orders: forma de pagamento define o desconto e o cupom Genius soma com Pix Direto e Cripto", async () => {
+  const env = paymentEnv();
   await product(env, 1, 100);
   const user = await signup(env, 1);
   grantCoupon(env, user, 20, "GENIUS-BBBBBBBB");
   const ownShipping = shipping({ cpf: user.cpf });
 
-  const card = await place(env, user, payload([{ productId: 1, qty: 1 }], { paymentMethod: "card", couponCode: "genius bbbbbbbb", shipping: ownShipping }));
+  const card = await place(env, user, payload([{ productId: 1, qty: 1 }], { paymentMethod: "infinitepay", couponCode: "genius bbbbbbbb", shipping: ownShipping }));
   assert.equal(card.status, 201, await card.clone().text());
-  assert.deepEqual(pick(await card.json()), { subtotal: 100, couponDiscount: 20, paymentDiscount: 0, total: 80, paymentMethod: "card" });
+  const cardBody = await card.json();
+  assert.deepEqual(pick(cardBody), { subtotal: 100, couponDiscount: 20, paymentDiscount: 0, total: 80, paymentMethod: "infinitepay" });
+  assert.deepEqual(cardBody.payment, { method: "infinitepay", status: "awaiting", redirectUrl: "https://checkout.infinitepay.io/ABC123" });
+  const hosted = await env.DB.prepare("SELECT payment_url, payment_provider_id, payment_status, payment_txid FROM orders WHERE id = 1").first();
+  assert.deepEqual(hosted, { payment_url: "https://checkout.infinitepay.io/ABC123", payment_provider_id: "ABC123", payment_status: "awaiting", payment_txid: null });
 
-  const pix = await place(env, user, payload([{ productId: 1, qty: 1 }], { paymentMethod: "pix", couponCode: "GENIUS-BBBBBBBB", shipping: ownShipping }));
+  const pix = await place(env, user, payload([{ productId: 1, qty: 1 }], { paymentMethod: "pix_cora", couponCode: "GENIUS-BBBBBBBB", shipping: ownShipping }));
   assert.equal(pix.status, 201, await pix.clone().text());
-  assert.deepEqual(pick(await pix.json()), { subtotal: 100, couponDiscount: 20, paymentDiscount: 4, total: 76, paymentMethod: "pix" });
+  assert.deepEqual(pick(await pix.json()), { subtotal: 100, couponDiscount: 20, paymentDiscount: 4, total: 76, paymentMethod: "pix_cora" });
 
-  const crypto = await place(env, user, payload([{ productId: 1, qty: 2 }], { paymentMethod: "crypto" }));
+  const crypto = await place(env, user, payload([{ productId: 1, qty: 2 }], { paymentMethod: "crypto_nowpayments" }));
   assert.equal(crypto.status, 201, await crypto.clone().text());
-  assert.deepEqual(pick(await crypto.json()), { subtotal: 200, couponDiscount: 0, paymentDiscount: 10, total: 190, paymentMethod: "crypto" });
+  const cryptoBody = await crypto.json();
+  assert.deepEqual(pick(cryptoBody), { subtotal: 200, couponDiscount: 0, paymentDiscount: 10, total: 190, paymentMethod: "crypto_nowpayments" });
+  assert.equal(cryptoBody.payment.redirectUrl, "https://nowpayments.io/payment/?iid=4522625843");
+  const invoiced = await env.DB.prepare("SELECT payment_url, payment_provider_id FROM orders WHERE id = 3").first();
+  assert.deepEqual(invoiced, { payment_url: "https://nowpayments.io/payment/?iid=4522625843", payment_provider_id: "4522625843" });
 
   const stored = await env.DB.prepare("SELECT coupon_code, discount_genius_brl, discount_pix_brl, total_brl FROM orders WHERE id = 2").first();
   assert.deepEqual(stored, { coupon_code: "GENIUS-BBBBBBBB", discount_genius_brl: 20, discount_pix_brl: 4, total_brl: 76 });
@@ -143,11 +163,11 @@ test("orders: forma de pagamento define o desconto e o cupom Genius soma com Pix
   assert.deepEqual(coupon, { used_count: 0, active: 1 });
   const events = (await env.DB.prepare("SELECT event FROM coupon_events WHERE coupon_code = 'GENIUS-BBBBBBBB'").all()).results.map((row) => row.event);
   assert.deepEqual(events, ["validated", "validated"]);
-  assert.deepEqual(PAYMENT_METHODS, ["pix", "card", "crypto"]);
+  assert.deepEqual(PAYMENT_METHODS, ["pix_cora", "infinitepay", "crypto_nowpayments"]);
 });
 
 test("orders: recusa carrinho, pagamento e entrega invalidos", async () => {
-  const env = setup();
+  const env = paymentEnv();
   await product(env, 1);
   const user = await signup(env, 1);
   const cases = [
@@ -179,10 +199,27 @@ test("orders: recusa carrinho, pagamento e entrega invalidos", async () => {
   assert.equal(missing.status, 409);
   assert.deepEqual((await missing.json()).unavailable, [2]);
   assert.equal(await count(env, "orders"), 0);
+
+  const closed = setup();
+  await product(closed, 1);
+  const anyone = await signup(closed, 1);
+  const unavailable = await place(closed, anyone, payload([{ productId: 1, qty: 1 }]));
+  assert.equal(unavailable.status, 503);
+  assert.match((await unavailable.json()).error, /temporarily indisponível|temporariamente indisponível/);
+  assert.equal(await count(closed, "orders"), 0);
+
+  const broken = setup({ ...PAY_ENV, PAYMENT_FETCH: async () => new Response(JSON.stringify({ success: false, error: "external_checkout_not_enabled" }), { status: 404 }) });
+  await product(broken, 1);
+  const client = await signup(broken, 1);
+  const failed = await place(broken, client, payload([{ productId: 1, qty: 1 }], { paymentMethod: "infinitepay" }));
+  assert.equal(failed.status, 502, await failed.clone().text());
+  assert.equal((await failed.json()).error.includes("external_checkout"), false);
+  assert.equal(await count(broken, "orders"), 0);
+  assert.equal(await count(broken, "order_items"), 0);
 });
 
 test("orders: complemento digitado e preservado no pedido", async () => {
-  const env = setup();
+  const env = paymentEnv();
   await product(env, 1);
   const user = await signup(env, 1);
   const response = await place(env, user, payload([{ productId: 1, qty: 1 }], { shipping: shipping({ complement: "  apto   12, bloco B " }) }));
@@ -192,17 +229,17 @@ test("orders: complemento digitado e preservado no pedido", async () => {
 });
 
 test("orders: quantidades repetidas do mesmo produto se somam e ficam limitadas a 10", async () => {
-  const env = setup();
+  const env = paymentEnv();
   await product(env, 1, 79.9);
   const user = await signup(env, 1);
-  const response = await place(env, user, payload([{ productId: 1, qty: 6 }, { productId: 1, qty: 6 }], { paymentMethod: "card" }));
+  const response = await place(env, user, payload([{ productId: 1, qty: 6 }, { productId: 1, qty: 6 }], { paymentMethod: "infinitepay" }));
   assert.equal(response.status, 201, await response.clone().text());
   assert.equal((await response.json()).total, 799);
   assert.deepEqual((await env.DB.prepare("SELECT qty, unit_price_brl FROM order_items").all()).results, [{ qty: 10, unit_price_brl: 79.9 }]);
 });
 
 test("orders: produto inativo ou inexistente devolve 409 com a lista e nao grava pedido", async () => {
-  const env = setup();
+  const env = paymentEnv();
   await product(env, 1);
   await product(env, 2, 100, 0);
   const user = await signup(env, 1);
@@ -215,7 +252,7 @@ test("orders: produto inativo ou inexistente devolve 409 com a lista e nao grava
 });
 
 test("orders: preco diferente do mostrado ao cliente devolve 409 com os valores atuais", async () => {
-  const env = setup();
+  const env = paymentEnv();
   await product(env, 1, 100);
   const user = await signup(env, 1);
   const response = await place(env, user, payload([{ productId: 1, qty: 2 }], { expectedSubtotal: 150 }));
@@ -230,7 +267,7 @@ test("orders: preco diferente do mostrado ao cliente devolve 409 com os valores 
 });
 
 test("orders: cupom invalido, de outra conta ou com CPF diferente da conta e recusado", async () => {
-  const env = setup();
+  const env = paymentEnv();
   await product(env, 1);
   const owner = await signup(env, 1);
   const other = await signup(env, 2);
@@ -250,19 +287,19 @@ test("orders: cupom invalido, de outra conta ou com CPF diferente da conta e rec
 
   const own = await place(env, other, payload([{ productId: 1, qty: 1 }], { couponCode: "GENIUS-CCCCCCCC", shipping: shipping({ cpf: other.cpf }) }));
   assert.equal(own.status, 201, await own.clone().text());
-  assert.deepEqual(pick(await own.json()), { subtotal: 100, couponDiscount: 15, paymentDiscount: 4.25, total: 80.75, paymentMethod: "pix" });
+  assert.deepEqual(pick(await own.json()), { subtotal: 100, couponDiscount: 15, paymentDiscount: 4.25, total: 80.75, paymentMethod: "pix_cora" });
   assert.equal(await count(env, "orders"), 1);
 });
 
 test("orders: lista e detalhe mostram somente os pedidos do dono", async () => {
-  const env = setup();
+  const env = paymentEnv();
   await product(env, 1, 100);
   await product(env, 2, 79.9);
   const maria = await signup(env, 1);
   const bia = await signup(env, 2);
   assert.deepEqual((await (await list(env, maria)).json()).orders, []);
 
-  assert.equal((await place(env, maria, payload([{ productId: 1, qty: 1 }], { paymentMethod: "card", shipping: shipping({ complement: "casa 2" }) }))).status, 201);
+  assert.equal((await place(env, maria, payload([{ productId: 1, qty: 1 }], { paymentMethod: "infinitepay", shipping: shipping({ complement: "casa 2" }) }))).status, 201);
   assert.equal((await place(env, maria, payload([{ productId: 1, qty: 1 }, { productId: 2, qty: 3 }]))).status, 201);
   assert.equal((await place(env, bia, payload([{ productId: 2, qty: 1 }]))).status, 201);
 
@@ -272,11 +309,12 @@ test("orders: lista e detalhe mostram somente os pedidos do dono", async () => {
     [2, 1],
   );
   assert.equal(mine[1].shipping, null);
+  assert.equal("payment" in mine[1], false);
   assert.deepEqual(
     mine.map((order) => [order.status, order.paymentMethod, order.subtotal, order.paymentDiscount, order.total, order.couponCode]),
     [
-      ["pending", "pix", 339.7, 16.99, 322.71, ""],
-      ["pending", "card", 100, 0, 100, ""],
+      ["awaiting_payment", "pix_cora", 339.7, 16.99, 322.71, ""],
+      ["awaiting_payment", "infinitepay", 100, 0, 100, ""],
     ],
   );
   assert.deepEqual(mine[0].items, [
@@ -292,6 +330,11 @@ test("orders: lista e detalhe mostram somente os pedidos do dono", async () => {
   assert.equal(order.id, 1);
   assert.equal(order.shipping.complement, "casa 2");
   assert.equal(order.shipping.fullName, "Maria da Silva");
+  assert.deepEqual(order.payment, { method: "infinitepay", status: "awaiting", txid: null, brCode: null, url: "https://checkout.infinitepay.io/ABC123" });
+  const pixDetail = await (await detail(env, maria, "2")).json();
+  assert.equal(pixDetail.order.payment.method, "pix_cora");
+  assert.equal(emvCrcValid(pixDetail.order.payment.brCode), true);
+  assert.equal(pixDetail.order.payment.url, null);
   assert.deepEqual(order.items, [{ productId: 1, sku: "SKU-1", title: "Produto 1", qty: 1, unitPrice: 100, total: 100 }]);
 
   assert.equal((await detail(env, bia, "1")).status, 404);
@@ -302,7 +345,7 @@ test("orders: lista e detalhe mostram somente os pedidos do dono", async () => {
 });
 
 test("orders: limite de 20 pedidos por hora por conta", async () => {
-  const env = setup();
+  const env = paymentEnv();
   await product(env, 1);
   const user = await signup(env, 1);
   let last = null;

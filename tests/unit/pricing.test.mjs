@@ -10,7 +10,7 @@ const inCents = (value) => Math.round(value * 100);
 test("pix: pixPrice e exatamente o total do priceBreakdown no Pix sem cupom", () => {
   for (let cents = 7990; cents <= 200000; cents += 10) {
     const price = cents / 100;
-    assert.equal(inCents(pixPrice(price)), inCents(priceBreakdown(price, { method: "pix" }).total), String(price));
+    assert.equal(inCents(pixPrice(price)), inCents(priceBreakdown(price, { method: "pix_cora" }).total), String(price));
   }
   assert.equal(pixPrice(100), 95);
   assert.equal(pixPrice(79.9), 75.9);
@@ -18,8 +18,10 @@ test("pix: pixPrice e exatamente o total do priceBreakdown no Pix sem cupom", ()
   assert.equal(pixPrice(98.7), 93.76);
   assert.equal(pixPrice(0), 0);
   assert.equal(pixPrice("abc"), 0);
-  assert.equal(priceBreakdown(100, { couponPercent: 10, method: "pix" }).total, 85.5);
-  assert.deepEqual(PAYMENT_DISCOUNTS, { card: 0, pix: 5, crypto: 5 });
+  assert.equal(priceBreakdown(100, { couponPercent: 10, method: "pix_cora" }).total, 85.5);
+  assert.deepEqual(PAYMENT_DISCOUNTS, { pix_cora: 5, infinitepay: 0, crypto_nowpayments: 5 });
+  assert.equal(priceBreakdown(100, { method: "infinitepay" }).total, 100);
+  assert.equal(priceBreakdown(100).total, 100);
 });
 
 test("pix: catalogo estatico inteiro segue a mesma formula e a diferenca de 1 centavo foi corrigida", () => {
@@ -28,8 +30,9 @@ test("pix: catalogo estatico inteiro segue a mesma formula e a diferenca de 1 ce
   const mismatched = catalog.filter((product) => inCents(product.pix_price_brl) !== inCents(pixPrice(product.price_brl)));
   assert.deepEqual(mismatched.slice(0, 5), []);
   assert.equal(mismatched.length, 0);
-  const differed = catalog.filter((product) => oldPix(product.price_brl) !== product.pix_price_brl);
-  assert.ok(differed.length > 500 && differed.length < catalog.length / 2, String(differed.length));
+  const brazil = catalog.filter((product) => product.origin_badge === "BR");
+  const differed = brazil.filter((product) => oldPix(product.price_brl) !== product.pix_price_brl);
+  assert.ok(differed.length > 500 && differed.length < brazil.length / 2, String(differed.length));
   assert.equal(pixPrice(79.9), 75.9);
   assert.notEqual(oldPix(79.9), pixPrice(79.9));
   assert.ok(catalog.every((product) => product.pix_price_brl > 0 && product.pix_price_brl <= product.price_brl));
@@ -88,7 +91,7 @@ test("dispatch: Salvar envio so libera com as 4 conferencias, rastreio e transpo
   assert.equal(readyToShip({ status: "paid" }, { ...checks, paid: true }, { trackingCode: "   ", carrier: "Correios" }), false);
   assert.equal(readyToShip({ status: "paid" }, { ...checks, paid: true }, { trackingCode: "JTBR123", carrier: "C" }), false);
   assert.equal(readyToShip({ status: "paid" }, { ...checks, paid: true }, {}), false);
-  assert.equal(readyToShip({ status: "pending" }, { ...checks, paid: true }, form), false);
+  assert.equal(readyToShip({ status: "awaiting_payment" }, { ...checks, paid: true }, form), false);
   assert.equal(readyToShip({ status: "shipped" }, { ...checks, paid: true }, form), false);
   assert.equal(readyToShip(null, { ...checks, paid: true }, form), false);
   assert.equal(readyToShip({ status: "paid" }, null, form), false);

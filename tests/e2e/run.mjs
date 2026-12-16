@@ -9,12 +9,26 @@ import { fixtureProducts, supplierUrl } from "./suites/fixtureProducts.mjs";
 const ROOT = path.resolve(new URL("../..", import.meta.url).pathname);
 const PORT = Number(process.env.E2E_PORT ?? 8798);
 const CHROME_PORT = Number(process.env.E2E_CHROME_PORT ?? 9334);
+const MOCK_PORT = Number(process.env.E2E_MOCK_PORT ?? 8799);
+const PAYMENT_BINDINGS = [
+  "--binding",
+  "CORA_PIX_KEY=chave-pix-teste@example.com",
+  "--binding",
+  "INFINITEPAY_HANDLE=loja-teste",
+  "--binding",
+  "INFINITEPAY_API_KEY=inchk_teste_000000000000",
+  "--binding",
+  "NOWPAYMENTS_API_KEY=chave-nowpayments-teste",
+  "--binding",
+  "NOWPAYMENTS_IPN_SECRET=segredo-ipn-teste-0123456789abcdef",
+];
 const BASE = `http://127.0.0.1:${PORT}`;
 const STATE = path.join(ROOT, ".wrangler", "e2e");
 const PRODUCTS = path.join(ROOT, ".wrangler", "e2e-products.sql");
 const ITEMS = path.join(ROOT, ".wrangler", "e2e-items.sql");
 const SHOTS = process.env.E2E_SHOTS ?? "";
-const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,vitrine.mjs,admin.mjs,admin-off.mjs,midia.mjs,blog.mjs,extensao.mjs").split(",");
+const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,payments.mjs,vitrine.mjs,admin.mjs,admin-off.mjs,midia.mjs,blog.mjs,extensao.mjs").split(",");
+const MOCK_SUITES = ["payments.mjs"];
 const FIXTURE_SUITES = ["admin.mjs", "extensao.mjs"];
 const ADMIN_TOKEN = process.env.E2E_ADMIN_TOKEN ?? "e2e-admin-token-0123456789abcdef0123456789";
 const ADMIN_FIXTURE = "tests/e2e/fixtures/admin.sql";
@@ -85,7 +99,7 @@ function prepareR2() {
   fs.writeFileSync(marker, String(group));
 }
 
-async function startServer({ admin = true, fixture = false } = {}) {
+async function startServer({ admin = true, fixture = false, mock = false } = {}) {
   fs.rmSync(STATE, { recursive: true, force: true });
   fs.mkdirSync(path.join(STATE, "v3"), { recursive: true });
   fs.cpSync(path.join(R2_STATE, "v3", "r2"), path.join(STATE, "v3", "r2"), { recursive: true });
@@ -109,6 +123,8 @@ async function startServer({ admin = true, fixture = false } = {}) {
       STATE,
       "--binding",
       "SHARE_MIN_SECONDS=2",
+      ...PAYMENT_BINDINGS,
+      ...(mock ? ["--binding", `INFINITEPAY_API_BASE=http://127.0.0.1:${MOCK_PORT}`, "--binding", `NOWPAYMENTS_API_BASE=http://127.0.0.1:${MOCK_PORT}`] : []),
       ...(admin ? ["--binding", `ADMIN_SECRET_TOKEN=${ADMIN_TOKEN}`] : []),
       "--port",
       String(PORT),
@@ -175,7 +191,7 @@ async function main() {
   try {
     chrome = await launchChrome({ port: CHROME_PORT });
     for (const file of SUITES) {
-      const server = await startServer({ admin: file !== "admin-off.mjs", fixture: FIXTURE_SUITES.includes(file) });
+      const server = await startServer({ admin: file !== "admin-off.mjs", fixture: FIXTURE_SUITES.includes(file), mock: MOCK_SUITES.includes(file) });
       try {
         await runSuite(chrome.browser, file);
       } finally {

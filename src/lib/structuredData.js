@@ -1,4 +1,5 @@
-import { COMPANY, fiscalAddressParts } from "./company.js";
+import { onlyDigits } from "./documents.js";
+import { COMPANY, fiscalAddressParts, socialLinks } from "./company.js";
 import { productImage } from "./images.js";
 import { originFor } from "./origin.js";
 import { STORE } from "./store.js";
@@ -38,11 +39,19 @@ export function organizationJsonLd(company = COMPANY) {
       {
         url: STORE.url,
         logo: `${STORE.url}/brand/logo-512.webp`,
-        contactPoint: { "@type": "ContactPoint", contactType: "customer service", email: company.supportEmail, availableLanguage: "Portuguese" },
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "customer service",
+          email: company.supportEmail,
+          ...(company.supportWhatsapp ? { telephone: `+${onlyDigits(company.supportWhatsapp)}` } : {}),
+          availableLanguage: "Portuguese",
+        },
       },
       company,
     ),
   };
+  const social = socialLinks(company).map((link) => link.url);
+  if (social.length) node.sameAs = social;
   if (company.cnpj) node.taxID = company.cnpj;
   const address = postalAddress(company);
   if (address) node.address = address;

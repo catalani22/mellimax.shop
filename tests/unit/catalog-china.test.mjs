@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { buildCatalog, fromChina, fromMain, fromStore, parseCsv, readChinaCsv } from "../../scripts/import_catalog.mjs";
-import { pixPrice } from "../../src/lib/geniusRules.js";
+import { CHINA_PRICING, buildCatalog, chinaListPrice, chinaPrice, fromChina, fromMain, fromStore, parseCsv, readChinaCsv } from "../../scripts/import_catalog.mjs";
+import { pixPrice, priceBreakdown } from "../../src/lib/geniusRules.js";
 import { GOOGLE_CATEGORY_IDS, SOURCED_CATEGORIES, googleProductCategory } from "../../src/lib/googleCategory.js";
 import { DEPARTMENTS, buildDepartments, departmentById, departmentOf, departmentParam } from "../../src/lib/departments.js";
 import { deliveryRange, originFor, originOf } from "../../src/lib/origin.js";
@@ -82,6 +82,7 @@ test("CSV da China: exige as colunas obrigatórias, ignora linhas em branco e de
   assert.equal(rows[1].aliexpress_item_id, "1005009999999999");
   assert.equal(rows[1].title, "Segundo produto");
   assert.throws(() => readChinaCsv(csv([chinaRow()]).replace("aliexpress_item_id", "item")), /sem as colunas aliexpress_item_id/);
+  assert.throws(() => readChinaCsv(csv([chinaRow()]).replace("custo_total_operacao_brl", "custo")), /sem as colunas custo_total_operacao_brl/);
 });
 
 test("import: cada linha da China vira um item com SKU CN-<item id>, galeria de 6 fotos, custo decomposto e variação padrão", () => {
@@ -94,7 +95,7 @@ test("import: cada linha da China vira um item com SKU CN-<item id>, galeria de 
   assert.deepEqual(item.costs, { unit_cost_brl: 20.35, shipping_cost_brl: 0, import_tax_brl: 10.15, total_landed_cost_brl: 30.5 });
   assert.equal(item.variantSku, "12000062186326830");
   assert.equal(item.deliveryDays, "10-16 dias úteis");
-  assert.equal(item.price, 76.76);
+  assert.equal(item.listedPrice, 76.76);
   assert.equal(item.productRating, 4.9);
   assert.equal(item.supplierRating, 4.8);
   assert.equal(item.ordersCount, 1200);
@@ -104,28 +105,56 @@ test("import: cada linha da China vira um item com SKU CN-<item id>, galeria de 
   assert.equal(fromChina(chinaRow({ variacoes_aliexpress: "{quebrado" })).variantSku, "");
 });
 
-test("import: lote da China entra depois da base, sem repetir item id, com piso de 79,90, Pix da regra, prazo e galeria completos", () => {
+test("preço da China: 3x sobre o custo fechado com final ,90 e piso de 79,90; o Pix segue a regra da loja", () => {
+  assert.deepEqual(CHINA_PRICING, { MULTIPLIER: 3, MIN_PRICE: 79.9, TAIL: 0.9 });
+  assert.equal(chinaListPrice(39), 117.9);
+  assert.equal(chinaListPrice(39.15), 117.9);
+  assert.equal(chinaListPrice(74.485), 223.9);
+  assert.equal(chinaListPrice(397.58), 1192.9);
+  assert.equal(chinaPrice(8.08), 79.9);
+  assert.equal(chinaPrice(26.33), 79.9);
+  assert.equal(chinaPrice(26.34), 79.9);
+  assert.equal(chinaPrice(0), 79.9);
+  assert.equal(chinaPrice("abc"), 79.9);
+  for (let cents = 1; cents <= 60000; cents += 1) {
+    const cost = cents / 100;
+    const exact = Math.max(7990, Math.floor((cents * 3) / 100) * 100 + 90) / 100;
+    const price = chinaPrice(cost);
+    assert.equal(price, exact, String(cost));
+    assert.equal(Math.round(price * 100) % 100, 90, String(cost));
+    assert.ok(price >= 79.9 && (price === 79.9 || Math.abs(price - 3 * cost) <= 0.9 + 1e-9), String(cost));
+    assert.equal(pixPrice(price), priceBreakdown(price, { method: "pix_cora" }).total, String(cost));
+    assert.equal(pixPrice(price), priceBreakdown(price, { method: "crypto_nowpayments" }).total, String(cost));
+  }
+});
+
+test("import: lote da China entra depois da base, sem repetir item id, com preço recalculado pelo custo fechado, prazo e galeria completos", () => {
   const base = mainItem("AE-1001-1005000000000001", "1005000000000001", "Produto da base", 20);
   const rows = [
     chinaRow({ aliexpress_item_id: "1005000000000001", sku: "CN-1" }),
     chinaRow(),
     chinaRow({ sku: "CN-874836" }),
-    chinaRow({ aliexpress_item_id: "1005009999999999", sku: "CN-99999999", title: "Câmera de segurança wi-fi", price_brl: "150", pix_price_brl: "142.5", delivery_days: "12-22 dias úteis" }),
+    chinaRow({ aliexpress_item_id: "1005009999999999", sku: "CN-99999999", title: "Câmera de segurança wi-fi", price_brl: "150", pix_price_brl: "142.5", custo_total_operacao_brl: "45.20", delivery_days: "12-22 dias úteis" }),
+    chinaRow({ aliexpress_item_id: "1005008888888888", sku: "CN-88888888", title: "Suporte de celular", price_brl: "300", custo_total_operacao_brl: "20.00" }),
+    chinaRow({ aliexpress_item_id: "1005007777777777", sku: "CN-77777777", title: "Sem custo", custo_total_operacao_brl: "" }),
     chinaRow({ aliexpress_item_id: "", sku: "" }),
   ];
   const { products, stats } = buildCatalog({ baseItems: [base], chinaItems: rows.map(fromChina) });
-  assert.equal(products.length, 3);
-  assert.deepEqual(products.map((p) => p.origin_badge), ["BR", "CN", "CN"]);
+  assert.equal(products.length, 4);
+  assert.deepEqual(products.map((p) => p.origin_badge), ["BR", "CN", "CN", "CN"]);
   assert.deepEqual(stats.rejectedDropped, { listed: 0, base: 0, cn: 0, china: 0 });
-  assert.equal(stats.china.total, 5);
-  assert.equal(stats.china.imported, 2);
+  assert.equal(stats.china.total, 7);
+  assert.equal(stats.china.imported, 3);
   assert.equal(stats.china.duplicated, 2);
   assert.equal(stats.china.floor, 1);
-  assert.equal(stats.china.rejected["sem id, título, preço, custo ou imagem"], 1);
-  const [lantern, camera] = products.slice(1);
+  assert.equal(stats.china.repriced, 3);
+  assert.deepEqual(stats.china.rejected, { "sem id, título, custo ou imagem": 2 });
+  assert.deepEqual(stats.china.listed, [76.76, 150, 300]);
+  assert.deepEqual(stats.china.current, [91.9, 135.9, 79.9]);
+  const [lantern, camera, holder] = products.slice(1);
   assert.equal(lantern.sku, "CN-1005006860874836");
-  assert.equal(lantern.price_brl, 79.9);
-  assert.equal(lantern.pix_price_brl, pixPrice(79.9));
+  assert.equal(lantern.price_brl, 91.9);
+  assert.equal(lantern.pix_price_brl, pixPrice(91.9));
   assert.equal(lantern.delivery_days, "10-16 dias úteis");
   assert.equal(lantern.active, 1);
   assert.equal(lantern.merchant_eligible, 1);
@@ -143,11 +172,14 @@ test("import: lote da China entra depois da base, sem repetir item id, com piso 
   assert.equal(lantern.product_rating, 4.9);
   assert.equal(lantern.orders_count, 1200);
   assert.equal(lantern.free_shipping_verified, 1);
-  assert.equal(lantern.multiplier, 2.62);
-  assert.equal(camera.price_brl, 150);
-  assert.equal(camera.pix_price_brl, pixPrice(150));
+  assert.equal(lantern.multiplier, 3.01);
+  assert.equal(camera.price_brl, 135.9);
+  assert.equal(camera.pix_price_brl, pixPrice(135.9));
   assert.equal(camera.delivery_days, "12-22 dias úteis");
   assert.equal(camera.sku, "CN-1005009999999999");
+  assert.equal(holder.price_brl, 79.9);
+  assert.equal(holder.pix_price_brl, pixPrice(79.9));
+  assert.equal(holder.multiplier, 4);
   assert.equal(products[0].delivery_days, "4 a 8 dias úteis");
   assert.equal(products[0].images.length, 2);
 });
@@ -243,6 +275,18 @@ test("catálogo publicado: 1.483 BR sem nenhum reprovado e o lote da China intei
   assert.deepEqual([...new Set(cn.map((p) => p.category))].sort(), Object.keys(CHINA_IDS).sort());
   assert.deepEqual([...new Set(cn.map((p) => p.delivery_days))].sort(), ["10-16 dias úteis", "12-22 dias úteis"]);
   assert.ok(cn.every((p) => p.image_count >= 1 && p.image_count <= 6 && p.price_brl >= 79.9 && Math.abs(p.pix_price_brl - pixPrice(p.price_brl)) < 0.005 && p.active === 1));
+  assert.ok(cn.every((p) => Math.round(p.price_brl * 100) % 100 === 90), "preço da China não termina em ,90");
+  assert.equal(cn.filter((p) => p.price_brl === 79.9).length, 403);
+  const chinaFile = "/home/netuno/mellimax_china_3284.csv";
+  if (fs.existsSync(chinaFile)) {
+    const costs = new Map(readChinaCsv(fs.readFileSync(chinaFile, "utf8")).map((row) => [`CN-${row.aliexpress_item_id}`, Number(row.custo_total_operacao_brl)]));
+    const off = cn.filter((p) => p.price_brl !== chinaPrice(costs.get(p.sku)));
+    assert.deepEqual(off.map((p) => p.sku), [], "preço da China diferente de 3x sobre o custo fechado");
+    const prices = cn.map((p) => p.price_brl).sort((a, b) => a - b);
+    assert.equal(prices[Math.floor(prices.length / 2 - 1)], 223.9);
+    assert.equal(prices[0], 79.9);
+    assert.equal(prices[prices.length - 1], 1192.9);
+  }
   assert.equal(cn.filter((p) => p.images.length > 1).length, 0);
   assert.equal(/cost|margem|lucro|multiplic|roi|fornecedor|supplier/i.test(Object.keys(cn[0]).join(",")), false);
   const shardText = fs.readdirSync(new URL("../../public/data/details", import.meta.url)).map((file) => read(`public/data/details/${file}`)).join("");

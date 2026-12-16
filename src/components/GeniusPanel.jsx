@@ -12,7 +12,7 @@ import { useAuth } from "../lib/auth";
 const LEVEL_NAMES = { 1: "Nível 1", 2: "Nível 2", 3: "Nível VIP" };
 const STATUS = { active: "Ativo", used: "Usado", replaced: "Substituído", expired: "Expirado" };
 const CARD = "rounded-xl bg-white p-5 ring-1 ring-black/5 sm:p-6";
-const EXAMPLE = priceBreakdown(100, { couponPercent: 10, method: "pix" });
+const EXAMPLE = priceBreakdown(100, { couponPercent: 10, method: "pix_cora" });
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const day = (stamp) => (stamp ? formatDateShort(stamp) : "");
