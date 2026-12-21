@@ -121,8 +121,13 @@ test("Mega Banner: cada grupo usa o vídeo próprio em /media/hero com a versão
     });
     const all = buildSlides(catalog, date);
     assert.equal(all.length, 5);
-    assert.equal(all[0].type, "image");
-    assert.equal(all[4].type, "promo");
+    assert.deepEqual(all.map((slide) => slide.type), ["image", "video", "video", "video", "image"]);
+    assert.equal(all[0].id, "abertura");
+    assert.equal(all[4].id, "fechamento");
+    for (const slide of [all[0], all[4]]) {
+      assert.ok(fs.existsSync(new URL(`../../public${slide.media.src}`, import.meta.url)), slide.media.src);
+      assert.ok(slide.width === 2048 && slide.height === 688);
+    }
     assert.equal(all.every((slide) => slide.type !== "video" || slide.src.startsWith("/media/hero/")), true);
   }
   assert.deepEqual(videoSlides(catalog.filter((product) => !VIDEO_GROUPS.flat().includes(product.slug)), new Date()), []);

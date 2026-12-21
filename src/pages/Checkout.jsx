@@ -156,6 +156,65 @@ function SignIn({ lines, subtotal }) {
   );
 }
 
+function PaymentMethods({ method, methods, subtotal, couponPercent, onSelect }) {
+  return (
+    <section className={CARD} aria-labelledby="payment-title">
+      <h2 id="payment-title" className="text-lg font-bold text-azul-marinho">
+        4. Forma de pagamento
+      </h2>
+      <div className="mt-4 grid gap-3" role="radiogroup" aria-label="Forma de pagamento">
+        {PAYMENT_OPTIONS.map((option) => {
+          const selected = method === option.id;
+          const available = methods[option.id] !== false;
+          const optionTotal = priceBreakdown(subtotal, { couponPercent, method: option.id }).total;
+          return (
+            <label
+              key={option.id}
+              id={`payment-${option.id}`}
+              aria-disabled={available ? undefined : true}
+              className={`flex w-full cursor-pointer flex-col gap-3 rounded-xl p-4 ring-1 transition ${available ? "" : "cursor-not-allowed opacity-60"} ${
+                selected ? "bg-azul-vibrante/5 ring-2 ring-azul-vibrante" : "ring-gray-200 hover:ring-azul-vibrante/50"
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <input type="radio" name="paymentMethod" value={option.id} checked={selected} disabled={!available} onChange={() => onSelect(option.id)} className="sr-only" />
+                <span
+                  aria-hidden="true"
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${selected ? "border-azul-vibrante" : "border-gray-300"}`}
+                >
+                  {selected && <span className="h-2 w-2 rounded-full bg-azul-vibrante" />}
+                </span>
+                <img src={option.logo.src} alt={option.logo.alt} width={option.logo.width} height={option.logo.height} data-payment-logo className="shrink-0" />
+                <span data-payment-badge className="ml-auto text-right text-xs font-bold text-selo-verde">
+                  {option.badge}
+                </span>
+              </span>
+              <span className="flex items-end justify-between gap-4">
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-azul-marinho">{option.label}</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-azul-logo">{available ? option.note : "Indisponível no momento."}</span>
+                </span>
+                <span className="shrink-0 text-base font-black tabular-nums text-azul-marinho">{formatBRL(optionTotal)}</span>
+              </span>
+              {available && option.marks.length > 0 && (
+                <span className="flex flex-wrap items-center gap-2" aria-hidden="true">
+                  {option.marks.map((mark) => (
+                    <img key={mark.src} src={mark.src} alt="" width={mark.width} height={mark.height} className={mark.wide ? "h-auto w-32 rounded-md bg-white" : "shrink-0"} />
+                  ))}
+                </span>
+              )}
+            </label>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-azul-logo">
+        Os 5% do Pix ou da Cripto e o cupom Genius entram no total acima. No InfinitePay o valor é cheio: você parcela em até {INSTALLMENTS}x ou paga por Pix automático com
+        5% OFF.
+      </p>
+    </section>
+  );
+}
+
 function CheckoutForm({ user, lines, subtotal }) {
   const navigate = useNavigate();
   const { clear, remove, reprice } = useCart();
@@ -402,56 +461,17 @@ function CheckoutForm({ user, lines, subtotal }) {
             )}
           </section>
 
-          <section className={CARD} aria-labelledby="payment-title">
-            <h2 id="payment-title" className="text-lg font-bold text-azul-marinho">
-              4. Forma de pagamento
-            </h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Forma de pagamento">
-              {PAYMENT_OPTIONS.map((option) => {
-                const selected = method === option.id;
-                const available = methods[option.id] !== false;
-                const optionTotal = priceBreakdown(subtotal, { couponPercent: coupon.percent, method: option.id }).total;
-                return (
-                  <label
-                    key={option.id}
-                    id={`payment-${option.id}`}
-                    aria-disabled={available ? undefined : true}
-                    className={`flex flex-col gap-1.5 rounded-xl p-4 ring-1 transition ${available ? "cursor-pointer" : "cursor-not-allowed opacity-60"} ${
-                      selected ? "bg-azul-vibrante/5 ring-2 ring-azul-vibrante" : "ring-gray-200 hover:ring-azul-vibrante/50"
-                    }`}
-                  >
-                    <input type="radio" name="paymentMethod" value={option.id} checked={selected} disabled={!available} onChange={() => setMethod(option.id)} className="sr-only" />
-                    <span className="flex items-center gap-2 text-sm font-bold text-azul-marinho">
-                      <span
-                        aria-hidden="true"
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${selected ? "border-azul-vibrante" : "border-gray-300"}`}
-                      >
-                        {selected && <span className="h-2 w-2 rounded-full bg-azul-vibrante" />}
-                      </span>
-                      {option.label}
-                    </span>
-                    <span data-payment-badge className="text-xs font-bold text-selo-verde">
-                      {option.badge}
-                    </span>
-                    <span className="text-xs font-semibold text-azul-logo">{available ? option.note : "Indisponível no momento."}</span>
-                    <span className="text-base font-black tabular-nums text-azul-marinho">{formatBRL(optionTotal)}</span>
-                  </label>
-                );
-              })}
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-azul-logo">
-              Os 5% do Pix Direto ou da Cripto e o cupom Genius entram no total acima. No cartão o valor é cheio: no checkout da InfinitePay você parcela em até {INSTALLMENTS}x ou paga
-              por Pix automático com 5% OFF.
-            </p>
-          </section>
+        </div>
 
+        <div className="space-y-4">
+          <Summary lines={lines} subtotal={subtotal} couponPercent={coupon.percent} method={method} coupon={coupon} />
+          <PaymentMethods method={method} methods={methods} subtotal={subtotal} couponPercent={coupon.percent} onSelect={setMethod} />
           {error && (
             <p role="alert" id="checkout-error" className={`${ERROR} rounded-xl bg-red-50 px-4 py-3 ring-1 ring-red-100`}>
               {error}
             </p>
           )}
-
-          <button type="submit" id="checkout-submit" disabled={busy} className={`${PRIMARY} w-full text-base lg:w-auto`}>
+          <button type="submit" id="checkout-submit" disabled={busy} className={`${PRIMARY} w-full text-base`}>
             {busy ? "Enviando pedido…" : `Finalizar pedido · ${formatBRL(totals.total)}`}
           </button>
           <p className="text-xs leading-relaxed text-gray-500">
@@ -461,15 +481,10 @@ function CheckoutForm({ user, lines, subtotal }) {
             </a>
           </p>
         </div>
-
-        <div>
-          <Summary lines={lines} subtotal={subtotal} couponPercent={coupon.percent} method={method} coupon={coupon} />
-        </div>
       </form>
     </Page>
   );
 }
-
 export default function Checkout() {
   useDocumentMeta("Finalizar pedido", "Finalize seu pedido na MeLLi Max Shop com frete grátis para todo o Brasil e 5% OFF no Pix ou Cripto.", { robots: "noindex" });
   const { status, user } = useAuth();

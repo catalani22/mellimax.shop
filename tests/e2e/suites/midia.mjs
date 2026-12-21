@@ -30,7 +30,7 @@ const GEOMETRY = `(() => {
     const rects = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
     return rects.length ? { left: Math.min(...rects.map((rect) => rect.left)), right: Math.max(...rects.map((rect) => rect.right)), top: Math.min(...rects.map((rect) => rect.top)), bottom: Math.max(...rects.map((rect) => rect.bottom)) } : null;
   };
-  const items = [...slide.querySelectorAll('h2, p, a')].map((el) => ({ el, box: el.tagName === 'A' ? el.getBoundingClientRect() : extent(el) })).filter((item) => item.box);
+  const items = [...slide.querySelectorAll('h2, p, a')].filter((el) => !(el.tagName === 'A' && el.querySelector('img') && !el.textContent.trim())).map((el) => ({ el, box: el.tagName === 'A' ? el.getBoundingClientRect() : extent(el) })).filter((item) => item.box);
   const controls = [...document.querySelectorAll('button[aria-label="Slide anterior"], button[aria-label="Próximo slide"], button[aria-label="Ativar som"], button[aria-label="Desativar som"], [aria-label="Escolher slide"]')].map((el) => [el.getAttribute('aria-label'), el.getBoundingClientRect()]);
   const hits = [];
   for (const { el, box } of items) {
@@ -100,7 +100,8 @@ async function auditBanner(page) {
     await page.waitFor(`document.querySelector('[data-slide]')?.dataset.index === '${index}'`, { label: `slide ${index}` });
     if (index < 4) await page.waitFor("(() => { const video = document.querySelector('[data-slide] video'); return !!video && video.readyState >= 1 && video.videoWidth > 0; })()", { label: "vídeo com dimensões", timeout: 20000 });
     await pause(300);
-    states.push(await page.evaluate(GEOMETRY));
+    const state = await page.evaluate(GEOMETRY);
+    if (state.textItems > 0) states.push(state);
   }
   return states;
 }
@@ -205,15 +206,24 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   check("banner desktop: nenhuma requisição de vídeo fora de /media/hero", visited.every((state) => state.external.length === 0), JSON.stringify(visited.flatMap((state) => state.external).slice(0, 3)));
   await shots(page, "12-banner-video-desktop");
 
+  const imageSlide = "(() => { const img = document.querySelector('[data-slide] img'); return img?.complete && img.naturalWidth > 0 ? { slide: img.closest('[data-slide]').dataset.slide, src: img.currentSrc, width: img.naturalWidth, type: img.closest('[data-slide]').querySelector('source')?.type } : null; })()";
   await page.click(NEXT);
-  await page.waitFor("document.querySelector('[data-slide]')?.dataset.slide === 'natal'", { label: "slide da promo" });
+  await page.waitFor("document.querySelector('[data-slide]')?.dataset.slide === 'fechamento'", { label: "slide de fechamento" });
+  await page.waitFor(imageSlide, { label: "banner azul carregado" });
+  const closing = await page.evaluate(imageSlide);
   await page.click(NEXT);
-  await page.waitFor("document.querySelector('[data-slide]')?.dataset.slide === 'capa'", { label: "slide da capa" });
-  check("banner desktop: depois dos vídeos vêm a promo e a capa", true);
+  await page.waitFor("document.querySelector('[data-slide]')?.dataset.slide === 'abertura'", { label: "slide de abertura, fechando o loop" });
+  await page.waitFor(imageSlide, { label: "banner amarelo carregado" });
+  const opening = await page.evaluate(imageSlide);
+  check(
+    "banner desktop: depois dos vídeos vem o banner azul e o loop volta ao banner amarelo",
+    closing.slide === "fechamento" && /hero-fechamento-\d+\.webp$/.test(closing.src ?? "") && closing.width >= 1000 && closing.type === "image/webp" && opening.slide === "abertura" && /hero-abertura\.svg$/.test(opening.src ?? "") && opening.width > 0 && opening.type === "image/svg+xml",
+    JSON.stringify({ closing, opening }),
+  );
   const geometry = await auditBanner(page);
   check(
-    "banner desktop: nos 4 slides com texto, nada fica atrás das setas, do botão de som ou dos indicadores",
-    geometry.length === 4 && geometry.every((state) => state.hits.length === 0 && state.textItems >= 3),
+    "banner desktop: nos 3 vídeos com texto, nada fica atrás das setas, do botão de som ou dos indicadores",
+    geometry.length === 3 && geometry.every((state) => state.hits.length === 0 && state.textItems >= 3),
     JSON.stringify(geometry.filter((state) => state.hits.length).map((state) => [state.id, state.hits])),
   );
   check(
@@ -253,8 +263,8 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   await shots(mobile, "12-banner-video-mobile");
   const phoneGeometry = await auditBanner(mobile);
   check(
-    "banner mobile: nos 4 slides com texto, o título de duas linhas não fica atrás das setas, do botão de som ou dos indicadores",
-    phoneGeometry.length === 4 && phoneGeometry.every((state) => state.hits.length === 0 && state.textItems >= 3 && state.overflow <= 0),
+    "banner mobile: nos 3 vídeos com texto, o título de duas linhas não fica atrás das setas, do botão de som ou dos indicadores",
+    phoneGeometry.length === 3 && phoneGeometry.every((state) => state.hits.length === 0 && state.textItems >= 3 && state.overflow <= 0),
     JSON.stringify(phoneGeometry.filter((state) => state.hits.length).map((state) => [state.id, state.hits])),
   );
   check(

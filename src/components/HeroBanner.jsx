@@ -94,12 +94,12 @@ function ImageSlide({ slide, current }) {
   return (
     <Link to={slide.link ?? "/"} tabIndex={current ? 0 : -1} className="relative block h-full w-full" aria-label={slide.alt}>
       <picture>
-        <source type="image/webp" srcSet={slide.media.srcSet} sizes={slide.media.sizes} />
+        <source type={slide.media.type ?? "image/webp"} srcSet={slide.media.srcSet} sizes={slide.media.sizes} />
         <img
-          src={slide.media.webp}
+          src={slide.media.src}
           alt={slide.alt ?? ""}
-          width="1600"
-          height="538"
+          width={slide.width ?? 1600}
+          height={slide.height ?? 538}
           loading="eager"
           fetchPriority="high"
           className="h-full w-full object-cover"

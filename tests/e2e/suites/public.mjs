@@ -61,7 +61,7 @@ export default async function run({ newPage, check, shots }) {
     return {
       lines,
       footer: footerNode?.textContent.replace(/\\s+/g, ' ').trim() ?? '',
-      social: [...footerNode.querySelectorAll('[data-social]')].map((anchor) => anchor.dataset.social + ' ' + anchor.getAttribute('href') + ' ' + anchor.textContent.replace(/\\s+/g, ' ').trim()),
+      social: [...footerNode.querySelectorAll('[data-social]')].filter((anchor) => anchor.dataset.social !== 'whatsapp').map((anchor) => anchor.dataset.social + ' ' + anchor.getAttribute('href') + ' ' + anchor.textContent.replace(/\\s+/g, ' ').trim()),
       whatsapp: footerNode.querySelector('[data-contact="whatsapp"]')?.getAttribute('href') ?? '',
       organization: nodes.find((node) => node['@type'] === 'Organization') ?? null
     };
@@ -83,15 +83,15 @@ export default async function run({ newPage, check, shots }) {
       company.whatsapp === "https://wa.me/5521986271011" &&
       JSON.stringify(company.social) ===
         JSON.stringify([
-          "instagram https://www.instagram.com/mellimax.shop Instagram @mellimax.shop",
-          "facebook https://www.facebook.com/mellimax.shop Facebook /mellimax.shop",
-          "tiktok https://www.tiktok.com/@mellimax.shop TikTok @mellimax.shop",
+          "instagram https://instagram.com/mellimax.shop Instagram @mellimax.shop",
+          "facebook https://facebook.com/mellimax.shop Facebook /mellimax.shop",
+          "tiktok https://tiktok.com/@mellimax.shop TikTok @mellimax.shop",
         ]),
     JSON.stringify({ whatsapp: company.whatsapp, social: company.social }),
   );
   check(
     "JSON-LD: Organization publica as redes sociais (sameAs) e o telefone do WhatsApp",
-    JSON.stringify(company.organization?.sameAs) === JSON.stringify(["https://www.instagram.com/mellimax.shop", "https://www.facebook.com/mellimax.shop", "https://www.tiktok.com/@mellimax.shop"]) &&
+    JSON.stringify(company.organization?.sameAs) === JSON.stringify(["https://instagram.com/mellimax.shop", "https://facebook.com/mellimax.shop", "https://tiktok.com/@mellimax.shop"]) &&
       company.organization?.contactPoint?.telephone === "+5521986271011",
     JSON.stringify({ sameAs: company.organization?.sameAs, telephone: company.organization?.contactPoint?.telephone }),
   );

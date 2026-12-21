@@ -21,14 +21,21 @@ test("pagamentos: três formas na ordem de prioridade, com selos de 2 a 3 palavr
   assert.deepEqual(
     PAYMENT_OPTIONS.map((option) => [option.label, option.badge]),
     [
-      ["Pix Direto (Cora PJ)", "5% OFF · Instantâneo"],
-      ["Cartão ou Pix (InfinitePay)", "Até 12x · Aprovação rápida"],
-      ["Criptomoedas (NOWPayments)", "5% OFF · BTC / USDC"],
+      ["Pix", "5% OFF · Instantâneo"],
+      ["InfinitePay", "Até 12x · Aprovação rápida"],
+      ["NOWPayments", "5% OFF · BTC / USDC"],
     ],
   );
   for (const option of PAYMENT_OPTIONS) {
     assert.ok(option.badge.length <= 30 && words(option.badge).length === 2, option.badge);
     assert.ok(option.note.length > 20 && option.note.length <= 140, option.note);
+  }
+  for (const option of PAYMENT_OPTIONS) {
+    assert.equal(/Cora/.test(option.label), false, "o banco que recebe o Pix não aparece no rótulo da forma de pagamento");
+    for (const image of [option.logo, ...option.marks]) {
+      assert.match(image.src, /^\/brand\/payments\/[a-z0-9.-]+$/);
+      assert.ok(fs.existsSync(path.join(ROOT, "public", image.src)), image.src);
+    }
   }
   assert.deepEqual(PAYMENT_DISCOUNTS, { pix_cora: 5, infinitepay: 0, crypto_nowpayments: 5 });
   assert.equal(priceBreakdown(100, { method: "pix_cora" }).total, 95);

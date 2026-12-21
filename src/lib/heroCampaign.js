@@ -1,16 +1,6 @@
 import { pixPrice } from "./geniusRules.js";
 import { HERO_VIDEO_VERSION } from "./heroVideos.js";
 
-export const SEASONAL = {
-  id: "natal",
-  title: "Especial de Natal MeLLi Max Shop",
-  text: "Frete Grátis Brasil + 5% OFF no Pix ou Cripto",
-  cta: "Ver presentes",
-  link: "/blog/ideias-de-presente-de-natal-5-achados-na-melli-max-shop",
-  image: null,
-  theme: "amarelo",
-};
-
 export const VIDEO_GROUPS = [
   [
     "fones-de-ouvido-bluetooth-sem-fio-com-cancelamento",
@@ -29,7 +19,7 @@ export const VIDEO_GROUPS = [
   ],
 ];
 
-export const DURATIONS = { capa: 6000, video: 20000, seasonal: 6000 };
+export const DURATIONS = { brand: 6000, video: 20000 };
 
 export function weekIndex(date = new Date()) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -41,17 +31,31 @@ export function weekIndex(date = new Date()) {
 
 export const weekGroup = (date = new Date()) => weekIndex(date) % VIDEO_GROUPS.length;
 
-export const COVER = {
-  id: "capa",
+export const OPENING = {
+  id: "abertura",
   type: "image",
-  duration: DURATIONS.capa,
+  duration: DURATIONS.brand,
+  alt: "MeLLi Max Shop",
+  link: "/",
+  media: { type: "image/svg+xml", src: "/brand/hero-abertura.svg", srcSet: "/brand/hero-abertura.svg", sizes: "100vw" },
+  width: 2048,
+  height: 688,
+};
+
+export const CLOSING = {
+  id: "fechamento",
+  type: "image",
+  duration: DURATIONS.brand,
   alt: "MeLLi Max Shop",
   link: "/",
   media: {
-    webp: "/brand/capa-1-1600.webp",
-    srcSet: "/brand/capa-1-800.webp 800w, /brand/capa-1-1600.webp 1600w",
+    type: "image/webp",
+    src: "/brand/hero-fechamento-1600.webp",
+    srcSet: "/brand/hero-fechamento-800.webp 800w, /brand/hero-fechamento-1600.webp 1600w",
     sizes: "100vw",
   },
+  width: 2048,
+  height: 688,
 };
 
 export const heroVideo = (group, slot) => `/media/hero/w${group}-${slot}.mp4?v=${HERO_VIDEO_VERSION}`;
@@ -79,10 +83,6 @@ export function videoSlides(products, date = new Date()) {
     .filter(Boolean);
 }
 
-export function seasonalSlide(config = SEASONAL) {
-  return { id: config.id, type: "promo", duration: DURATIONS.seasonal, title: config.title, text: config.text, cta: config.cta, link: config.link, theme: config.theme, media: config.image };
-}
-
-export function buildSlides(products, date = new Date(), seasonal = SEASONAL) {
-  return [COVER, ...videoSlides(products, date), seasonalSlide(seasonal)];
+export function buildSlides(products, date = new Date()) {
+  return [OPENING, ...videoSlides(products, date), CLOSING];
 }

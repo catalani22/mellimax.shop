@@ -121,7 +121,7 @@ test("structuredData.js: Organization publica a razão social, o CNPJ (taxID) e 
   assert.equal(node.url, STORE.url);
   assert.equal(node.contactPoint.email, "suporte@mellimax.shop");
   assert.equal(node.contactPoint.telephone, "+5521986271011");
-  assert.deepEqual(node.sameAs, ["https://www.instagram.com/mellimax.shop", "https://www.facebook.com/mellimax.shop", "https://www.tiktok.com/@mellimax.shop"]);
+  assert.deepEqual(node.sameAs, ["https://instagram.com/mellimax.shop", "https://facebook.com/mellimax.shop", "https://tiktok.com/@mellimax.shop"]);
   assert.equal(node.taxID, "70.543.694/0001-99");
   assert.deepEqual(node.address, {
     "@type": "PostalAddress",
@@ -173,10 +173,10 @@ test("company.js: redes sociais /mellimax.shop no rodapé, no bloco de atendimen
   const social = socialLinks();
   assert.deepEqual(
     social.map((network) => `${network.label} ${network.handle} ${network.url}`),
-    ["Instagram @mellimax.shop https://www.instagram.com/mellimax.shop", "Facebook /mellimax.shop https://www.facebook.com/mellimax.shop", "TikTok @mellimax.shop https://www.tiktok.com/@mellimax.shop"],
+    ["Instagram @mellimax.shop https://instagram.com/mellimax.shop", "Facebook /mellimax.shop https://facebook.com/mellimax.shop", "TikTok @mellimax.shop https://tiktok.com/@mellimax.shop"],
   );
   assert.deepEqual(
-    socialLinks({ social: [{ url: "https://www.instagram.com/mellimax.shop?utm=1" }, { url: "http://tiktok.com/@mellimax.shop" }, { url: "https://tiktok.com" }, { url: "https://instagram.com.evil.com/mellimax.shop" }, { url: "javascript:alert(1)" }] }),
+    socialLinks({ social: [{ url: "https://instagram.com/mellimax.shop?utm=1" }, { url: "http://tiktok.com/@mellimax.shop" }, { url: "https://tiktok.com" }, { url: "https://instagram.com.evil.com/mellimax.shop" }, { url: "javascript:alert(1)" }] }),
     [],
   );
   assert.deepEqual(socialLinks({}), []);

@@ -19,7 +19,8 @@
     "catalog:audit": "node scripts/audit_catalog.mjs",
     "seo:generate": "node scripts/generate_seo.mjs",
     "blog:daily": "node scripts/generate_daily_posts.mjs && node scripts/generate_seo.mjs",
-    "hero:videos": "node scripts/prepare_hero_videos.mjs"
+    "hero:videos": "node scripts/prepare_hero_videos.mjs",
+    "brand:assets": "node scripts/prepare_brand_assets.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",

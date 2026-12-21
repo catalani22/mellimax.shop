@@ -9,9 +9,9 @@ export const COMPANY = Object.freeze({
   supportEmail: "suporte@mellimax.shop",
   supportWhatsapp: "5521986271011",
   social: [
-    { key: "instagram", label: "Instagram", handle: "@mellimax.shop", url: "https://www.instagram.com/mellimax.shop" },
-    { key: "facebook", label: "Facebook", handle: "/mellimax.shop", url: "https://www.facebook.com/mellimax.shop" },
-    { key: "tiktok", label: "TikTok", handle: "@mellimax.shop", url: "https://www.tiktok.com/@mellimax.shop" },
+    { key: "instagram", label: "Instagram", handle: "@mellimax.shop", url: "https://instagram.com/mellimax.shop" },
+    { key: "facebook", label: "Facebook", handle: "/mellimax.shop", url: "https://facebook.com/mellimax.shop" },
+    { key: "tiktok", label: "TikTok", handle: "@mellimax.shop", url: "https://tiktok.com/@mellimax.shop" },
   ],
 });
 

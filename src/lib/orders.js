@@ -16,10 +16,33 @@ export const PAYMENT_LABELS = {
   crypto_nowpayments: "Criptomoedas (NOWPayments)",
 };
 
+const badge = (name, alt, width, height) => ({ src: `/brand/payments/${name}`, alt, width, height });
+
 export const PAYMENT_OPTIONS = [
-  { id: "pix_cora", label: "Pix Direto (Cora PJ)", badge: "5% OFF · Instantâneo", note: "QR Code e copia e cola gerados na hora, com 5% de desconto." },
-  { id: "infinitepay", label: "Cartão ou Pix (InfinitePay)", badge: "Até 12x · Aprovação rápida", note: "Você termina no checkout da InfinitePay: cartão em até 12x ou Pix automático com 5% OFF." },
-  { id: "crypto_nowpayments", label: "Criptomoedas (NOWPayments)", badge: "5% OFF · BTC / USDC", note: "BTC, USDC e outras moedas no checkout da NOWPayments, com 5% de desconto." },
+  {
+    id: "pix_cora",
+    label: "Pix",
+    badge: "5% OFF · Instantâneo",
+    note: "QR Code e copia e cola gerados na hora, com 5% de desconto.",
+    logo: badge("pix.webp", "Pix", 68, 24),
+    marks: [],
+  },
+  {
+    id: "infinitepay",
+    label: "InfinitePay",
+    badge: "Até 12x · Aprovação rápida",
+    note: "Você termina no checkout da InfinitePay: cartão em até 12x ou Pix automático com 5% OFF.",
+    logo: badge("infinitepay.svg", "InfinitePay", 99, 22),
+    marks: [{ ...badge("bandeiras-infinitepay.webp", "Visa, Mastercard, Elo, Hipercard, American Express, Apple Pay, Samsung Pay, Google Pay e Pix", 128, 48), wide: true }],
+  },
+  {
+    id: "crypto_nowpayments",
+    label: "NOWPayments",
+    badge: "5% OFF · BTC / USDC",
+    note: "Criptomoedas no checkout da NOWPayments: BTC, USDC e outras moedas, com 5% de desconto.",
+    logo: badge("nowpayments.svg", "NOWPayments", 118, 16),
+    marks: [badge("btc.svg", "Bitcoin", 20, 20), badge("usdc.svg", "USDC", 20, 20), badge("sol.svg", "Solana", 22, 17), badge("bnb.svg", "BNB", 20, 20), badge("avax.svg", "Avalanche", 20, 20)],
+  },
 ];
 
 export const PAYMENT_STATUS = {

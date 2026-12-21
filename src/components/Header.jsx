@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import CategoriesDrawer from "./CategoriesDrawer";
 import SearchSuggestions from "./SearchSuggestions";
+import SocialLinks from "./SocialIcons";
 import { normalizeText, useCatalog } from "../lib/useCatalog";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useAuth } from "../lib/auth";
@@ -264,9 +265,12 @@ export default function Header() {
         </nav>
       </div>
 
-      <p className="bg-amarelo px-4 py-1.5 text-center text-[11px] font-bold uppercase tracking-wide text-azul-marinho sm:text-xs">
-        Frete Grátis Brasil • 5% OFF no Pix ou Cripto • Estoque Brasil e Importação Direta
-      </p>
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 bg-amarelo px-4 py-1.5 text-azul-marinho">
+        <p className="text-[11px] font-bold uppercase tracking-wide sm:text-xs">
+          Frete Grátis Brasil • 5% OFF no Pix ou Cripto • Estoque Brasil e Importação Direta
+        </p>
+        <SocialLinks tone="azul" label="Redes sociais e WhatsApp da MeLLi Max Shop" className="gap-0.5" />
+      </div>
 
       <CategoriesDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>
