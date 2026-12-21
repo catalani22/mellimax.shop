@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { GOOGLE_CATEGORY_IDS, GOOGLE_TAXONOMY, googleProductCategory } from "../../src/lib/googleCategory.js";
-import { buildFeed, buildSitemap, validatePosts, MAX_SITEMAP_URLS } from "../../scripts/generate_seo.mjs";
+import { buildFeed, buildSitemap, validatePosts, MAX_SITEMAP_URLS, SHIPPING_SERVICES, feedFields } from "../../scripts/generate_seo.mjs";
 import { STORE } from "../../src/lib/store.js";
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
 const taxonomy = JSON.parse(read("tests/fixtures/google-product-category.json"));
 const catalog = JSON.parse(read("public/data/catalog.json"));
-const feed = catalog.filter((product) => product.merchant_eligible === 1 && product.images.length);
+const feed = catalog.filter((product) => product.images.length);
 
 test("google_product_category: todo id do mapeamento existe na taxonomia oficial do Google em pt-BR", () => {
   assert.match(taxonomy._versao, /^\d{4}-\d{2}-\d{2}$/);
@@ -62,10 +62,34 @@ test("buildFeed: item com google_product_category, preço, frete grátis e sem c
   const { feed: xml, categorized } = buildFeed([product], {});
   assert.equal(categorized, 1);
   assert.match(xml, /<g:google_product_category>2154<\/g:google_product_category>/);
-  assert.match(xml, /<g:shipping>BR:::0.00 BRL<\/g:shipping>/);
+  assert.match(xml, /<g:shipping>\n\s*<g:country>BR<\/g:country>\n\s*<g:service>Nacional 4 a 8 dias úteis<\/g:service>\n\s*<g:price>0.00 BRL<\/g:price>\n\s*<\/g:shipping>/);
   assert.match(xml, /<g:brand>MeLLi Max Shop<\/g:brand>/);
-  assert.doesNotMatch(xml, /cost|supplier|rating|orders_count/);
+  assert.doesNotMatch(xml, /cost|supplier|rating|orders_count|multiplicador|margem|lucro/);
   assert.match(xml, /<g:image_link>[^<]*\.jpg[^<]*<\/g:image_link>/);
+});
+
+test("buildFeed: feed do Merchant completo com identificador, frete por origem, marca real quando existe e imagens adicionais", () => {
+  const china = { ...catalog.find((product) => product.origin_badge === "CN"), title: "Lige relógio masculino à prova d'água" };
+  const branded = buildFeed([china], { [china.slug]: { intro: ["Relógio com pulseira de aço."], sections: [], images: ["https://ae01.alicdn.com/kf/a.jpg", "https://ae01.alicdn.com/kf/b.jpg"], brand: "Lige", model: "M8", gtin: "7891234567895", mpn: "" } });
+  assert.equal(branded.branded, 1);
+  assert.match(branded.feed, /<g:brand>Lige<\/g:brand>/);
+  assert.match(branded.feed, /<g:gtin>7891234567895<\/g:gtin>/);
+  assert.doesNotMatch(branded.feed, /<g:identifier_exists>/);
+  assert.doesNotMatch(branded.feed, /<g:mpn>/);
+  assert.match(branded.feed, /<g:shipping_label>Importado<\/g:shipping_label>/);
+  assert.match(branded.feed, /<g:ships_from_country>CN<\/g:ships_from_country>/);
+  assert.match(branded.feed, /<g:service>Importado 12 a 22 dias úteis<\/g:service>/);
+  assert.equal((branded.feed.match(/<g:additional_image_link>/g) ?? []).length, 1);
+  const plain = buildFeed([{ ...china, origin_badge: "BR" }], { [china.slug]: { intro: ["Produto nacional."], sections: [], brand: "Genérica", gtin: "123", mpn: "ABC-1" } });
+  assert.match(plain.feed, /<g:brand>MeLLi Max Shop<\/g:brand>/);
+  assert.match(plain.feed, /<g:identifier_exists>no<\/g:identifier_exists>/);
+  assert.match(plain.feed, /<g:shipping_label>Nacional<\/g:shipping_label>/);
+  assert.match(plain.feed, /<g:ships_from_country>BR<\/g:ships_from_country>/);
+  assert.match(plain.feed, /<g:service>Nacional 4 a 8 dias úteis<\/g:service>/);
+  assert.match(plain.feed, /<g:condition>new<\/g:condition>/);
+  assert.doesNotMatch(plain.feed, /<g:mpn>|<g:gtin>/);
+  assert.equal(feedFields({ origin_badge: "CN" }, {}).brand, "MeLLi Max Shop");
+  assert.equal(feedFields({ origin_badge: "XX" }, {}).shippingService, SHIPPING_SERVICES.CN);
 });
 
 test("buildSitemap: até 50.000 URLs fica um urlset único com home, blog, posts, institucionais e produtos", () => {

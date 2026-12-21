@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isValidGtin, realBrand } from "../src/lib/contentRules.js";
 import { googleProductCategory } from "../src/lib/googleCategory.js";
 import { productImage } from "../src/lib/images.js";
 import { SHARD_COUNT, shardFile } from "../src/lib/shards.js";
@@ -48,13 +49,36 @@ function productDescription(details, slug) {
   return cleanText(parts.filter(Boolean).join(" "));
 }
 
+export const SHIPPING_SERVICES = Object.freeze({ BR: "Nacional 4 a 8 dias úteis", CN: "Importado 12 a 22 dias úteis" });
+export const SHIPPING_LABELS = Object.freeze({ BR: "Nacional", CN: "Importado" });
+const MAX_ADDITIONAL_IMAGES = 9;
+
+export function feedFields(product, entry = {}) {
+  const gtin = isValidGtin(entry.gtin) ? String(entry.gtin).replace(/\D/g, "") : "";
+  const brand = realBrand(entry.brand);
+  const mpn = brand && entry.mpn ? String(entry.mpn).trim() : "";
+  return {
+    brand: brand || STORE.name,
+    gtin,
+    mpn,
+    identifierExists: Boolean(gtin || mpn),
+    shippingLabel: SHIPPING_LABELS[product.origin_badge] ?? SHIPPING_LABELS.CN,
+    shipsFromCountry: product.origin_badge === "BR" ? "BR" : "CN",
+    shippingService: SHIPPING_SERVICES[product.origin_badge] ?? SHIPPING_SERVICES.CN,
+  };
+}
+
 export function buildFeed(products, details) {
   let categorized = 0;
+  let branded = 0;
   const items = products.map((p) => {
+    const entry = details[p.slug] ?? {};
     const title = truncate(p.title, MAX_TITLE);
-    const description = truncate(productDescription(details, p.slug) || title, MAX_DESCRIPTION);
+    const description = truncate(productDescription(entry, p.slug) || title, MAX_DESCRIPTION);
     const categoryId = googleProductCategory(p.category, p.title);
     if (categoryId) categorized++;
+    const fields = feedFields(p, entry);
+    if (fields.brand !== STORE.name) branded++;
     return [
       "    <item>",
       `      <g:id>${escapeXml(p.sku)}</g:id>`,
@@ -62,12 +86,21 @@ export function buildFeed(products, details) {
       `      <g:description>${escapeXml(description)}</g:description>`,
       `      <g:link>${escapeXml(`${STORE.url}/produto/${p.slug}`)}</g:link>`,
       `      <g:image_link>${escapeXml(productImage(p.images[0], 960))}</g:image_link>`,
+      ...(entry.images ?? []).slice(1, MAX_ADDITIONAL_IMAGES + 1).map((image) => `      <g:additional_image_link>${escapeXml(productImage(image, 960))}</g:additional_image_link>`),
       "      <g:availability>in_stock</g:availability>",
       `      <g:price>${p.price_brl.toFixed(2)} BRL</g:price>`,
       "      <g:condition>new</g:condition>",
-      `      <g:brand>${escapeXml(STORE.name)}</g:brand>`,
-      "      <g:identifier_exists>no</g:identifier_exists>",
-      "      <g:shipping>BR:::0.00 BRL</g:shipping>",
+      `      <g:brand>${escapeXml(fields.brand)}</g:brand>`,
+      ...(fields.gtin ? [`      <g:gtin>${escapeXml(fields.gtin)}</g:gtin>`] : []),
+      ...(fields.mpn ? [`      <g:mpn>${escapeXml(fields.mpn)}</g:mpn>`] : []),
+      ...(fields.identifierExists ? [] : ["      <g:identifier_exists>no</g:identifier_exists>"]),
+      `      <g:shipping_label>${escapeXml(fields.shippingLabel)}</g:shipping_label>`,
+      `      <g:ships_from_country>${escapeXml(fields.shipsFromCountry)}</g:ships_from_country>`,
+      "      <g:shipping>",
+      "        <g:country>BR</g:country>",
+      `        <g:service>${escapeXml(fields.shippingService)}</g:service>`,
+      "        <g:price>0.00 BRL</g:price>",
+      "      </g:shipping>",
       ...(categoryId ? [`      <g:google_product_category>${categoryId}</g:google_product_category>`] : []),
       `      <g:product_type>${escapeXml(p.category)}</g:product_type>`,
       "    </item>",
@@ -85,7 +118,7 @@ export function buildFeed(products, details) {
     "</rss>",
     "",
   ].join("\n");
-  return { feed, categorized };
+  return { feed, categorized, branded, shipping: products.filter((p) => p.origin_badge === "BR").length };
 }
 
 const urlEntry = (u) => `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`;
@@ -156,8 +189,8 @@ export function generate({ publicDir = PUBLIC_DIR, dataDir = DATA_DIR, log = con
   if (problems.length) throw new Error(`posts.json inválido (${problems.length} problemas):\n- ${problems.join("\n- ")}`);
 
   const active = catalog.filter((p) => p.active === 1);
-  const products = active.filter((p) => p.merchant_eligible === 1 && p.images.length);
-  const { feed, categorized } = buildFeed(products, loadDetails());
+  const products = active.filter((p) => p.images.length);
+  const { feed, categorized, branded } = buildFeed(products, loadDetails());
   const sitemap = buildSitemap(active, posts);
   const robots = buildRobots();
 
@@ -172,7 +205,7 @@ export function generate({ publicDir = PUBLIC_DIR, dataDir = DATA_DIR, log = con
   fs.writeFileSync(path.join(publicDir, "robots.txt"), robots);
 
   const kb = (s) => `${(Buffer.byteLength(s) / 1024).toFixed(0)} KB`;
-  log(`merchant-feed.xml: ${products.length} itens com google_product_category em ${categorized} (${products.length - categorized} sem categoria) (catálogo ativo=${active.length}, excluídos=${active.length - products.length}) | ${kb(feed)}`);
+  log(`merchant-feed.xml: ${products.length} itens (catálogo ativo=${active.length}, todo produto publicável entra; sem imagem=${active.length - products.length}) com google_product_category em ${categorized} (${products.length - categorized} sem categoria) | marca real da fonte=${branded}, marca da loja=${products.length - branded} | ${kb(feed)}`);
   log(
     `sitemap.xml: ${sitemap.total} URLs (home, blog, ${posts.length} posts, 3 institucionais, ${active.length} produtos) | ${
       sitemap.index ? `sitemapindex com ${sitemap.files.length - 1} arquivos (limite de ${MAX_SITEMAP_URLS} URLs por arquivo)` : "urlset único"

@@ -37,7 +37,7 @@ export const CODES = {
   TITULO_LONGO: { severity: MEDIO, score: 20, label: "título com mais de 150 caracteres" },
   TITULO_CURTO: { severity: MEDIO, score: 20, label: "título com menos de 15 caracteres" },
   TITULO_CAPS: { severity: MEDIO, score: 20, label: "título em maiúsculas" },
-  FEED_EXCLUIDO: { severity: MEDIO, score: 15, label: "produto ativo fora do feed pela blindagem do import" },
+  FEED_EXCLUIDO: { severity: MEDIO, score: 15, label: "produto publicado no feed mesmo com risco de política do Google (merchant_eligible = 0 no import)" },
 };
 
 const COUNT_UNIT = "pares?|pairs?|pecas?|pcs?|uni(?:dade)?s?|units?|cts?";
@@ -321,7 +321,7 @@ export function parseFeed(xml) {
     });
 }
 
-export const feedEligible = (product) => product.active === 1 && product.merchant_eligible === 1 && (product.images ?? []).length > 0;
+export const feedEligible = (product) => product.active === 1 && (product.images ?? []).length > 0;
 
 export function auditCatalog({ catalog, details = {}, feedXml = "", now = new Date() }) {
   const alerts = [];
@@ -368,7 +368,7 @@ export function auditCatalog({ catalog, details = {}, feedXml = "", now = new Da
   for (const product of active) {
     const item = feedBySku.get(product.sku);
     if (feedEligible(product) && !item) push("FEED_FORA", product, "elegível mas ausente do merchant-feed.xml");
-    if (!product.merchant_eligible) push("FEED_EXCLUIDO", product, "fora do feed porque merchant_eligible = 0 no import");
+    if (!product.merchant_eligible) push("FEED_EXCLUIDO", product, "publicado no feed mesmo com merchant_eligible = 0 no import (a loja decide; desaprovação do Google é por item)");
   }
   for (const item of feed) {
     if (feedBySku.get(item.id) !== item) continue;

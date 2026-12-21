@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { dedupeTitles, detailsText, factsHash, factsOf, fallbackDescription, isGenericModel, isValidGtin, normalizeTitle, realBrand, validateContent } from "../src/lib/contentRules.js";
+import { googleProductCategory } from "../src/lib/googleCategory.js";
 import { pixPrice } from "../src/lib/geniusRules.js";
 import { SHARD_COUNT, shardFile, shardOf } from "../src/lib/shards.js";
 
@@ -11,7 +13,10 @@ const DATA_DIR = path.join(ROOT, "public", "data");
 const SHARDS_DIR = path.join(DATA_DIR, "details");
 const LEGACY_DETAILS_DIR = path.join(DATA_DIR, "produtos");
 const SEED_FILE = path.join(ROOT, "db", "seed_products.sql");
-const PRICE_FILE = path.join(ROOT, "db", "sync_prices.sql");
+const SYNC_FILE = path.join(ROOT, "db", "sync_products.sql");
+const OVERRIDES_FILE = path.join(ROOT, "db", "content_overrides.json");
+const FACTS_FILE = path.join(ROOT, "db", "content_facts.json");
+const ENRICHMENT_FILE = process.env.CATALOG_ENRICHMENT_FILE ?? "/home/netuno/melimax/backend/data/fornecedor_datahub_enrichment.json";
 const MAX_CATALOG_BYTES = 8 * 1024 * 1024;
 const MAX_SHARD_BYTES = 2 * 1024 * 1024;
 const STORE_NAME = "MeLLi Max Shop";
@@ -20,6 +25,7 @@ const MULTIPLIER = 2.8;
 const MIN_PRICE = 79.9;
 const MAX_CATALOG_IMAGES = 4;
 const DELIVERY = { BR: "4 a 8 dias úteis", CN: "12 a 22 dias úteis" };
+const SOURCE_NOISE = /^(?:origem|consulta\s+aliexpress|categoria\s+aliexpress\s+id|fonte|atualizado\s+em|sku|id\s+do\s+produto|pa[íi]s\s+de\s+origem)\s*[:]/i;
 const GENERIC_INTRO = {
   BR: "Enviamos do nosso estoque no Brasil com frete grátis para todo o Brasil e código de rastreio.",
   CN: "Importação direta com frete grátis para todo o Brasil, tributos já inclusos no preço e código de rastreio.",
@@ -77,6 +83,57 @@ const positive = (v) => {
 };
 const flag = (v) => v === true || v === 1 || /^(1|true|yes|sim)$/i.test(text(v));
 const cleanText = (s) => text(s).replace(/\u0000/g, "").replace(/\n{3,}/g, "\n\n");
+const optionsOf = (source) =>
+  Object.fromEntries(
+    Object.entries(source ?? {})
+      .map(([name, value]) => [text(name), text(value && typeof value === "object" ? value.nome ?? value.name ?? value.valor : value)])
+      .filter(([name, value]) => name && value && !/^null$/i.test(value)),
+  );
+const attributesOf = (options) => {
+  const attributes = {};
+  for (const entry of options) for (const [name, value] of Object.entries(entry.options)) (attributes[name] ??= []).push(value);
+  return Object.fromEntries(Object.entries(attributes).map(([name, values]) => [name, uniq(values)]));
+};
+export const chinaVariants = (variation) => {
+  const options = (Array.isArray(variation?.combinacoes_sku) ? variation.combinacoes_sku : [])
+    .map((entry) => ({ sku: text(entry?.sku_id), options: optionsOf(entry?.opcoes), image: "", stock: 0 }))
+    .filter((entry) => Object.keys(entry.options).length);
+  if (options.length < 2) {
+    const attributes = Object.fromEntries(Object.entries(variation?.atributos ?? {}).map(([name, values]) => [text(name), uniq((Array.isArray(values) ? values : []).map((value) => text(value && typeof value === "object" ? value.nome ?? value.name ?? value.valor : value)).filter(Boolean))]).filter(([, values]) => values.length));
+    return Object.keys(attributes).length ? { attributes, options: [] } : null;
+  }
+  return { attributes: attributesOf(options), options };
+};
+export const brVariants = (list) => {
+  const options = (Array.isArray(list) ? list : [])
+    .map((entry) => {
+      const options = optionsOf({ Cor: entry?.cor, Tamanho: entry?.tamanho, Voltagem: entry?.voltagem });
+      const model = text(entry?.modelo_opcao);
+      if (model && !Object.values(options).includes(model)) options.Modelo = model;
+      return { sku: text(entry?.sku_id), options, image: isHttpUrl(text(entry?.imagem)) ? text(entry.imagem) : "", stock: Math.floor(Number(entry?.estoque) || 0) };
+    })
+    .filter((entry) => Object.keys(entry.options).length);
+  return options.length > 1 ? { attributes: attributesOf(options), options } : null;
+};
+const dimensionsOf = (row) => {
+  const dimensions = { weight_kg: positive(row.peso_kg), height_cm: positive(row.altura_cm), width_cm: positive(row.largura_cm), length_cm: positive(row.comprimento_cm) };
+  return Object.values(dimensions).some((value) => value > 0) ? dimensions : null;
+};
+export const cleanSourceDescription = (raw) => {
+  const kept = [];
+  for (const sentence of text(raw).split(/(?<=[.!?])\s+|\n+/)) {
+    const line = sentence.trim();
+    if (!line || SOURCE_NOISE.test(line) || MARKETPLACE.test(line)) continue;
+    kept.push(line.replace(/\s+/g, " "));
+    if (kept.join(" ").length > 700) break;
+  }
+  return kept.join(" ");
+};
+const loadOverrides = (file) => {
+  if (!fs.existsSync(file)) return { itens: {} };
+  const data = JSON.parse(fs.readFileSync(file, "utf8"));
+  return { itens: data && typeof data.itens === "object" && data.itens ? data.itens : {} };
+};
 const stripSizeSuffix = (u) => u.replace(/_\d+x\d+\.[a-z]+$/i, "");
 const slugify = (s) =>
   s
@@ -92,6 +149,28 @@ const normalizeText = (s) =>
     .toLowerCase()
     .trim();
 const sqlStr = (s) => `'${String(s).replace(/'/g, "''")}'`;
+const PRODUCT_COLUMNS = ["id, sku, aliexpress_item_id, slug, title, description, category, origin_badge, delivery_days, supplier_name, supplier_url, cost_brl, price_brl, pix_price_brl, images_json, active, merchant_eligible, unit_cost_brl, shipping_cost_brl, import_tax_brl, total_landed_cost_brl, orders_count, product_rating, supplier_rating, free_shipping_verified, variant_sku", "brand", "mpn", "gtin", "identifier_exists", "ships_from_country", "shipping_label", "google_product_category", "variants_json"];
+const contentFields = (p) =>
+  [
+    ["brand", sqlStr(p.brand)],
+    ["mpn", sqlStr(p.mpn)],
+    ["gtin", sqlStr(p.gtin)],
+    ["identifier_exists", p.gtin || p.mpn ? "1" : "0"],
+    ["ships_from_country", sqlStr(p.origin_badge)],
+    ["shipping_label", sqlStr(p.origin_badge === "BR" ? "Nacional" : "Importado")],
+    ["google_product_category", sqlStr(p.google_product_category)],
+    ["variants_json", sqlStr(p.variants ? JSON.stringify(p.variants) : "")],
+  ];
+const syncFields = (p) =>
+  [
+    ["price_brl", p.price_brl.toFixed(2)],
+    ["pix_price_brl", p.pix_price_brl.toFixed(2)],
+    ["title", sqlStr(p.title)],
+    ["description", sqlStr(p.description)],
+    ...contentFields(p),
+  ];
+const syncAssignments = (p) => syncFields(p).map(([name, value]) => `${name} = ${value}`).join(", ");
+const syncValues = (p) => contentFields(p).map(([, value]) => value).join(", ");
 
 const readRejected = (file) => {
   const data = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -100,7 +179,7 @@ const readRejected = (file) => {
   return [...new Set(list.map((item) => text(typeof item === "string" ? item : item?.sku)).filter(Boolean))];
 };
 
-export function fromMain(r) {
+export function fromMain(r, enrichment = null) {
   const urlsImagens = Array.isArray(r.urls_imagens) ? r.urls_imagens : text(r.urls_imagens).split("|");
   const title = cleanText(r.titulo_ml || r.titulo_aliexpress_original);
   const sku = text(r.sku);
@@ -127,6 +206,11 @@ export function fromMain(r) {
     video: text(r.video_url),
     status: text(r.status_anuncio),
     quarantine: itemQuarantined(sku, itemId, title) || QUARANTINE_FLAG.test(`${text(r.bloqueio_motivo)} ${text(r.motivo_risco_politica_ml)}`) || r.marca_famosa_quarentena === true,
+    sourceDescription: cleanText(r.descricao_ml_otimizada),
+    gtin: isValidGtin(r.codigo_universal_ean) ? String(r.codigo_universal_ean).replace(/\D/g, "") : "",
+    mpn: "",
+    variants: brVariants(enrichment?.variacoes_aliexpress),
+    dimensions: null,
   };
 }
 
@@ -152,6 +236,11 @@ export function fromStore(r, supplier, country) {
     video: "",
     status: "",
     quarantine: itemQuarantined(itemId ? `AE-${itemId}` : "", itemId, title),
+    sourceDescription: "",
+    gtin: "",
+    mpn: "",
+    variants: null,
+    dimensions: null,
   };
 }
 
@@ -199,9 +288,17 @@ export function fromCn(r) {
 }
 
 export const cnPrice = (landedCost) => Math.max(CN_RULES.MIN_PRICE, round2(landedCost * CN_RULES.MULTIPLIER));
-export const CHINA_PRICING = Object.freeze({ MULTIPLIER: 3, MIN_PRICE: 79.9, TAIL: 0.9 });
-export const chinaListPrice = (totalCost) => Math.floor(totalCost * CHINA_PRICING.MULTIPLIER) + CHINA_PRICING.TAIL;
-export const chinaPrice = (totalCost) => (Number(totalCost) > 0 ? Math.max(CHINA_PRICING.MIN_PRICE, chinaListPrice(Number(totalCost))) : CHINA_PRICING.MIN_PRICE);
+export const CHINA_PRICING = Object.freeze({ MULTIPLIER: 3, TAX_TIMES: 1, SPLIT_COST: 120, MIN_PRICE: 79.9, TAIL: 0.9 });
+export const chinaListPrice = (costs) => {
+  const total = Number(costs?.total_landed_cost_brl);
+  if (!(total > 0)) return 0;
+  const item = Number(costs.unit_cost_brl ?? total) + Number(costs.shipping_cost_brl ?? 0);
+  const tax = Number(costs.import_tax_brl ?? 0);
+  const whole = total <= CHINA_PRICING.SPLIT_COST ? Math.floor(total * CHINA_PRICING.MULTIPLIER) : Math.floor(item * CHINA_PRICING.MULTIPLIER + tax * CHINA_PRICING.TAX_TIMES);
+  return round2(whole + CHINA_PRICING.TAIL);
+};
+export const chinaPrice = (costs) => (Number(costs?.total_landed_cost_brl) > 0 ? Math.max(CHINA_PRICING.MIN_PRICE, chinaListPrice(costs)) : CHINA_PRICING.MIN_PRICE);
+export const chinaPriceBand = (totalCost) => (Number(totalCost) > CHINA_PRICING.SPLIT_COST ? "custo alto (imposto em 1x)" : "padrão (3x sobre o custo fechado)");
 
 export function parseCsv(content) {
   const rows = [];
@@ -291,6 +388,11 @@ export function fromChina(row) {
     supplierRating: positive(row.fornecedor_avaliacao),
     freeShippingVerified: flag(row.frete_gratis_confirmado_ali),
     variantSku: text(variation.sku_id_padrao),
+    variants: chinaVariants(variation),
+    sourceDescription: cleanSourceDescription(row.descricao_aliexpress_original),
+    dimensions: dimensionsOf(row),
+    gtin: "",
+    mpn: "",
     listedPrice: round2(positive(row.price_brl)),
     deliveryDays: text(row.delivery_days),
     googleCategory: text(row.google_product_category),
@@ -357,10 +459,49 @@ const cleanDescription = (raw, title, origin) => {
   return details;
 };
 
-const genericDescription = (title, origin) => ({
+const genericDescription = (title, origin, item) => ({
   intro: [`${title.replace(/[.;\s]+$/, "")}. ${GENERIC_INTRO[origin]} Garantia de 30 dias contra defeitos de fabricação.`],
-  sections: [],
+  sections: fallbackDescription({ rawTitle: title, brand: item.brand, model: item.model, attributes: item.attributes, dimensions: item.dimensions }).sections,
 });
+
+export function finalizeContent(products, overrides = {}) {
+  const applied = { ai: 0, rejected: 0, renamed: 0, fallback: 0 };
+  for (const p of products) {
+    p.sourceTitle = p.title;
+    p.title = normalizeTitle(p.title, { brand: p.brand, model: p.model });
+    const override = overrides[p.sku];
+    if (override) {
+      const facts = factsOf(p);
+      const candidate = {
+        title: typeof override.titulo === "string" ? override.titulo.trim() : "",
+        paragraphs: Array.isArray(override.paragrafos) ? override.paragrafos.filter((item) => typeof item === "string") : [],
+        bullets: Array.isArray(override.bullets) ? override.bullets.filter((item) => typeof item === "string") : [],
+      };
+      if (override.fatos === factsHash(facts) && validateContent(candidate, facts).ok) {
+        p.title = candidate.title;
+        p.details = {
+          ...p.details,
+          intro: candidate.paragraphs,
+          sections: candidate.bullets.length ? [{ heading: "Ficha do produto", items: candidate.bullets.map((item) => (/[.!?]$/.test(item) ? item : `${item}.`)) }] : [],
+        };
+        p.contentSource = "ia";
+        applied.ai++;
+      } else {
+        applied.rejected++;
+      }
+    }
+    p.contentSource ??= p.detailsSource === "fonte" ? "fonte" : "regras";
+    if (p.contentSource === "regras") applied.fallback++;
+    p.description = descriptionText(p.details);
+  }
+  applied.renamed = dedupeTitles(products);
+  for (const p of products) {
+    p.google_product_category = String(googleProductCategory(p.category, p.title) || 0);
+    p.facts = factsOf(p);
+    p.factsHash = factsHash(p.facts);
+  }
+  return applied;
+}
 
 const descriptionText = (d) =>
   [...d.intro, ...d.sections.map((s) => [s.heading, ...s.items].filter(Boolean).join("\n"))].join("\n\n");
@@ -382,7 +523,7 @@ const isBR = (country) => /^(brasil|brazil|br)$/.test(country);
 const BASE_COSTS = (cost) => ({ unit_cost_brl: round2(cost), shipping_cost_brl: 0, import_tax_brl: 0, total_landed_cost_brl: round2(cost) });
 const BASE_METRICS = { ordersCount: 0, productRating: 0, supplierRating: 0, freeShippingVerified: false, variantSku: "" };
 
-export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejectedSkus = [] }) {
+export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejectedSkus = [], overrides = {} }) {
   const byKey = new Map();
   let droppedInvalid = 0;
   for (const p of baseItems) {
@@ -439,9 +580,10 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
     if (usedSkus.has(sku)) sku = `${sku}-${p.itemId}`;
     usedSkus.add(sku);
     const cleaned = cleanDescription(p.description, p.title, origin);
-    const details = cleaned ?? genericDescription(p.title, origin);
-    const brand = p.brand && !/^(gen[ée]rica?|sem marca|-)$/i.test(p.brand) ? p.brand : "";
-    const model = p.model && !/^(padr[ãa]o|gen[ée]ric[oa]|-)$/i.test(p.model) ? p.model : "";
+    const attributes = p.variants?.attributes ?? {};
+    const details = cleaned ?? genericDescription(p.title, origin, { brand: p.brand, model: p.model, attributes, dimensions: p.dimensions });
+    const brand = realBrand(p.brand);
+    const model = isGenericModel(p.model) ? "" : text(p.model);
     const video = isHttpUrl(p.video) ? p.video : "";
     const excludedBy = feedExclusion(p.title);
     const gallery = p.images.slice(0, fullGallery ? MAX_CHINA_IMAGES : MAX_CATALOG_IMAGES);
@@ -454,6 +596,14 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
       description: descriptionText(details),
       details: { ...details, images: gallery, ...(brand && { brand }), ...(model && { model }) },
       detailsSource: cleaned ? "fonte" : "genérica",
+      brand,
+      model,
+      mpn: text(p.mpn),
+      gtin: text(p.gtin),
+      attributes,
+      variants: p.variants ?? null,
+      sourceDescription: text(p.sourceDescription),
+      dimensions: p.dimensions ?? null,
       category: p.category,
       origin_badge: origin,
       delivery_days: deliveryDays || DELIVERY[origin],
@@ -519,7 +669,7 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
     });
   }
 
-  const china = { total: chinaItems.length, imported: 0, duplicated: 0, floor: 0, repriced: 0, shielded: 0, rejected: {}, listed: [], current: [] };
+  const china = { total: chinaItems.length, imported: 0, duplicated: 0, floor: 0, repriced: 0, shielded: 0, highCost: 0, rejected: {}, listed: [], current: [], previous: [] };
   const chinaReject = (reason) => {
     china.rejected[reason] = (china.rejected[reason] ?? 0) + 1;
   };
@@ -528,11 +678,13 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
     if (!p.itemId || !p.title || !p.images.length || !(p.costs.total_landed_cost_brl > 0)) { chinaReject("sem id, título, custo ou imagem"); continue; }
     if (byKey.has(p.itemId) || seenKeys.has(p.itemId)) { china.duplicated++; continue; }
     seenKeys.add(p.itemId);
-    const price = chinaPrice(p.costs.total_landed_cost_brl);
-    if (price !== chinaListPrice(p.costs.total_landed_cost_brl)) china.floor++;
+    const price = chinaPrice(p.costs);
+    if (price !== chinaListPrice(p.costs)) china.floor++;
+    if (p.costs.total_landed_cost_brl > CHINA_PRICING.SPLIT_COST) china.highCost++;
     if (price !== p.listedPrice) china.repriced++;
     china.imported++;
     china.listed.push(p.listedPrice);
+    china.previous.push(round2(Math.max(CHINA_PRICING.MIN_PRICE, Math.floor(p.costs.total_landed_cost_brl * CHINA_PRICING.MULTIPLIER) + CHINA_PRICING.TAIL)));
     china.current.push(price);
     if (p.quarantine || RESTRICTED.test(p.title) || feedExclusion(p.title)) china.shielded++;
     addProduct(p, {
@@ -547,9 +699,11 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
     });
   }
 
+  const content = finalizeContent(products, overrides);
+
   return {
     products,
-    stats: { droppedInvalid, droppedByTitle, droppedUnpriceable, titleCollisions: titleCollisions.size, collisionsKeptMain, videosRecovered, cn, china, rejectedDropped },
+    stats: { droppedInvalid, droppedByTitle, droppedUnpriceable, titleCollisions: titleCollisions.size, collisionsKeptMain, videosRecovered, cn, china, rejectedDropped, content },
   };
 }
 
@@ -581,7 +735,13 @@ function main() {
     console.error(`Fonte principal não encontrada: ${path.join(SRC_DIR, MAIN_FILE)}`);
     process.exit(1);
   }
-  const mainItems = mainRows.map(fromMain);
+  const enrichment = new Map();
+  if (fs.existsSync(ENRICHMENT_FILE)) {
+    const data = JSON.parse(fs.readFileSync(ENRICHMENT_FILE, "utf8"));
+    for (const entry of Array.isArray(data) ? data : []) if (entry?.item_id) enrichment.set(text(entry.item_id), entry);
+  }
+  const mainItems = mainRows.map((row) => fromMain(row, enrichment.get(text(row.aliexpress_item_id)) ?? null));
+  const overrides = loadOverrides(OVERRIDES_FILE);
 
   const supplierCountry = new Map();
   for (const p of mainItems) {
@@ -629,7 +789,7 @@ function main() {
   }
 
   const baseItems = [...mainItems, ...storeItems];
-  const { products, stats } = buildCatalog({ baseItems, cnItems, chinaItems, rejectedSkus });
+  const { products, stats } = buildCatalog({ baseItems, cnItems, chinaItems, rejectedSkus, overrides: overrides.itens });
   const candidates = baseItems.length + cnItems.length + chinaItems.length;
 
   const sourceVideos = new Map(mainItems.filter((p) => isHttpUrl(p.video)).map((p) => [p.itemId, p.video]));
@@ -665,6 +825,8 @@ function main() {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "pt-BR"));
 
   fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(path.dirname(FACTS_FILE), { recursive: true });
+  fs.writeFileSync(FACTS_FILE, JSON.stringify(active.map((p) => ({ ...p.facts, fatos: p.factsHash, atual: { titulo: p.title, descricao: p.description } }))));
   const shards = writeShards(active);
   const catalogJson = JSON.stringify(catalog);
   fs.writeFileSync(path.join(DATA_DIR, "catalog.json"), catalogJson);
@@ -673,16 +835,16 @@ function main() {
   const lines = [];
   for (const p of products) {
     lines.push(
-      "INSERT INTO products (id, sku, aliexpress_item_id, slug, title, description, category, origin_badge, delivery_days, supplier_name, supplier_url, cost_brl, price_brl, pix_price_brl, images_json, active, merchant_eligible, unit_cost_brl, shipping_cost_brl, import_tax_brl, total_landed_cost_brl, orders_count, product_rating, supplier_rating, free_shipping_verified, variant_sku) VALUES " +
-        `(${p.id}, ${sqlStr(p.sku)}, ${sqlStr(p.itemId)}, ${sqlStr(p.slug)}, ${sqlStr(p.title)}, ${sqlStr(p.description)}, ${sqlStr(p.category)}, ${sqlStr(p.origin_badge)}, ${sqlStr(p.delivery_days)}, ${sqlStr(p.supplierName)}, ${sqlStr(p.supplierUrl)}, ${p.cost_brl.toFixed(2)}, ${p.price_brl.toFixed(2)}, ${p.pix_price_brl.toFixed(2)}, ${sqlStr(p.images_json)}, ${p.active}, ${p.merchant_eligible}, ${p.unit_cost_brl.toFixed(2)}, ${p.shipping_cost_brl.toFixed(2)}, ${p.import_tax_brl.toFixed(2)}, ${p.total_landed_cost_brl.toFixed(2)}, ${p.orders_count}, ${p.product_rating.toFixed(2)}, ${p.supplier_rating.toFixed(2)}, ${p.free_shipping_verified}, ${sqlStr(p.variant_sku)});`,
+      `INSERT INTO products (${PRODUCT_COLUMNS.join(", ")}) VALUES (` +
+        `${p.id}, ${sqlStr(p.sku)}, ${sqlStr(p.itemId)}, ${sqlStr(p.slug)}, ${sqlStr(p.title)}, ${sqlStr(p.description)}, ${sqlStr(p.category)}, ${sqlStr(p.origin_badge)}, ${sqlStr(p.delivery_days)}, ${sqlStr(p.supplierName)}, ${sqlStr(p.supplierUrl)}, ${p.cost_brl.toFixed(2)}, ${p.price_brl.toFixed(2)}, ${p.pix_price_brl.toFixed(2)}, ${sqlStr(p.images_json)}, ${p.active}, ${p.merchant_eligible}, ${p.unit_cost_brl.toFixed(2)}, ${p.shipping_cost_brl.toFixed(2)}, ${p.import_tax_brl.toFixed(2)}, ${p.total_landed_cost_brl.toFixed(2)}, ${p.orders_count}, ${p.product_rating.toFixed(2)}, ${p.supplier_rating.toFixed(2)}, ${p.free_shipping_verified}, ${sqlStr(p.variant_sku)}, ${syncValues(p)});`,
     );
   }
   fs.writeFileSync(SEED_FILE, lines.join("\n") + "\n");
-  fs.writeFileSync(PRICE_FILE, products.map((p) => `UPDATE products SET price_brl = ${p.price_brl.toFixed(2)}, pix_price_brl = ${p.pix_price_brl.toFixed(2)}, updated_at = datetime('now') WHERE id = ${p.id} AND sku = ${sqlStr(p.sku)};`).join("\n") + "\n");
+  fs.writeFileSync(SYNC_FILE, products.map((p) => `UPDATE products SET ${syncAssignments(p)}, updated_at = datetime('now') WHERE id = ${p.id} AND sku = ${sqlStr(p.sku)};`).join("\n") + "\n");
 
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
   const count = (fn) => products.filter(fn).length;
-  const { cn, china, rejectedDropped } = stats;
+  const { cn, china, rejectedDropped, content } = stats;
   console.log(`fontes: main=${mainItems.length} lojas=${storeRows} cn=${cnRows}${cnFiles.length ? ` (${cnFiles.join(", ")})` : " (nenhum arquivo opcional encontrado)"} china=${china.total} (${path.basename(CHINA_FILE)}) | candidatos=${candidates}`);
   const rejectedMissing = rejectedDropped.listed - rejectedDropped.base - rejectedDropped.cn - rejectedDropped.china;
   console.log(`reprovados: ${rejectedDropped.listed} SKUs na lista | removidos base=${rejectedDropped.base} cn=${rejectedDropped.cn} china=${rejectedDropped.china} | fora do catálogo=${rejectedMissing}`);
@@ -691,7 +853,7 @@ function main() {
     process.exit(1);
   }
   console.log(
-    `china: importados=${china.imported} | item id já na base=${china.duplicated} | preço 3x sobre custo fechado recalculado=${china.repriced} | no piso ${MIN_PRICE.toFixed(2)}=${china.floor} | blindagem feed/quarentena=${china.shielded} | título sem o prefixo AliExpress=${statsTitles}${Object.keys(china.rejected).length ? ` | recusados: ${Object.entries(china.rejected).sort((a, b) => b[1] - a[1]).map(([reason, total]) => `${reason}=${total}`).join("; ")}` : ""}`,
+    `china: importados=${china.imported} | item id já na base=${china.duplicated} | preço recalculado=${china.repriced} | custo fechado acima de ${CHINA_PRICING.SPLIT_COST} com imposto em ${CHINA_PRICING.TAX_TIMES}x=${china.highCost} | no piso ${MIN_PRICE.toFixed(2)}=${china.floor} | título sem o prefixo AliExpress=${statsTitles}${Object.keys(china.rejected).length ? ` | recusados: ${Object.entries(china.rejected).sort((a, b) => b[1] - a[1]).map(([reason, total]) => `${reason}=${total}`).join("; ")}` : ""}`,
   );
   console.log(`total único: ${products.length} (descartados sem sku/id=${stats.droppedInvalid}, título duplicado=${stats.droppedByTitle}, sem custo/título=${stats.droppedUnpriceable})`);
   console.log(`deduplicação por título: ${stats.titleCollisions} grupos, fonte principal mantida em ${stats.collisionsKeptMain} | vídeo: ${active.filter((p) => p.video_url).length} ativos com video_url`);
@@ -712,11 +874,16 @@ function main() {
     };
     console.log(`preço da China antes (price_brl do CSV): ${spread(china.listed)}`);
     const aboveFloor = china.current.filter((price) => price !== MIN_PRICE);
-    console.log(`preço da China depois (3x + 0,90, piso ${MIN_PRICE.toFixed(2)}): ${spread(china.current)} | acima do piso terminando em ,90=${aboveFloor.filter((price) => Math.round(price * 100) % 100 === 90).length}/${aboveFloor.length}`);
+    console.log(`preço da China depois (3x + 0,90 até custo de ${CHINA_PRICING.SPLIT_COST}; acima disso 3x sobre item + frete e imposto em 1x; piso ${MIN_PRICE.toFixed(2)}): ${spread(china.current)} | acima do piso terminando em ,90=${aboveFloor.filter((price) => Math.round(price * 100) % 100 === 90).length}/${aboveFloor.length}`);
+    console.log(`preço da China na regra anterior da fatia 9/10 (3x sobre o custo fechado): ${spread(china.previous)}`);
+    const lowered = china.previous.filter((price, index) => china.current[index] < price).length;
+    console.log(`preço da China que muda em relação à fatia 9/10: ${lowered} itens (todos para baixo) | somatório antes=R$ ${china.previous.reduce((sum, price) => sum + price, 0).toFixed(2)} depois=R$ ${china.current.reduce((sum, price) => sum + price, 0).toFixed(2)}`);
   }
   console.log(`imagens: 0=${count((p) => !p.images.length)} 1=${count((p) => p.images.length === 1)} 2-4=${count((p) => p.images.length >= 2 && p.images.length <= 4)} >4=${count((p) => p.images.length > 4)}`);
   console.log(`categorias: ${categories.length} | top5: ${categories.slice(0, 5).map((c) => `${c.name} (${c.count})`).join("; ")}`);
-  console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos, só a capa: ${Math.round(Buffer.byteLength(catalogJson) / catalog.length)} bytes por produto, teto de ${kb(MAX_CATALOG_BYTES)} comporta cerca de ${Math.floor((MAX_CATALOG_BYTES * 0.9) / (Buffer.byteLength(catalogJson) / catalog.length))} produtos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)} | sync_prices.sql=${kb(fs.statSync(PRICE_FILE).size)}`);
+  console.log(`conteúdo: títulos normalizados=${active.length} | renomeados por título repetido=${content.renamed} | descrição por IA=${content.ai} recusada pela validação=${content.rejected} | descrição pela regra determinística=${content.fallback}`);
+  console.log(`variações reais: ${count((p) => p.variants)} produtos com variantes (com combinações sku=${count((p) => p.variants?.options.length)}) | marca real=${count((p) => p.brand)} | gtin=${count((p) => p.gtin)} mpn=${count((p) => p.mpn)}`);
+  console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos, só a capa: ${Math.round(Buffer.byteLength(catalogJson) / catalog.length)} bytes por produto, teto de ${kb(MAX_CATALOG_BYTES)} comporta cerca de ${Math.floor((MAX_CATALOG_BYTES * 0.9) / (Buffer.byteLength(catalogJson) / catalog.length))} produtos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)} | sync_products.sql=${kb(fs.statSync(SYNC_FILE).size)} | content_facts.json=${kb(fs.statSync(FACTS_FILE).size)}`);
 
   const allLines = active.flatMap((p) => [...p.details.intro, ...p.details.sections.flatMap((s) => [s.heading, ...s.items])]);
   const leftovers = allLines.filter((l) => MARKETPLACE.test(l) || DEADLINE.test(l)).length;

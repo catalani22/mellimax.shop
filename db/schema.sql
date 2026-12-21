@@ -26,7 +26,15 @@ CREATE TABLE IF NOT EXISTS products (
   product_rating REAL NOT NULL DEFAULT 0,
   supplier_rating REAL NOT NULL DEFAULT 0,
   free_shipping_verified INTEGER NOT NULL DEFAULT 0,
-  variant_sku TEXT NOT NULL DEFAULT ''
+  variant_sku TEXT NOT NULL DEFAULT '',
+  brand TEXT NOT NULL DEFAULT '',
+  mpn TEXT NOT NULL DEFAULT '',
+  gtin TEXT NOT NULL DEFAULT '',
+  identifier_exists INTEGER NOT NULL DEFAULT 0,
+  ships_from_country TEXT NOT NULL DEFAULT 'BR',
+  shipping_label TEXT NOT NULL DEFAULT 'Nacional',
+  google_product_category TEXT NOT NULL DEFAULT '0',
+  variants_json TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_products_active_category ON products(active, category);
@@ -102,7 +110,9 @@ CREATE TABLE IF NOT EXISTS order_items (
   title TEXT NOT NULL DEFAULT '',
   qty INTEGER NOT NULL DEFAULT 1 CHECK (qty > 0),
   unit_price_brl REAL NOT NULL DEFAULT 0,
-  supplier_url TEXT NOT NULL DEFAULT ''
+  supplier_url TEXT NOT NULL DEFAULT '',
+  variant_label TEXT NOT NULL DEFAULT '',
+  variant_sku TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);

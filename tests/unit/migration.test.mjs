@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { columnsOf, missingColumns, splitStatements, statementsToRun } from "../../scripts/migrate.mjs";
+import { columnsOf, missingColumns, planMigration, splitStatements, statementsToRun } from "../../scripts/migrate.mjs";
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
 const SCHEMA = read("db/schema.sql");
@@ -23,7 +23,7 @@ const open = (schema) => {
   db.exec(schema);
   return db;
 };
-const info = (db) => ({ orders: db.prepare("PRAGMA table_info(orders)").all().map((row) => row.name) });
+const info = (db) => ({ orders: db.prepare("PRAGMA table_info(orders)").all().map((row) => row.name), order_items: db.prepare("PRAGMA table_info(order_items)").all().map((row) => row.name), products: db.prepare("PRAGMA table_info(products)").all().map((row) => row.name) });
 const apply = (db) => {
   if (!missingColumns(MIGRATION, columnsOf(info(db))).length) return;
   for (const statement of statementsToRun(MIGRATION, columnsOf(info(db)))) db.exec(`${statement};`);
@@ -98,4 +98,52 @@ test("migration 0008: todo ALTER ADD COLUMN existe no schema.sql e o divisor de 
   assert.deepEqual(splitStatements(";\n  -- comentario\nUPDATE orders SET status = 'awaiting_payment' WHERE status = 'pending';\n\nCREATE INDEX IF NOT EXISTS a ON orders(id); ;"), ["UPDATE orders SET status = 'awaiting_payment' WHERE status = 'pending'", "CREATE INDEX IF NOT EXISTS a ON orders(id)"]);
   assert.deepEqual(columnsOf({ Orders: [{ name: "ID" }, { name: "status" }] }), { orders: ["id", "status"] });
   assert.deepEqual(columnsOf({}), {});
+});
+
+const PRODUCT_MIGRATIONS = ["0009_produtos_conteudo.sql", "0010_variacoes_pedidos.sql"];
+const NEW_PRODUCT_COLUMNS = ["brand", "mpn", "gtin", "identifier_exists", "ships_from_country", "shipping_label", "google_product_category", "variants_json"];
+const NEW_ITEM_COLUMNS = ["variant_label", "variant_sku"];
+const beforeFatia17 = () => {
+  let sql = SCHEMA;
+  for (const column of NEW_PRODUCT_COLUMNS) sql = sql.replace(new RegExp(`^  ${column} [^\n]*\n`, "m"), "");
+  sql = sql.replace("  variant_sku TEXT NOT NULL DEFAULT '',\n);", "  variant_sku TEXT NOT NULL DEFAULT ''\n);");
+  sql = sql.replace("  supplier_url TEXT NOT NULL DEFAULT '',\n  variant_label TEXT NOT NULL DEFAULT '',\n  variant_sku TEXT NOT NULL DEFAULT ''\n);", "  supplier_url TEXT NOT NULL DEFAULT ''\n);");
+  return sql;
+};
+
+test("migrations 0009 e 0010: acrescentam conteúdo, feed e variações sem perder dados e são idempotentes", () => {
+  const old = beforeFatia17();
+  const oldItems = old.slice(old.indexOf("CREATE TABLE IF NOT EXISTS order_items ("), old.indexOf("CREATE INDEX IF NOT EXISTS idx_order_items_order"));
+  for (const column of NEW_PRODUCT_COLUMNS) assert.equal(new RegExp(`^  ${column} `, "m").test(old), false, column);
+  for (const column of NEW_ITEM_COLUMNS) assert.equal(new RegExp(`^  ${column} `, "m").test(oldItems), false, column);
+  const db = open(old);
+  db.exec("INSERT INTO products (id, sku, aliexpress_item_id, slug, title, delivery_days, cost_brl, price_brl, pix_price_brl, origin_badge) VALUES (1, 'CN-1', '1', 'p-1', 'Produto', '12 a 22 dias úteis', 10, 79.9, 75.91, 'CN')");
+  db.exec("INSERT INTO users (id, email, name, cpf, referral_code) VALUES (1, 'cliente@example.com', 'Cliente', '52998224725', 'REFAAAAA1')");
+  db.exec("INSERT INTO orders (id, user_id, status, payment_method, subtotal_brl, total_brl) VALUES (1, 1, 'paid', 'pix_cora', 79.9, 75.91)");
+  db.exec("INSERT INTO order_items (order_id, product_id, sku, title, qty, unit_price_brl) VALUES (1, 1, 'CN-1', 'Produto', 1, 79.9)");
+  for (const file of PRODUCT_MIGRATIONS) {
+    const sql = read(`db/migrations/${file}`);
+    const pending = planMigration(sql, columnsOf(info(db)));
+    assert.ok(pending.length >= 2, file);
+    for (const statement of pending) db.exec(`${statement};`);
+    assert.deepEqual(planMigration(sql, columnsOf(info(db))), [], `${file} precisa ser idempotente`);
+  }
+  const products = columnsOf(info(db)).products;
+  for (const column of NEW_PRODUCT_COLUMNS) assert.equal(products.includes(column), true, column);
+  assert.deepEqual(
+    { ...db.prepare("SELECT sku, price_brl, pix_price_brl, brand, identifier_exists, ships_from_country, shipping_label, variants_json FROM products").get() },
+    { sku: "CN-1", price_brl: 79.9, pix_price_brl: 75.91, brand: "", identifier_exists: 0, ships_from_country: "BR", shipping_label: "Nacional", variants_json: "" },
+  );
+  assert.deepEqual({ ...db.prepare("SELECT sku, variant_label, variant_sku FROM order_items").get() }, { sku: "CN-1", variant_label: "", variant_sku: "" });
+  const fresh = open(SCHEMA);
+  for (const file of PRODUCT_MIGRATIONS) assert.deepEqual(planMigration(read(`db/migrations/${file}`), columnsOf(info(fresh))), [], `${file} no esquema novo`);
+  assert.equal(missingColumns(read("db/migrations/0009_produtos_conteudo.sql"), columnsOf(info(fresh))).length, 0);
+});
+
+test("runner de migrations: CREATE TABLE IF NOT EXISTS só roda quando a tabela não existe e roda junto com os comandos do mesmo arquivo", () => {
+  const sql = "CREATE TABLE IF NOT EXISTS tokens (\n  id INTEGER PRIMARY KEY\n);\nCREATE INDEX IF NOT EXISTS idx_tokens ON tokens(id);\nALTER TABLE users ADD COLUMN token TEXT NOT NULL DEFAULT '';";
+  assert.deepEqual(planMigration(sql, { columns: {}, tables: [] }), ["CREATE TABLE IF NOT EXISTS tokens (\n  id INTEGER PRIMARY KEY\n)", "CREATE INDEX IF NOT EXISTS idx_tokens ON tokens(id)", "ALTER TABLE users ADD COLUMN token TEXT NOT NULL DEFAULT ''"]);
+  assert.deepEqual(planMigration(sql, { columns: {}, tables: ["Tokens", "users"] }), ["CREATE INDEX IF NOT EXISTS idx_tokens ON tokens(id)", "ALTER TABLE users ADD COLUMN token TEXT NOT NULL DEFAULT ''"]);
+  assert.deepEqual(planMigration(sql, { columns: { users: ["token"] }, tables: ["tokens"] }), []);
+  assert.deepEqual(planMigration("UPDATE products SET brand = '';", { columns: {}, tables: [] }), []);
 });

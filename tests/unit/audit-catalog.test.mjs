@@ -165,7 +165,7 @@ test("catalog:audit: saúde do feed aponta elegível fora do feed, item sem cate
     product({ id: 6, sku: "INATIVO", slug: "inativo", title: "Suporte de Mesa para Notebook", active: 0, images: image("inativo") }),
   ];
   const item = (sku, price, category) => `<item><g:id>${sku}</g:id><g:title>T</g:title><g:link>https://mellimax.shop/produto/x</g:link><g:price>${price} BRL</g:price>${category ? `<g:google_product_category>${category}</g:google_product_category>` : ""}</item>`;
-  const feedXml = `<rss><channel>${item("OK", 79.9, 123)}${item("SEM-CAT", 79.9, "")}${item("CARO", 99.9, 123)}${item("ORFAO", 79.9, 123)}</channel></rss>`;
+  const feedXml = `<rss><channel>${item("OK", 79.9, 123)}${item("SEM-CAT", 79.9, "")}${item("CARO", 99.9, 123)}${item("ORFAO", 79.9, 123)}${item("EXCLUIDO", 79.9, 123)}</channel></rss>`;
   const report = auditCatalog({ catalog, details: {}, feedXml, now: new Date("2026-12-09T12:00:00Z") });
   const feed = report.alerts.filter((alert) => alert.code.startsWith("FEED_"));
   assert.deepEqual(
@@ -173,12 +173,12 @@ test("catalog:audit: saúde do feed aponta elegível fora do feed, item sem cate
     ["ALTO FEED_FORA FORA", "ALTO FEED_ORFAO ORFAO", "ALTO FEED_PRECO CARO", "ALTO FEED_SEM_CATEGORIA SEM-CAT", "MEDIO FEED_EXCLUIDO EXCLUIDO"],
   );
   assert.equal(report.sources.active, 5);
-  assert.equal(report.sources.eligible, 4);
+  assert.equal(report.sources.eligible, 5, "todo produto ativo com imagem entra no feed");
   assert.equal(report.summary.analyzed, 5);
   assert.equal(report.summary.alertsHigh, 4);
   assert.equal(report.summary.alertsMedium, 1);
-  assert.equal(report.feed.items, 4);
-  assert.equal(report.feed.withCategory, 3);
+  assert.equal(report.feed.items, 5);
+  assert.equal(report.feed.withCategory, 4);
   assert.ok(report.alerts.slice(0, 4).every((alert) => alert.severity === ALTO), "ALTO vem antes de MÉDIO");
 });
 

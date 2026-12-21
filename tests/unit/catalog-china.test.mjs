@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { CHINA_PRICING, buildCatalog, chinaListPrice, chinaPrice, fromChina, fromMain, fromStore, parseCsv, readChinaCsv } from "../../scripts/import_catalog.mjs";
+import { CHINA_PRICING, buildCatalog, chinaListPrice, chinaPrice, fromChina, fromMain, fromStore, parseCsv, readChinaCsv, chinaPriceBand } from "../../scripts/import_catalog.mjs";
 import { pixPrice, priceBreakdown } from "../../src/lib/geniusRules.js";
 import { GOOGLE_CATEGORY_IDS, SOURCED_CATEGORIES, googleProductCategory } from "../../src/lib/googleCategory.js";
 import { DEPARTMENTS, buildDepartments, departmentById, departmentOf, departmentParam } from "../../src/lib/departments.js";
@@ -105,26 +105,42 @@ test("import: cada linha da China vira um item com SKU CN-<item id>, galeria de 
   assert.equal(fromChina(chinaRow({ variacoes_aliexpress: "{quebrado" })).variantSku, "");
 });
 
-test("preço da China: 3x sobre o custo fechado com final ,90 e piso de 79,90; o Pix segue a regra da loja", () => {
-  assert.deepEqual(CHINA_PRICING, { MULTIPLIER: 3, MIN_PRICE: 79.9, TAIL: 0.9 });
-  assert.equal(chinaListPrice(39), 117.9);
-  assert.equal(chinaListPrice(39.15), 117.9);
-  assert.equal(chinaListPrice(74.485), 223.9);
-  assert.equal(chinaListPrice(397.58), 1192.9);
-  assert.equal(chinaPrice(8.08), 79.9);
-  assert.equal(chinaPrice(26.33), 79.9);
-  assert.equal(chinaPrice(26.34), 79.9);
-  assert.equal(chinaPrice(0), 79.9);
+const chinaCosts = (unit, tax = 0, shipping = 0) => ({ unit_cost_brl: unit, shipping_cost_brl: shipping, import_tax_brl: tax, total_landed_cost_brl: Math.round((unit + tax + shipping) * 100) / 100 });
+
+test("preço da China: 3x sobre o custo fechado até R$ 120; acima disso 3x sobre item + frete e imposto em 1x; final ,90 e piso de 79,90; o Pix segue a regra da loja", () => {
+  assert.deepEqual(CHINA_PRICING, { MULTIPLIER: 3, TAX_TIMES: 1, SPLIT_COST: 120, MIN_PRICE: 79.9, TAIL: 0.9 });
+  assert.equal(chinaListPrice(chinaCosts(39)), 117.9);
+  assert.equal(chinaListPrice(chinaCosts(39.15)), 117.9);
+  assert.equal(chinaListPrice(chinaCosts(74.485)), 223.9);
+  assert.equal(chinaListPrice(chinaCosts(120)), 360.9);
+  assert.equal(chinaListPrice(chinaCosts(100, 44.6)), 344.9);
+  assert.equal(chinaListPrice(chinaCosts(120.01, 53.4)), 413.9);
+  assert.equal(chinaListPrice(chinaCosts(275.7, 121.88)), 948.9);
+  assert.equal(chinaPrice(chinaCosts(8.08)), 79.9);
+  assert.equal(chinaPrice(chinaCosts(26.33)), 79.9);
+  assert.equal(chinaPrice(chinaCosts(26.34)), 79.9);
+  assert.equal(chinaPrice({ total_landed_cost_brl: 0 }), 79.9);
   assert.equal(chinaPrice("abc"), 79.9);
+  assert.equal(chinaPrice(undefined), 79.9);
+  assert.equal(chinaPriceBand(120), "padrão (3x sobre o custo fechado)");
+  assert.equal(chinaPriceBand(120.01), "custo alto (imposto em 1x)");
   for (let cents = 1; cents <= 60000; cents += 1) {
     const cost = cents / 100;
     const exact = Math.max(7990, Math.floor((cents * 3) / 100) * 100 + 90) / 100;
-    const price = chinaPrice(cost);
+    const price = chinaPrice(chinaCosts(cost));
     assert.equal(price, exact, String(cost));
     assert.equal(Math.round(price * 100) % 100, 90, String(cost));
     assert.ok(price >= 79.9 && (price === 79.9 || Math.abs(price - 3 * cost) <= 0.9 + 1e-9), String(cost));
     assert.equal(pixPrice(price), priceBreakdown(price, { method: "pix_cora" }).total, String(cost));
     assert.equal(pixPrice(price), priceBreakdown(price, { method: "crypto_nowpayments" }).total, String(cost));
+  }
+  for (let cents = 12001; cents <= 40000; cents += 7) {
+    const unit = cents / 100;
+    const tax = Math.round(unit * 44.52) / 100;
+    const price = chinaPrice(chinaCosts(unit, tax));
+    assert.equal(price, Math.floor(unit * 3 + tax) + 0.9, String(unit));
+    assert.ok(price <= Math.floor((unit + tax) * 3) + 0.9 + 1e-9, `preço da faixa alta não pode passar de 3x sobre o custo fechado: ${unit}`);
+    assert.equal(Math.round(price * 100) % 100, 90, String(unit));
   }
 });
 
@@ -163,7 +179,8 @@ test("import: lote da China entra depois da base, sem repetir item id, com preç
   assert.deepEqual(lantern.details.images, IMAGES);
   assert.equal(lantern.images.length, 6);
   assert.equal(JSON.parse(lantern.images_json).length, 6);
-  assert.equal(lantern.details.brand, "OEM China");
+  assert.equal(lantern.details.brand, undefined);
+  assert.equal(lantern.brand, "", "marca genérica do fornecedor não é publicada como marca");
   assert.equal(lantern.details.model, "AE-874836");
   assert.equal(lantern.cost_brl, 30.5);
   assert.equal(lantern.total_landed_cost_brl, 30.5);
@@ -276,16 +293,25 @@ test("catálogo publicado: 1.483 BR sem nenhum reprovado e o lote da China intei
   assert.deepEqual([...new Set(cn.map((p) => p.delivery_days))].sort(), ["10-16 dias úteis", "12-22 dias úteis"]);
   assert.ok(cn.every((p) => p.image_count >= 1 && p.image_count <= 6 && p.price_brl >= 79.9 && Math.abs(p.pix_price_brl - pixPrice(p.price_brl)) < 0.005 && p.active === 1));
   assert.ok(cn.every((p) => Math.round(p.price_brl * 100) % 100 === 90), "preço da China não termina em ,90");
-  assert.equal(cn.filter((p) => p.price_brl === 79.9).length, 403);
+
   const chinaFile = "/home/netuno/mellimax_china_3284.csv";
   if (fs.existsSync(chinaFile)) {
-    const costs = new Map(readChinaCsv(fs.readFileSync(chinaFile, "utf8")).map((row) => [`CN-${row.aliexpress_item_id}`, Number(row.custo_total_operacao_brl)]));
+    const costs = new Map(
+      readChinaCsv(fs.readFileSync(chinaFile, "utf8")).map((row) => [
+        `CN-${row.aliexpress_item_id}`,
+        { unit_cost_brl: Number(row.preco_custo_aliexpress_brl), shipping_cost_brl: Number(row.custo_frete_vendedor_brl), import_tax_brl: Number(row.imposto_estimado_brl), total_landed_cost_brl: Number(row.custo_total_operacao_brl) },
+      ]),
+    );
     const off = cn.filter((p) => p.price_brl !== chinaPrice(costs.get(p.sku)));
-    assert.deepEqual(off.map((p) => p.sku), [], "preço da China diferente de 3x sobre o custo fechado");
+    assert.deepEqual(off.map((p) => p.sku), [], "preço da China fora da regra da fatia 17");
     const prices = cn.map((p) => p.price_brl).sort((a, b) => a - b);
-    assert.equal(prices[Math.floor(prices.length / 2 - 1)], 223.9);
+    assert.deepEqual(prices, cn.map((p) => chinaPrice(costs.get(p.sku))).sort((a, b) => a - b));
     assert.equal(prices[0], 79.9);
-    assert.equal(prices[prices.length - 1], 1192.9);
+    assert.equal(prices[prices.length - 1], 947.9);
+    assert.equal(cn.filter((p) => p.price_brl === 79.9).length, 403);
+    const high = cn.filter((p) => costs.get(p.sku).total_landed_cost_brl > 120);
+    assert.equal(high.length, 1151);
+    assert.ok(high.every((p) => p.price_brl <= Math.floor(costs.get(p.sku).total_landed_cost_brl * 3) + 0.9 + 1e-9), "custo alto não pode sair mais caro que 3x sobre o custo fechado");
   }
   assert.equal(cn.filter((p) => p.images.length > 1).length, 0);
   assert.equal(/cost|margem|lucro|multiplic|roi|fornecedor|supplier/i.test(Object.keys(cn[0]).join(",")), false);
@@ -335,9 +361,9 @@ test("feed: cada categoria da China usa a categoria do Google preservada do lote
   assert.equal(taxonomy[279], "Eletrônicos > Acessórios para eletrônicos > Acessórios para computadores");
   const feed = read("public/merchant-feed.xml");
   const items = feed.split("<item>").slice(1);
-  assert.equal(items.length, catalog.filter((p) => p.merchant_eligible === 1).length);
+  assert.equal(items.length, catalog.length);
   for (const item of items) assert.equal((item.match(/<g:google_product_category>/g) ?? []).length, 1);
   const china = items.filter((item) => item.includes("<g:id>CN-"));
-  assert.equal(china.length, catalog.filter((p) => p.origin_badge === "CN" && p.merchant_eligible === 1).length);
-  assert.ok(china.every((item) => /<g:google_product_category>\d+<\/g:google_product_category>/.test(item) && /<g:shipping>BR:::0.00 BRL<\/g:shipping>/.test(item)));
+  assert.equal(china.length, catalog.filter((p) => p.origin_badge === "CN").length);
+  assert.ok(china.every((item) => /<g:google_product_category>\d+<\/g:google_product_category>/.test(item) && /<g:shipping_label>Importado<\/g:shipping_label>/.test(item) && /<g:price>0.00 BRL<\/g:price>/.test(item)));
 });
