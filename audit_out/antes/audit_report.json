@@ -1,0 +1,17 @@
+{
+  "total": 4743,
+  "title_fix": 807,
+  "title_issues": {
+    "pt_en": 20,
+    "stuffing": 686,
+    ">150": 20,
+    "traducao_quebrada": 99,
+    "promocional": 8
+  },
+  "gtin_gap": 4743,
+  "brand_fix": 0,
+  "duplicates": 66,
+  "duplicate_items": 132,
+  "missing_fields": {},
+  "without_identifier_flag": 0
+}
