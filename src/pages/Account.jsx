@@ -133,7 +133,12 @@ function Dashboard() {
       </div>
 
       <div id="account-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="mt-6">
-        {tab === "dados" && <ProfileForm user={user} onSaved={(message) => setToast({ id: Date.now(), message })} />}
+        {tab === "dados" && (
+          <>
+            <ProfileForm user={user} onSaved={(message) => setToast({ id: Date.now(), message })} />
+            <PasswordForm user={user} onSaved={(message) => setToast({ id: Date.now(), message })} />
+          </>
+        )}
         {tab === "genius" && <GeniusPanel />}
         {tab === "pedidos" && <OrderHistory />}
       </div>
@@ -256,5 +261,73 @@ function ProfileForm({ user, onSaved }) {
         {busy ? "Salvando…" : "Salvar alterações"}
       </button>
     </form>
+  );
+}
+
+function PasswordForm({ user, onSaved }) {
+  const { changePassword } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const next = String(form.get("newPassword") ?? "");
+    setError("");
+    if (next.length < 8) {
+      setError("A nova senha precisa ter pelo menos 8 caracteres.");
+      return;
+    }
+    if (next !== form.get("confirmPassword")) {
+      setError("As senhas não conferem.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await changePassword({ currentPassword: String(form.get("currentPassword") ?? ""), newPassword: next });
+      formElement.reset();
+      onSaved("Senha alterada.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mt-6 rounded-xl bg-white p-5 ring-1 ring-black/5 sm:p-6" aria-labelledby="security-title">
+      <h2 id="security-title" className="text-lg font-bold text-azul-marinho">
+        Segurança
+      </h2>
+      {user.hasPassword === false ? (
+        <p className="mt-3 text-sm leading-relaxed text-azul-logo">Você entra com o botão do Google, então sua conta não tem senha para alterar.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm leading-relaxed text-azul-logo">Ao trocar a senha, os outros dispositivos são desconectados.</p>
+          <form onSubmit={submit} noValidate className="mt-4 space-y-4">
+            <Field label="Senha atual">
+              <input id="current-password" name="currentPassword" type="password" autoComplete="current-password" className={INPUT} required maxLength={128} />
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Nova senha" hint="Mínimo de 8 caracteres.">
+                <input id="new-password" name="newPassword" type="password" autoComplete="new-password" className={INPUT} required minLength={8} maxLength={128} />
+              </Field>
+              <Field label="Confirmar nova senha">
+                <input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" className={INPUT} required minLength={8} maxLength={128} />
+              </Field>
+            </div>
+            {error && (
+              <p role="alert" className={ERROR}>
+                {error}
+              </p>
+            )}
+            <button type="submit" id="password-submit" disabled={busy} className={PRIMARY}>
+              {busy ? "Salvando…" : "Trocar senha"}
+            </button>
+          </form>
+        </>
+      )}
+    </section>
   );
 }

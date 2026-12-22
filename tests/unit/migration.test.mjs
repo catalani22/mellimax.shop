@@ -147,3 +147,23 @@ test("runner de migrations: CREATE TABLE IF NOT EXISTS só roda quando a tabela 
   assert.deepEqual(planMigration(sql, { columns: { users: ["token"] }, tables: ["tokens"] }), []);
   assert.deepEqual(planMigration("UPDATE products SET brand = '';", { columns: {}, tables: [] }), []);
 });
+
+test("migration 0011: cria password_resets apenas quando a tabela não existe e é idempotente", () => {
+  const sql = read("db/migrations/0011_password_resets.sql");
+  const statements = splitStatements(sql);
+  assert.equal(statements.length, 2);
+  assert.deepEqual(planMigration(sql, { columns: {}, tables: ["users", "orders"] }), statements);
+  assert.deepEqual(planMigration(sql, { columns: {}, tables: ["users", "Password_Resets"] }), []);
+  const fresh = open(SCHEMA);
+  assert.deepEqual(
+    { ...fresh.prepare("SELECT name, type, [notnull] AS required, dflt_value AS fallback FROM pragma_table_info('password_resets') WHERE name <> 'id'").get() },
+    { name: "user_id", type: "INTEGER", required: 1, fallback: null },
+  );
+  fresh.exec("INSERT INTO users (id, email, name, password_hash, referral_code) VALUES (1, 'cliente@example.com', 'Cliente', 'hash', 'REFAAAAA1')");
+  fresh.exec("INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (1, 'abc', datetime('now', '+30 minutes'))");
+  fresh.exec("DELETE FROM users WHERE id = 1");
+  assert.equal(fresh.prepare("SELECT COUNT(*) AS total FROM password_resets").get().total, 0);
+  assert.ok(fresh.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_password_resets_user'").get());
+  assert.throws(() => fresh.exec("INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (2, 'novo', datetime('now'))"), /FOREIGN KEY constraint failed/);
+  assert.equal(fresh.prepare("SELECT COUNT(*) AS total FROM password_resets").get().total, 0);
+});

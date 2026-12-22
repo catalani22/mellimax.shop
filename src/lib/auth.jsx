@@ -3,7 +3,7 @@ import { getReferral } from "./referral";
 
 const AuthContext = createContext(null);
 const HINT = "mm_ui=1";
-const SIGN_IN = new Set(["/api/auth/login", "/api/auth/register"]);
+const SIGN_IN = new Set(["/api/auth/login", "/api/auth/register", "/api/auth/forgot-password", "/api/auth/reset-password"]);
 
 export async function api(path, options, onExpired) {
   let response;
@@ -75,6 +75,23 @@ export function AuthProvider({ children }) {
     setState({ status: "anonymous", user: null });
   }, [expire]);
 
+  const requestPasswordReset = useCallback((payload) => api("/api/auth/forgot-password", { method: "POST", body: JSON.stringify(payload) }), []);
+
+  const resetPassword = useCallback(async (payload) => {
+    const data = await api("/api/auth/reset-password", { method: "POST", body: JSON.stringify(payload) });
+    accept(data);
+    return data.user;
+  }, [accept]);
+
+  const changePassword = useCallback(
+    async (payload) => {
+      const data = await api("/api/auth/password", { method: "PUT", body: JSON.stringify(payload) }, expire);
+      accept(data);
+      return data.user;
+    },
+    [accept, expire],
+  );
+
   const saveProfile = useCallback(
     async (payload) => (await api("/api/auth/profile", { method: "PUT", body: JSON.stringify(payload) }, expire)).user,
     [expire],
@@ -83,8 +100,8 @@ export function AuthProvider({ children }) {
   const updateUser = useCallback((user) => setState((current) => ({ ...current, user })), []);
 
   const value = useMemo(
-    () => ({ status: state.status, user: state.user, login, register, logout, saveProfile, updateUser }),
-    [state, login, register, logout, saveProfile, updateUser],
+    () => ({ status: state.status, user: state.user, login, register, logout, saveProfile, updateUser, requestPasswordReset, resetPassword, changePassword }),
+    [state, login, register, logout, saveProfile, updateUser, requestPasswordReset, resetPassword, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

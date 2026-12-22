@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { formatCpf, isValidCpf } from "../lib/documents";
@@ -24,13 +24,17 @@ export function Field({ label, hint, className = "", error = "", children }) {
 }
 
 export default function AuthForm({ onDone }) {
-  const { login, register } = useAuth();
+  const { login, register, requestPasswordReset } = useAuth();
   const [params] = useSearchParams();
   const [mode, setMode] = useState("login");
   const [google, setGoogle] = useState(false);
   const [cpf, setCpf] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [sent, setSent] = useState("");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const emailRef = useRef(null);
   const googleError = GOOGLE_ERRORS[params.get("erro")?.replace(/^google_/, "")];
   const ref = getReferral();
 
@@ -71,6 +75,77 @@ export default function AuthForm({ onDone }) {
       setBusy(false);
     }
   };
+
+  const submitForgot = async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setError("");
+    setBusy(true);
+    try {
+      setSent((await requestPasswordReset({ email: String(form.get("email") ?? "") })).message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openForgot = () => {
+    setForgotEmail(emailRef.current?.value ?? "");
+    setSent("");
+    setError("");
+    setForgot(true);
+  };
+
+  if (forgot) {
+    return (
+      <form key="forgot" onSubmit={submitForgot} noValidate className="mt-4 space-y-4">
+        <h2 id="forgot-title" className="text-lg font-bold text-azul-marinho">
+          Redefinir senha
+        </h2>
+        <p className="text-sm leading-relaxed text-azul-logo">Informe o e-mail da sua conta e enviaremos um link para criar uma nova senha.</p>
+        <Field label="E-mail">
+          <input
+            ref={emailRef}
+            id="forgot-email"
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            maxLength={254}
+            defaultValue={forgotEmail}
+            className={INPUT}
+            required
+          />
+        </Field>
+        {error && (
+          <p role="alert" className={ERROR}>
+            {error}
+          </p>
+        )}
+        {sent && (
+          <p role="status" id="forgot-status" className="rounded-lg bg-green-50 p-3 text-sm font-semibold leading-relaxed text-green-800 ring-1 ring-green-600/20">
+            {sent}
+          </p>
+        )}
+        <button type="submit" id="forgot-submit" disabled={busy} className={`${PRIMARY} w-full`}>
+          {busy ? "Enviando…" : "Enviar link"}
+        </button>
+        <button
+          type="button"
+          id="forgot-back"
+          onClick={() => {
+            setForgot(false);
+            setSent("");
+            setError("");
+          }}
+          className="w-full py-1 text-center text-sm font-semibold text-azul-vibrante hover:underline"
+        >
+          Voltar para o login
+        </button>
+      </form>
+    );
+  }
 
   return (
     <>
@@ -122,7 +197,7 @@ export default function AuthForm({ onDone }) {
           </Field>
         )}
         <Field label="E-mail">
-          <input name="email" type="email" inputMode="email" autoComplete="email" maxLength={254} className={INPUT} required />
+          <input ref={mode === "login" ? emailRef : null} name="email" type="email" inputMode="email" autoComplete="email" maxLength={254} className={INPUT} required />
         </Field>
         {mode === "register" && (
           <Field label="CPF" hint="Identifica seus cupons Genius e seus pedidos.">
@@ -150,10 +225,14 @@ export default function AuthForm({ onDone }) {
             maxLength={128}
           />
         </Field>
-        {mode === "register" && (
+        {mode === "register" ? (
           <Field label="Confirmar senha">
             <input name="confirm" type="password" autoComplete="new-password" className={INPUT} required minLength={8} maxLength={128} />
           </Field>
+        ) : (
+          <button type="button" id="forgot-link" onClick={openForgot} className="-mt-2 block text-left text-sm font-semibold text-azul-vibrante hover:underline">
+            Esqueci minha senha
+          </button>
         )}
         {error && (
           <p role="alert" className={ERROR}>

@@ -9,7 +9,7 @@ const REGISTER_WINDOW_MINUTES = 60;
 const REGISTER_MAX_PER_WINDOW = 10;
 const REFERRAL_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-export const USER_COLUMNS = "id, name, email, cpf, birth_date, phone, address_json, referral_code, genius_level, token_version";
+export const USER_COLUMNS = "id, name, email, cpf, birth_date, phone, address_json, referral_code, genius_level, token_version, password_hash <> '' AS has_password";
 const encode = (value) => new TextEncoder().encode(value);
 const keyRing = new Map();
 
@@ -154,6 +154,7 @@ export const publicUser = (row) => ({
   address: JSON.parse(row.address_json || "{}"),
   referral_code: row.referral_code,
   genius_level: row.genius_level,
+  hasPassword: Boolean(row.has_password),
 });
 
 export const loadUser = (db, id) => db.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`).bind(id).first();
@@ -275,6 +276,11 @@ export async function limitKey(secret, request, scope, subject = "") {
   const { rate } = await getKeys(secret);
   const ip = request.headers.get("CF-Connecting-IP")?.trim() || "local";
   return `${scope}:${b64url(await hmac(rate, `${ip}|${subject}`))}`;
+}
+
+export async function subjectKey(secret, scope, subject = "") {
+  const { rate } = await getKeys(secret);
+  return `${scope}:${b64url(await hmac(rate, `${scope}|${subject}`))}`;
 }
 
 export async function isThrottled(db, key, windowMinutes, limit) {

@@ -59,7 +59,7 @@ export const handle =
   async (context) => {
     try {
       assertSameOrigin(context.request);
-      return await fn(context.env?.DB ? context : { ...context, env: { ...context.env, DB: NO_DATABASE } });
+      return await fn(context.env?.DB ? context : Object.assign(Object.create(Object.getPrototypeOf(context)), context, { env: { ...context.env, DB: NO_DATABASE } }));
     } catch (error) {
       if (error instanceof ApiError) return json(error.details ? { error: error.message, ...error.details } : { error: error.message }, error.status, error.headers);
       console.error(error?.stack || error);

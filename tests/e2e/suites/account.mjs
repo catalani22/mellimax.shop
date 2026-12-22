@@ -139,6 +139,43 @@ export default async function run({ newPage, check, shots }) {
   await page.waitFor("document.body.textContent.includes('Olá, Maria')", { label: "login" });
   check("login: entra na conta com a senha certa", true);
 
+  await page.waitFor("document.body.textContent.includes('Olá, Maria') && !!document.querySelector('#password-submit')", { label: "área de segurança" });
+  const security = await page.evaluate(`(() => ({
+    title: document.querySelector('#security-title')?.textContent.trim(),
+    hasPassword: typeof document.querySelector('#current-password') === 'object',
+    autoComplete: [...document.querySelectorAll('#current-password, #new-password, #confirm-password')].map((input) => input.getAttribute('autocomplete')).join(',')
+  }))()`);
+  check("segurança: área de senha na conta logada", security.title === "Segurança" && security.hasPassword && security.autoComplete === "current-password,new-password,new-password", JSON.stringify(security));
+  await page.type("#current-password", "senha-errada-atual");
+  await page.type("#new-password", "nova-senha-456");
+  await page.type("#confirm-password", "nova-senha-456");
+  await page.click("#password-submit");
+  await page.waitFor(hasAlert("Senha atual incorreta"), { label: "aviso de senha atual errada" });
+  check("trocar senha: senha atual errada é recusada", true);
+  await page.setValue("#current-password", "senha-forte-123");
+  await page.setValue("#confirm-password", "nova-senha-999");
+  await page.click("#password-submit");
+  await page.waitFor(hasAlert("As senhas não conferem"), { label: "aviso de confirmação diferente" });
+  check("trocar senha: confirmação diferente é barrada", true);
+  const beforeChange = (await page.send("Network.getCookies", { urls: [page.base] })).cookies.find((cookie) => cookie.name === "mm_session")?.value;
+  await page.setValue("#confirm-password", "nova-senha-456");
+  await page.click("#password-submit");
+  await page.waitFor("document.body.textContent.includes('Senha alterada.')", { label: "toast de senha alterada" });
+  const afterChange = (await page.send("Network.getCookies", { urls: [page.base] })).cookies.find((cookie) => cookie.name === "mm_session")?.value;
+  check("trocar senha: salva, mantém o cliente logado com sessão nova e limpa o formulário", (await page.evaluate("fetch('/api/auth/me').then((r) => r.status)")) === 200 && Boolean(afterChange) && afterChange !== beforeChange && (await page.value("#current-password")) === "", "");
+  check("trocar senha: conta continua com senha ativa", (await page.evaluate("fetch('/api/auth/me').then((r) => r.json()).then((d) => d.user.hasPassword)")) === true);
+  await page.click("#account-logout");
+  await page.waitFor("!!document.querySelector('#tab-login')", { label: "login após trocar a senha" });
+  await page.type('input[name="email"]', "maria@example.com");
+  await page.type('input[name="password"]', "senha-forte-123");
+  await page.click('button[type="submit"]');
+  await page.waitFor(hasAlert("E-mail ou senha incorretos"), { label: "senha antiga recusada" });
+  check("trocar senha: a senha antiga deixa de funcionar", true);
+  await page.setValue('input[name="password"]', "nova-senha-456");
+  await page.click('button[type="submit"]');
+  await page.waitFor("document.body.textContent.includes('Olá, Maria')", { label: "login com a senha nova" });
+  check("trocar senha: login com a senha nova funciona", true);
+
   const other = await newPage({});
   await other.goto("/minha-conta");
   await other.waitFor("!!document.querySelector('form')", { label: "segundo contexto" });
@@ -191,4 +228,49 @@ export default async function run({ newPage, check, shots }) {
   const overflow = await mobile.evaluate(`document.documentElement.scrollWidth - window.innerWidth`);
   check("mobile: /minha-conta sem rolagem horizontal", overflow <= 0, overflow);
   await shots(mobile, "6-login-mobile");
+
+  await page.click("#account-logout");
+  await page.waitFor("!!document.querySelector('#tab-login')", { label: "painel de login" });
+
+  await page.type('input[name="email"]', "maria@example.com");
+  await page.click("#forgot-link");
+  await page.waitFor("!!document.querySelector('#forgot-submit')", { label: "formulário esqueci minha senha" });
+  const forgot = await page.evaluate(`(() => ({
+    title: document.querySelector('#forgot-title')?.textContent.trim(),
+    tabs: [...document.querySelectorAll('[role="tab"]')].length,
+    email: document.querySelector('#forgot-email')?.value
+  }))()`);
+  check("esqueci minha senha: abre o formulário com o e-mail já digitado", forgot.title === "Redefinir senha" && forgot.tabs === 0 && forgot.email === "maria@example.com", JSON.stringify(forgot));
+  await page.click("#forgot-submit");
+  await page.waitFor("!!document.querySelector('#forgot-status')", { label: "confirmação do envio", timeout: 20000 });
+  const forgotStatus = await page.text("#forgot-status");
+  const forgotApi = await page.evaluate(
+    post("/api/auth/forgot-password", { email: "naoexiste@example.com" }, "(r) => r.json().then((d) => d.message)"),
+  );
+  check("esqueci minha senha: mostra a confirmação sem revelar se a conta existe", /Se existir uma conta com este e-mail/.test(forgotStatus) && forgotStatus === forgotApi, forgotStatus);
+  await page.click("#forgot-back");
+  await page.waitFor("!!document.querySelector('#tab-login')", { label: "volta para o login" });
+  check("esqueci minha senha: volta para o login", (await page.evaluate("document.querySelectorAll('form').length")) === 1);
+
+  await page.goto("/redefinir-senha");
+  await page.waitFor(hasAlert("Link inválido ou expirado"), { label: "link ausente" });
+  const noToken = await page.evaluate(`(() => ({ form: !!document.querySelector('#reset-submit'), robots: document.querySelector('meta[name="robots"]')?.content, link: document.querySelector('main a[href="/minha-conta"]')?.textContent.trim() }))()`);
+  check("redefinir senha: sem link mostra o aviso e o caminho para pedir outro", noToken.form === false && noToken.robots === "noindex" && noToken.link === "Pedir um novo link", JSON.stringify(noToken));
+  await page.goto(`/redefinir-senha?token=${"A".repeat(43)}`);
+  await page.waitFor("!!document.querySelector('#reset-submit')", { label: "formulário de nova senha" });
+  await page.type("#reset-password", "curta");
+  await page.type("#reset-confirm", "curta");
+  await page.click("#reset-submit");
+  await page.waitFor(hasAlert("pelo menos 8 caracteres"), { label: "aviso de senha curta" });
+  check("redefinir senha: senha curta é barrada no navegador", true);
+  await page.setValue("#reset-password", "nova-senha-456");
+  await page.setValue("#reset-confirm", "outra-coisa-999");
+  await page.click("#reset-submit");
+  await page.waitFor(hasAlert("As senhas não conferem"), { label: "aviso de senhas diferentes" });
+  check("redefinir senha: confirmação diferente é barrada", true);
+  await page.setValue("#reset-confirm", "nova-senha-456");
+  await page.click("#reset-submit");
+  await page.waitFor(hasAlert("Link inválido ou expirado"), { label: "aviso de link inválido", timeout: 20000 });
+  check("redefinir senha: link inválido é recusado pelo servidor e o cliente continua deslogado", (await page.evaluate("fetch('/api/auth/me').then((r) => r.status)")) === 401);
+  await shots(page, "6-redefinir-senha-desktop");
 }

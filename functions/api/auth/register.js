@@ -15,8 +15,11 @@ import {
 } from "../_lib/auth.js";
 import { attachReferrer } from "../_lib/genius.js";
 import { authed, handle, readJson, textField } from "../_lib/http.js";
+import { dispatchMail, welcomeEmail } from "../_lib/mail.js";
+import { requestOrigin } from "../_lib/payments.js";
 
-export const onRequestPost = handle(async ({ request, env }) => {
+export const onRequestPost = handle(async (context) => {
+  const { request, env } = context;
   const secret = requireSecret(env);
   const body = await readJson(request);
   const name = textField(body.name, { min: 2, max: 120, label: "Informe seu nome completo." });
@@ -50,5 +53,7 @@ export const onRequestPost = handle(async ({ request, env }) => {
   if (body.ref) await attachReferrer(env.DB, userId, body.ref);
   await env.DB.batch([recordAttempt(env.DB, key), pruneAttempts(env.DB)]);
 
-  return authed(request, secret, await loadUser(env.DB, userId), 201);
+  const user = await loadUser(env.DB, userId);
+  await dispatchMail(context, env, welcomeEmail({ to: user.email, name: user.name, origin: requestOrigin(request) }));
+  return authed(request, secret, user, 201);
 });
