@@ -11,6 +11,7 @@ export const SITE_HOST = "mellimax.shop";
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const INSTALLMENTS = 12;
 const MAX_RELATED = 24;
+const EMAIL_OPT_OUT = ["<!--data-->", "<!--/data-->"];
 
 const STYLE =
   '#ssr-content{box-sizing:border-box;max-width:960px;margin:0 auto;padding:16px;background:#fff;color:#282F6F;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6}' +
@@ -261,7 +262,7 @@ export function headOps(page) {
     page.robots && `<meta name="robots" data-ssr="1" content="${escapeHtml(page.robots)}">`,
   ].filter(Boolean).join("");
   if (append) ops.push({ selector: "head", append });
-  if (page.body) ops.push({ selector: "#root", html: page.body });
+  if (page.body) ops.push({ selector: "#root", html: `${EMAIL_OPT_OUT[0]}${page.body}${EMAIL_OPT_OUT[1]}` });
   return ops;
 }
 

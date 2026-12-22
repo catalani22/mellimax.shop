@@ -169,6 +169,8 @@ export default async function ({ base, check, newPage }) {
         legal.jsonLd.length === 1 &&
         legal.jsonLd[0]["@graph"].map((node) => node["@type"]).join() === `${type},Organization` &&
         legal.jsonLd[0]["@graph"][0].url === `${STORE}${urlPath}` &&
+        legal.root.startsWith("<!--data-->") &&
+        legal.root.endsWith("<!--/data-->") &&
         legal.root.includes(`<h1 id="ssr-title">${heading}</h1>`) &&
         legal.root.includes(`<h2>${lastSection}</h2>`) &&
         legal.root.includes("NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA") &&
