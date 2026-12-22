@@ -11,7 +11,7 @@ export const SITE_HOST = "mellimax.shop";
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const INSTALLMENTS = 12;
 const MAX_RELATED = 24;
-const EMAIL_OPT_OUT = ["<!--data-->", "<!--/data-->"];
+const EMAIL_OPT_OUT = ["<!--email_off-->", "<!--/email_off-->"];
 
 const STYLE =
   '#ssr-content{box-sizing:border-box;max-width:960px;margin:0 auto;padding:16px;background:#fff;color:#282F6F;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6}' +

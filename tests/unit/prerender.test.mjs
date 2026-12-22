@@ -271,7 +271,7 @@ test("headOps: reescreve title e metas existentes, preserva o padrão para o cli
   assert.ok(head.includes(`<meta name="twitter:title" data-ssr="1" content="${content.title}">`));
   assert.ok(head.includes(`<script type="application/ld+json" data-ssr="1">${jsonScript(content.jsonLd)}</script>`));
   assert.doesNotMatch(head, /name="robots"/);
-  assert.equal(bySelector["#root"].html, `<!--data-->${content.body}<!--/data-->`);
+  assert.equal(bySelector["#root"].html, `<!--email_off-->${content.body}<!--/email_off-->`);
 
   const missing = headOps(notFoundContent("product"));
   assert.deepEqual(missing.map((op) => op.selector), ["title", 'meta[property="og:title"]', "head", "#root"]);
