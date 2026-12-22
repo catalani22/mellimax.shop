@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { onlyDigits } from "../../src/lib/documents.js";
 import { COMPANY, companyLines, fiscalAddressParts, formatCnpj, formatWhatsapp, socialLinks, supportContacts, whatsappLink } from "../../src/lib/company.js";
-import { organizationJsonLd, organizationNode, postalAddress, productJsonLd, RETURN_POLICY } from "../../src/lib/structuredData.js";
+import { articleJsonLd, organizationJsonLd, organizationNode, postalAddress, productJsonLd, RETURN_POLICY } from "../../src/lib/structuredData.js";
 import { STORE } from "../../src/lib/store.js";
 import { loadJsx } from "../helpers/jsx.mjs";
 
@@ -163,9 +163,12 @@ test("structuredData.js: Produto e Artigo citam a empresa pela razão social sem
   const product = productJsonLd(catalog[0], null, "Descrição do produto", `${STORE.url}/produto/${catalog[0].slug}`);
   assert.deepEqual(product.offers.seller, { "@type": "Organization", name: "MeLLi Max Shop", legalName: LEGAL });
   assert.equal(/review|aggregateRating/i.test(JSON.stringify(product)), false);
-  const blog = read("src/pages/BlogPost.jsx");
-  assert.match(blog, /author: organizationNode\(/);
-  assert.match(blog, /publisher: organizationNode\(/);
+  const post = JSON.parse(read("public/data/posts.json"))[0];
+  const article = articleJsonLd(post, `${STORE.url}/blog/${post.slug}`);
+  assert.deepEqual(article.author, { "@type": "Organization", name: "MeLLi Max Shop", legalName: LEGAL, url: STORE.url });
+  assert.deepEqual(article.publisher, { "@type": "Organization", name: "MeLLi Max Shop", legalName: LEGAL, logo: { "@type": "ImageObject", url: `${STORE.url}/brand/logo-512.webp` } });
+  assert.equal(/review|aggregateRating/i.test(JSON.stringify(article)), false);
+  assert.match(read("src/pages/BlogPost.jsx"), /articleJsonLd\(post, url\)/);
   assert.match(read("src/pages/Home.jsx"), /<JsonLd data=\{organizationJsonLd\(\)\} \/>/);
 });
 

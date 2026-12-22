@@ -6,6 +6,7 @@ import { STORE } from "./store.js";
 
 export const RETURN_DAYS = 7;
 export const HANDLING_DAYS = [0, 1];
+export const WARRANTY_DAYS = 30;
 
 const days = (minValue, maxValue) => ({ "@type": "QuantitativeValue", minValue, maxValue, unitCode: "DAY" });
 
@@ -90,5 +91,22 @@ export function productJsonLd(product, details, description, url) {
       },
       hasMerchantReturnPolicy: { ...RETURN_POLICY },
     },
+  };
+}
+
+export function articleJsonLd(post, url) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: post.title,
+    description: post.subtitle,
+    image: [post.image],
+    datePublished: post.date,
+    dateModified: post.updated ?? post.date,
+    articleSection: post.category,
+    inLanguage: "pt-BR",
+    author: organizationNode({ url: STORE.url }),
+    publisher: organizationNode({ logo: { "@type": "ImageObject", url: `${STORE.url}/brand/logo-512.webp` } }),
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
   };
 }

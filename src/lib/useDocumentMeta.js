@@ -8,6 +8,11 @@ export function useDocumentMeta(title, description, extra) {
   const robots = extra?.robots;
 
   useEffect(() => {
+    document.head.querySelectorAll("[data-ssr]").forEach((el) => el.remove());
+    document.head.querySelectorAll("meta[data-ssr-default]").forEach((el) => {
+      el.setAttribute("content", el.getAttribute("data-ssr-default"));
+      el.removeAttribute("data-ssr-default");
+    });
     const meta = document.querySelector('meta[name="description"]');
     const previous = meta?.getAttribute("content") ?? null;
     document.title = title ? `${title} | ${STORE.name}` : STORE.name;

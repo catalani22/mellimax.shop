@@ -6,4 +6,69 @@ Disallow: /checkout
 Disallow: /pedido/
 Allow: /
 
+# Assistentes de IA: mesmo acesso dos demais rastreadores
+User-agent: OAI-SearchBot
+Disallow: /painel-mx
+Disallow: /api/
+Disallow: /minha-conta
+Disallow: /checkout
+Disallow: /pedido/
+Allow: /
+
+User-agent: ChatGPT-User
+Disallow: /painel-mx
+Disallow: /api/
+Disallow: /minha-conta
+Disallow: /checkout
+Disallow: /pedido/
+Allow: /
+
+User-agent: GPTBot
+Disallow: /painel-mx
+Disallow: /api/
+Disallow: /minha-conta
+Disallow: /checkout
+Disallow: /pedido/
+Allow: /
+
+User-agent: ClaudeBot
+Disallow: /painel-mx
+Disallow: /api/
+Disallow: /minha-conta
+Disallow: /checkout
+Disallow: /pedido/
+Allow: /
+
+User-agent: Claude-SearchBot
+Disallow: /painel-mx
+Disallow: /api/
+Disallow: /minha-conta
+Disallow: /checkout
+Disallow: /pedido/
+Allow: /
+
+User-agent: PerplexityBot
+Disallow: /painel-mx
+Disallow: /api/
+Disallow: /minha-conta
+Disallow: /checkout
+Disallow: /pedido/
+Allow: /
+
+User-agent: Google-Extended
+Disallow: /painel-mx
+Disallow: /api/
+Disallow: /minha-conta
+Disallow: /checkout
+Disallow: /pedido/
+Allow: /
+
+User-agent: Applebot-Extended
+Disallow: /painel-mx
+Disallow: /api/
+Disallow: /minha-conta
+Disallow: /checkout
+Disallow: /pedido/
+Allow: /
+
 Sitemap: https://mellimax.shop/sitemap.xml

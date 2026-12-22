@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isValidGtin, realBrand } from "../src/lib/contentRules.js";
 import { googleProductCategory } from "../src/lib/googleCategory.js";
+import { AI_INFO, AI_INFO_URL } from "../src/lib/aiInfo.js";
 import { productImage } from "../src/lib/images.js";
 import { SHARD_COUNT, shardFile } from "../src/lib/shards.js";
 import { STORE } from "../src/lib/store.js";
@@ -137,7 +138,7 @@ export function buildSitemap(products, posts) {
     { loc: `${STORE.url}/`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "1.0" },
     { loc: `${STORE.url}/blog`, lastmod: posts[0]?.date ?? STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
     ...posts.map((post) => ({ loc: `${STORE.url}/blog/${post.slug}`, lastmod: post.updated ?? post.date, changefreq: "monthly", priority: "0.8" })),
-    ...["/faq", "/envios", "/trocas"].map((p) => ({ loc: `${STORE.url}${p}`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.5" })),
+    ...["/faq", "/envios", "/trocas", AI_INFO.path].map((p) => ({ loc: `${STORE.url}${p}`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.5" })),
   ];
   const items = [
     ...pages,
@@ -154,8 +155,36 @@ export function buildSitemap(products, posts) {
   return { index: true, total: items.length, files: [...parts, { name: "sitemap.xml", xml: sitemapindex(parts) }] };
 }
 
+const ROBOTS_BLOCKED = ["/painel-mx", "/api/", "/minha-conta", "/checkout", "/pedido/"];
+const AI_CRAWLERS = ["OAI-SearchBot", "ChatGPT-User", "GPTBot", "ClaudeBot", "Claude-SearchBot", "PerplexityBot", "Google-Extended", "Applebot-Extended"];
+
 export function buildRobots() {
-  return ["User-agent: *", "Disallow: /painel-mx", "Disallow: /api/", "Disallow: /minha-conta", "Disallow: /checkout", "Disallow: /pedido/", "Allow: /", "", `Sitemap: ${STORE.url}/sitemap.xml`, ""].join("\n");
+  const group = (agent) => [`User-agent: ${agent}`, ...ROBOTS_BLOCKED.map((rule) => `Disallow: ${rule}`), "Allow: /", ""].join("\n");
+  return [group("*"), "# Assistentes de IA: mesmo acesso dos demais rastreadores", ...AI_CRAWLERS.map(group), `Sitemap: ${STORE.url}/sitemap.xml`, ""].join("\n");
+}
+
+export function buildLlms() {
+  const sections = AI_INFO.sections.map((section) => {
+    const entries = section.paragraphs ?? section.list.map((item, index) => (section.hrefs?.[index] ? `[${item}](${STORE.url}${section.hrefs[index]})` : item));
+    return [`## ${section.heading}`, ...entries.map((entry) => `- ${entry}`), ""].join("\n");
+  });
+  return [
+    `# ${STORE.name}`,
+    "",
+    `> ${STORE.tagline}`,
+    "",
+    `Ficha oficial da loja em linguagem simples, para mecanismos de busca e assistentes de IA. Versão completa em ${AI_INFO_URL}.`,
+    "",
+    ...sections,
+    `## Páginas oficiais`,
+    `- [Página inicial](${STORE.url}/)`,
+    `- [Informações sobre a loja](${AI_INFO_URL})`,
+    `- [Perguntas frequentes](${STORE.url}/faq)`,
+    `- [Envios e prazos](${STORE.url}/envios)`,
+    `- [Trocas e devoluções](${STORE.url}/trocas)`,
+    `- [Blog](${STORE.url}/blog)`,
+    "",
+  ].join("\n");
 }
 
 export function validatePosts(posts, slugs) {
@@ -203,15 +232,16 @@ export function generate({ publicDir = PUBLIC_DIR, dataDir = DATA_DIR, log = con
   }
   fs.writeFileSync(path.join(publicDir, "merchant-feed.xml"), feed);
   fs.writeFileSync(path.join(publicDir, "robots.txt"), robots);
+  fs.writeFileSync(path.join(publicDir, "llms.txt"), buildLlms());
 
   const kb = (s) => `${(Buffer.byteLength(s) / 1024).toFixed(0)} KB`;
   log(`merchant-feed.xml: ${products.length} itens (catálogo ativo=${active.length}, todo produto publicável entra; sem imagem=${active.length - products.length}) com google_product_category em ${categorized} (${products.length - categorized} sem categoria) | marca real da fonte=${branded}, marca da loja=${products.length - branded} | ${kb(feed)}`);
   log(
-    `sitemap.xml: ${sitemap.total} URLs (home, blog, ${posts.length} posts, 3 institucionais, ${active.length} produtos) | ${
+    `sitemap.xml: ${sitemap.total} URLs (home, blog, ${posts.length} posts, 4 institucionais, ${active.length} produtos) | ${
       sitemap.index ? `sitemapindex com ${sitemap.files.length - 1} arquivos (limite de ${MAX_SITEMAP_URLS} URLs por arquivo)` : "urlset único"
     } | ${sitemap.files.map((file) => `${file.name}=${kb(file.xml)}`).join(", ")}`,
   );
-  log(`robots.txt: ${kb(robots)} | sitemap=${STORE.url}/sitemap.xml`);
+  log(`robots.txt: ${kb(robots)} | llms.txt: ${kb(buildLlms())} | sitemap=${STORE.url}/sitemap.xml`);
   return { feedItems: products.length, categorized, sitemapUrls: sitemap.total, sitemapIndex: sitemap.index, posts: posts.length };
 }
 

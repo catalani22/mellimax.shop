@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { GOOGLE_CATEGORY_IDS, GOOGLE_TAXONOMY, googleProductCategory } from "../../src/lib/googleCategory.js";
-import { buildFeed, buildSitemap, validatePosts, MAX_SITEMAP_URLS, SHIPPING_SERVICES, feedFields } from "../../scripts/generate_seo.mjs";
+import { buildFeed, buildLlms, buildRobots, buildSitemap, validatePosts, MAX_SITEMAP_URLS, SHIPPING_SERVICES, feedFields } from "../../scripts/generate_seo.mjs";
+import { AI_INFO } from "../../src/lib/aiInfo.js";
 import { STORE } from "../../src/lib/store.js";
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
@@ -97,10 +98,11 @@ test("buildSitemap: até 50.000 URLs fica um urlset único com home, blog, posts
   const posts = [{ slug: "post-1", date: "2026-12-02" }, { slug: "post-2", date: "2026-12-01", updated: "2026-12-05" }];
   const result = buildSitemap(products, posts);
   assert.equal(result.index, false);
-  assert.equal(result.total, 47);
+  assert.equal(result.total, 48);
   assert.deepEqual(result.files.map((file) => file.name), ["sitemap.xml"]);
   assert.match(result.files[0].xml, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
-  assert.equal((result.files[0].xml.match(/<url>/g) ?? []).length, 47);
+  assert.equal((result.files[0].xml.match(/<url>/g) ?? []).length, 48);
+  assert.match(result.files[0].xml, /<loc>https:\/\/mellimax\.shop\/ai-info<\/loc>/);
   assert.match(result.files[0].xml, /<loc>https:\/\/mellimax\.shop\/produto\/produto-39<\/loc>/);
   assert.match(result.files[0].xml, /<loc>https:\/\/mellimax\.shop\/blog\/post-2<\/loc>\n    <lastmod>2026-12-05<\/lastmod>/);
   assert.doesNotMatch(result.files[0].xml, /painel-mx/);
@@ -111,12 +113,12 @@ test("buildSitemap: acima de 50.000 URLs vira sitemapindex com arquivos de até 
   const posts = [{ slug: "post-1", date: "2026-12-02" }];
   const result = buildSitemap(products, posts);
   assert.equal(result.index, true);
-  assert.equal(result.total, 2 * MAX_SITEMAP_URLS + 13);
+  assert.equal(result.total, 2 * MAX_SITEMAP_URLS + 14);
   assert.deepEqual(result.files.map((file) => file.name), ["sitemap-1.xml", "sitemap-2.xml", "sitemap-3.xml", "sitemap.xml"]);
   const parts = result.files.slice(0, 3);
   assert.deepEqual(
     parts.map((part) => (part.xml.match(/<url>/g) ?? []).length),
-    [MAX_SITEMAP_URLS, MAX_SITEMAP_URLS, 13],
+    [MAX_SITEMAP_URLS, MAX_SITEMAP_URLS, 14],
   );
   for (const part of parts) assert.match(part.xml, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset /);
   const index = result.files[3].xml;
@@ -155,4 +157,30 @@ test("sitemap e posts publicados: urlset único hoje, com cada post do blog e se
   for (const post of posts) assert.ok(xml.includes(`<loc>${STORE.url}/blog/${post.slug}</loc>`), post.slug);
   assert.doesNotMatch(xml, /painel-mx/);
   assert.equal(fs.existsSync(new URL("../../public/sitemap-1.xml", import.meta.url)), false);
+});
+
+test("buildRobots: rastreadores de IA liberados com as mesmas regras do resto do site, /painel-mx e /api/ fechados", () => {
+  const robots = buildRobots();
+  const groups = robots.split(/(?=^User-agent: )/m).map((block) => block.split("\n\n")[0]);
+  const agents = groups.map((block) => block.split("\n")[0].replace("User-agent: ", ""));
+  assert.equal(agents[0], "*");
+  assert.deepEqual(agents.slice(1), ["OAI-SearchBot", "ChatGPT-User", "GPTBot", "ClaudeBot", "Claude-SearchBot", "PerplexityBot", "Google-Extended", "Applebot-Extended"]);
+  for (const block of groups) {
+    assert.deepEqual(block.split("\n").slice(1), ["Disallow: /painel-mx", "Disallow: /api/", "Disallow: /minha-conta", "Disallow: /checkout", "Disallow: /pedido/", "Allow: /"]);
+  }
+  assert.ok(robots.endsWith("Sitemap: https://mellimax.shop/sitemap.xml\n"));
+  assert.equal(read("public/robots.txt"), robots);
+  assert.equal(read("public/llms.txt"), buildLlms());
+});
+
+test("buildLlms: ficha da loja em texto puro com departamentos, políticas, contato e links canônicos", () => {
+  const llms = buildLlms();
+  assert.ok(llms.startsWith("# MeLLi Max Shop\n\n> Importação direta e estoque no Brasil com frete grátis.\n"));
+  assert.ok(llms.includes("https://mellimax.shop/ai-info"));
+  for (const section of AI_INFO.sections) assert.ok(llms.includes(`\n## ${section.heading}\n`), section.heading);
+  for (const path of ["/", "/faq", "/envios", "/trocas", "/blog"]) assert.ok(llms.includes(`](https://mellimax.shop${path})`), path);
+  assert.match(llms, /frete grátis/i);
+  assert.match(llms, /7 dias após o recebimento para desistir da compra/);
+  assert.match(llms, /suporte@mellimax\.shop/);
+  assert.doesNotMatch(llms, /NETUNO|CNPJ|painel-mx|mercado|peritocatalani/i);
 });

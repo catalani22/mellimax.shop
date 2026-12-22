@@ -6,7 +6,7 @@ import ProductImage from "../components/ProductImage";
 import Toast from "../components/Toast";
 import { copyText } from "../lib/clipboard";
 import { formatDate } from "../lib/format";
-import { organizationNode } from "../lib/structuredData";
+import { articleJsonLd } from "../lib/structuredData";
 import { STORE } from "../lib/store";
 import { useCatalog } from "../lib/useCatalog";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
@@ -119,28 +119,9 @@ export default function BlogPost() {
 
   const url = post ? `${STORE.url}/blog/${post.slug}` : undefined;
   const shareUrl = `${window.location.origin}/blog/${post?.slug ?? ""}`;
-  useDocumentMeta(post?.title, post?.subtitle?.slice(0, 160), { url, image: post?.image, type: "article" });
+  useDocumentMeta(post?.title, post?.subtitle?.slice(0, 160), { url, image: post?.image, type: "article", robots: status === "ready" && !post ? "noindex, follow" : undefined });
 
-  const jsonLd = useMemo(
-    () =>
-      post
-        ? {
-            "@context": "https://schema.org",
-            "@type": "Article",
-            headline: post.title,
-            description: post.subtitle,
-            image: [post.image],
-            datePublished: post.date,
-            dateModified: post.updated ?? post.date,
-            articleSection: post.category,
-            inLanguage: "pt-BR",
-            author: organizationNode({ url: STORE.url }),
-            publisher: organizationNode({ logo: { "@type": "ImageObject", url: `${STORE.url}/brand/logo-512.webp` } }),
-            mainEntityOfPage: { "@type": "WebPage", "@id": url },
-          }
-        : null,
-    [post, url],
-  );
+  const jsonLd = useMemo(() => (post ? articleJsonLd(post, url) : null), [post, url]);
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 sm:py-12">

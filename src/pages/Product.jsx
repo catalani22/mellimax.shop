@@ -13,7 +13,7 @@ import { originFor } from "../lib/origin";
 import { trackReferralClick } from "../lib/referral";
 import { STORE } from "../lib/store";
 import { useCatalog } from "../lib/useCatalog";
-import { productJsonLd } from "../lib/structuredData";
+import { productJsonLd, WARRANTY_DAYS } from "../lib/structuredData";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { useProductDetails } from "../lib/useProductDetails";
 import { useCart } from "../lib/useCart";
@@ -27,7 +27,6 @@ const preloadShare = () => {
   import("../components/ShareDialog");
 };
 const INSTALLMENTS = 12;
-const WARRANTY_DAYS = 30;
 const TRUST = [
   { to: "/envios", label: "Frete grátis para todo o Brasil" },
   { to: "/trocas", label: `Garantia de ${WARRANTY_DAYS} dias` },
@@ -292,6 +291,7 @@ export default function Product() {
     url: product ? `${STORE.url}/produto/${product.slug}` : undefined,
     image: product?.images[0],
     type: "website",
+    robots: status === "ready" && !product ? "noindex, follow" : undefined,
   });
 
   if (status === "loading") return <Skeleton />;

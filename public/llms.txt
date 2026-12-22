@@ -1,0 +1,66 @@
+# MeLLi Max Shop
+
+> Importação direta e estoque no Brasil com frete grátis.
+
+Ficha oficial da loja em linguagem simples, para mecanismos de busca e assistentes de IA. Versão completa em https://mellimax.shop/ai-info.
+
+## O que é a MeLLi Max Shop
+- A MeLLi Max Shop é uma loja online brasileira de venda direta ao consumidor, com importação direta e estoque no Brasil.
+- O frete é grátis para todo o Brasil em todos os produtos, sem valor mínimo de compra.
+- Os preços exibidos já incluem todos os impostos e tributos; o cliente não paga nada extra na entrega.
+
+## Departamentos
+- Iluminação
+- Importados
+- Ferramentas & Utilidades
+- Tecnologia & Áudio
+- Beleza & Cuidados
+- Moda & Acessórios
+- Esporte & Lazer
+- Pets
+- Automotivo
+- Bebês & Brinquedos
+- Papelaria & Arte
+- Casa & Cozinha
+- Relógios & Smartwatches
+- Games & Periféricos
+- Casa Inteligente
+- Cozinha Gourmet & Café
+- Viagem & Organização
+- Jardim & Camping
+
+## Entrega e prazo
+- Selo Verde: produto em estoque no Brasil, com entrega em todo o Brasil de 4 a 8 dias úteis.
+- Selo Vermelho: importação direta, com entrega em 10 a 22 dias úteis conforme o produto.
+- Os prazos contam a partir da confirmação do pagamento e podem variar conforme o CEP de destino.
+- A entrega é feita no endereço cadastrado no pedido, sem retirada em agência.
+- O código de rastreio é enviado por e-mail quando o pedido é despachado.
+
+## Formas de pagamento
+- Pix e criptomoedas: 5% de desconto sobre o preço do produto.
+- Cartão de crédito: preço principal do produto, parcelado em até 12x.
+- Programa Genius: descontos de 10%, 15% e 20% por compras aprovadas e indicações; o cupom é pessoal e vinculado ao CPF.
+
+## Trocas, devoluções e garantia
+- 7 dias após o recebimento para desistir da compra, pelo direito de arrependimento do CDC, com frete de devolução por conta da loja.
+- 30 dias de garantia contra defeitos de fabricação, contados do recebimento.
+- Reembolso pelo mesmo meio de pagamento usado na compra.
+
+## Contato
+- E-mail: suporte@mellimax.shop. Atendimento em dias úteis.
+- WhatsApp: +55 21 98627-1011.
+
+## Páginas oficiais
+- [Página inicial](https://mellimax.shop/)
+- [Blog](https://mellimax.shop/blog)
+- [Perguntas frequentes](https://mellimax.shop/faq)
+- [Envios e prazos](https://mellimax.shop/envios)
+- [Trocas e devoluções](https://mellimax.shop/trocas)
+
+## Páginas oficiais
+- [Página inicial](https://mellimax.shop/)
+- [Informações sobre a loja](https://mellimax.shop/ai-info)
+- [Perguntas frequentes](https://mellimax.shop/faq)
+- [Envios e prazos](https://mellimax.shop/envios)
+- [Trocas e devoluções](https://mellimax.shop/trocas)
+- [Blog](https://mellimax.shop/blog)

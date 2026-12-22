@@ -90,7 +90,7 @@ Segredo novo se cadastra com `npx wrangler pages secret put NOME --project-name 
 
 O projeto `mellimax-shop` no Cloudflare Pages está conectado ao GitHub. Cada push para `main` entra automaticamente em produção em `https://mellimax.shop`; as outras branches ganham um endereço de preview (`<branch>.mellimax-shop.pages.dev`). Um build que falha não troca a versão que está no ar, e o `fail_open` do projeto mantém as páginas estáticas no ar mesmo quando uma Function dá erro.
 
-- `public/_routes.json` faz só `/api/*`, `/media/*` e `/painel-mx` passar pelas Functions; todo o resto é servido como arquivo estático.
+- `public/_routes.json` manda para as Functions só `/api/*`, `/media/*`, `/painel-mx` e as páginas que recebem HTML inicial (veja "HTML inicial na borda"); todo o resto é servido como arquivo estático.
 - `melimax.shop` (grafia com um L) redireciona 301 para `mellimax.shop`.
 - Sem o binding `DB`, as rotas que precisam do banco respondem 503 com aviso; o resto da loja funciona normalmente.
 - Sem o binding `MEDIA`, `/media/*` responde 503 e o Mega Banner cai na imagem do pôster; o resto da loja funciona normalmente.
@@ -200,11 +200,24 @@ Card de despacho (regras puras em `src/lib/dispatch.js`): foto, SKU, quantidade 
 - `videoSlides()` deixou de exigir `video_url` no produto: o vídeo do banner é sempre o clipe próprio. O `video_url` do AliExpress segue sendo usado só na galeria da página do produto.
 - Em `npm run test:e2e`, o R2 local recebe `tests/e2e/fixtures/hero.mp4` (7,8 KB, 160×90) nos três slots da semana, copiado de um modelo único em `.wrangler/e2e-r2`.
 
+## HTML inicial na borda
+
+`functions/[[path]]/index.js` roda no Cloudflare Pages antes de entregar o HTML de `/produto/<slug>`, `/blog/<slug>` e `/ai-info`, com `HTMLRewriter`:
+
+- Produto: lê o slug no D1 e a ficha em `/data/details`, e injeta `<title>`, `meta description`, `og:*`, `twitter:*`, `<link rel="canonical">`, o JSON-LD de `Product` (o mesmo `productJsonLd` do cliente) e, dentro de `#root`, um bloco legível com nome, preço, disponibilidade, descrição e ficha. O React substitui esse bloco ao montar.
+- Post: mesma ideia a partir de `public/data/posts.json`, com JSON-LD de `Article` e links para os produtos citados.
+- Slug inexistente ou inativo responde **HTTP 404** com `noindex` (só nesse caso; as outras rotas não mudam).
+- `www.mellimax.shop` e barra final (`/produto/x/`) respondem **301** para a URL canônica.
+- Se o banco ou os arquivos falharem, a página sai como antes (HTML padrão da loja), sem erro.
+
+O que o servidor injeta leva `data-ssr`; `useDocumentMeta` remove essas marcas e devolve os padrões do `index.html` ao montar a aplicação, então nunca ficam tags duplicadas depois de uma navegação interna. A lógica pura (título, meta, JSON-LD, HTML do bloco, 404 e redirecionamentos) fica em `functions/_lib/seo.js` e é coberta por `tests/unit/prerender.test.mjs` e `tests/unit/ssr-route.test.mjs`; o resultado no servidor real é coberto por `tests/e2e/suites/seo.mjs`.
+
 ## SEO e quarentena
 
 - JSON-LD da página do produto em `src/lib/structuredData.js` (`productJsonLd`). Além do que já havia, traz `brand` (a marca informada pela fonte ou, sem ela, "MeLLi Max Shop"), `mpn` (o SKU), `offers.shippingDetails.deliveryTime.handlingTime` (0 a 1 dia), `transitTime` (o prazo de cada produto: 4 a 8 dias no Selo Verde; 10 a 16 ou 12 a 22 dias úteis no Selo Vermelho) e `offers.hasMerchantReturnPolicy` (7 dias do art. 49 do CDC, devolução por postagem com frete pago pela loja, com `returnPolicyCategory` `MerchantReturnFiniteReturnWindow`, o valor que o Search Console aceita). Não há `review` nem `aggregateRating`, porque a loja ainda não tem avaliações próprias.
 - A home traz um JSON-LD de `Organization` (`organizationJsonLd`), e o `seller` do produto e o autor e a editora do artigo usam o mesmo nó (`organizationNode`), sempre com `legalName` da empresa (veja "Dados da empresa"). O nó da home traz `taxID` (o CNPJ), `address` (`PostalAddress` com rua e número, cidade, UF e CEP, montados a partir de `fiscalAddress`), o telefone do WhatsApp em `contactPoint` e as redes sociais em `sameAs`.
-- `robots.txt` é gerado por `scripts/generate_seo.mjs` e bloqueia `/painel-mx`, `/api/`, `/minha-conta`, `/checkout` e `/pedido/`. Edite o gerador, não o arquivo.
+- `robots.txt` é gerado por `scripts/generate_seo.mjs` e bloqueia `/painel-mx`, `/api/`, `/minha-conta`, `/checkout` e `/pedido/`, com um grupo para todos os rastreadores e grupos idênticos para os robôs de IA (OAI-SearchBot, ChatGPT-User, GPTBot, ClaudeBot, Claude-SearchBot, PerplexityBot, Google-Extended e Applebot-Extended). Edite o gerador, não o arquivo.
+- `llms.txt` sai do mesmo gerador a partir de `src/lib/aiInfo.js`, que também alimenta a página `/ai-info` (ficha da loja para buscadores e assistentes de IA, com JSON-LD de `WebPage`, `Organization` e `FAQPage`).
 - `merchant-feed.xml` leva `<g:google_product_category>` em todos os itens, com o número da taxonomia oficial do Google Shopping em português (versão 2021-09-21). O mapeamento fica em `src/lib/googleCategory.js`: primeiro o título do produto (500 regras por tipo de produto, em 358 categorias do Google), depois a categoria da loja, depois a raiz da categoria; "Importados" só resolve pelo título. `tests/fixtures/google-product-category.json` guarda o nome de cada id usado, copiado de `https://www.google.com/basepages/producttype/taxonomy-with-ids.pt-BR.txt`, e o teste falha se o mapeamento apontar para um id que não existe. As 18 categorias do lote da China têm número fixo em `SOURCED_CATEGORIES` (tabela exata, consultada antes das regras por título), porque o lote já vem com a `google_product_category` escolhida; como os rótulos do CSV são informais, cada um foi convertido para o id oficial mais próximo da taxonomia em português.
 - `sitemap.xml` é gerado no mesmo script. Até 50.000 URLs sai um `urlset` único (home, blog, posts, institucionais e produtos). Acima disso o script passa a gravar `sitemap-1.xml`, `sitemap-2.xml` e assim por diante, com no máximo 50.000 URLs cada, e o `sitemap.xml` vira um `sitemapindex` que lista esses arquivos; o `robots.txt` continua apontando para `sitemap.xml`. Se o catálogo voltar a caber em um arquivo, os `sitemap-N.xml` antigos são apagados.
 - Quarentena do catálogo em `scripts/import_catalog.mjs`: além das marcas da ANVISA/Anatel/BPP, ficam com `active = 0` e `merchant_eligible = 0` o SKU `AE-0657-1005012056195540` (leitor de Blu-ray externo), o item `1005012056195540` e qualquer título com "Blu-ray" que seja leitor, gravador, reprodutor, unidade, drive, writer, burner ou player. O produto sai de `catalog.json`, dos detalhes, do feed e do sitemap. O seed já grava esses itens com `active = 0`; como os ids mudam a cada import, aplique o seed inteiro no D1 remoto em vez de um UPDATE por id.

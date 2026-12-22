@@ -1,6 +1,14 @@
 {
   "version": 1,
   "include": [
+    "/",
+    "/produto/*",
+    "/blog",
+    "/blog/*",
+    "/faq",
+    "/envios",
+    "/trocas",
+    "/ai-info",
     "/api/*",
     "/media/*",
     "/painel-mx"
