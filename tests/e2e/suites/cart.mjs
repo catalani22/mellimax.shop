@@ -50,8 +50,8 @@ const drawerClosed = "!document.querySelector('#cart-drawer')";
 
 export default async function run({ base, newPage, check, shots }) {
   const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
-  const first = catalog.find((item) => item.id <= 60 && item.active && item.image_count >= 2);
-  const second = catalog.find((item) => item.id <= 60 && item.active && item.id !== first.id && item.price_brl !== first.price_brl);
+  const first = catalog.find((item) => item.id <= 60 && item.active && !item.variant_groups && item.image_count >= 2);
+  const second = catalog.find((item) => item.id <= 60 && item.active && !item.variant_groups && item.id !== first.id && item.price_brl !== first.price_brl);
 
   const page = await newPage({ permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   await page.goto(`/produto/${first.slug}`);

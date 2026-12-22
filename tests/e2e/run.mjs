@@ -4,7 +4,7 @@ import net from "node:net";
 import path from "node:path";
 import { weekGroup } from "../../src/lib/heroCampaign.js";
 import { launchChrome, newPage } from "./cdp.mjs";
-import { fixtureProducts, supplierUrl } from "./suites/fixtureProducts.mjs";
+import { fixtureProducts, supplierUrl, variantProduct } from "./suites/fixtureProducts.mjs";
 
 const ROOT = path.resolve(new URL("../..", import.meta.url).pathname);
 const PORT = Number(process.env.E2E_PORT ?? 8798);
@@ -27,7 +27,7 @@ const STATE = path.join(ROOT, ".wrangler", "e2e");
 const PRODUCTS = path.join(ROOT, ".wrangler", "e2e-products.sql");
 const ITEMS = path.join(ROOT, ".wrangler", "e2e-items.sql");
 const SHOTS = process.env.E2E_SHOTS ?? "";
-const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,payments.mjs,vitrine.mjs,admin.mjs,admin-off.mjs,midia.mjs,blog.mjs,extensao.mjs").split(",");
+const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,variants.mjs,payments.mjs,vitrine.mjs,admin.mjs,admin-off.mjs,midia.mjs,blog.mjs,extensao.mjs").split(",");
 const MOCK_SUITES = ["payments.mjs"];
 const FIXTURE_SUITES = ["admin.mjs", "extensao.mjs"];
 const ADMIN_TOKEN = process.env.E2E_ADMIN_TOKEN ?? "e2e-admin-token-0123456789abcdef0123456789";
@@ -47,7 +47,9 @@ const quote = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
 function writeProducts(count = 60) {
   const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
-  const rows = catalog.slice(0, count).map((product) => {
+  const variant = variantProduct();
+  const list = variant && !catalog.slice(0, count).some((product) => product.id === variant.product.id) ? [...catalog.slice(0, count), variant.product] : catalog.slice(0, count);
+  const rows = list.map((product) => {
     const price = Number(product.price_brl);
     return `(${Number(product.id)}, ${quote(product.sku)}, ${quote(product.sku)}, ${quote(product.slug)}, ${quote(product.title)}, ${quote(product.category)}, ${(price / 2.8).toFixed(2)}, ${price}, ${Number(product.pix_price_brl)}, ${quote(`https://www.aliexpress.com/item/${product.sku}.html`)}, ${quote(JSON.stringify(product.images.slice(0, 2)))}, ${quote(product.origin_badge)}, ${quote(product.delivery_days)}, ${product.active ? 1 : 0}, ${product.merchant_eligible ? 1 : 0})`;
   });

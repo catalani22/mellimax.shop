@@ -224,8 +224,8 @@ test("admin: lista pedidos com filtro por status e busca por id, nome, CPF ou e-
     carrier: "",
     customer: { email: "ana.souza@example.com", fullName: "Ana Souza", cpf: CPF, birthDate: "1990-05-12", phone: "11988887777", cep: "01310000", street: "Avenida Paulista", number: "1000", complement: "", neighborhood: "Bela Vista", city: "São Paulo", state: "SP" },
     items: [
-      { productId: 1, sku: "SKU-1", title: "Produto 1", qty: 2, unitPrice: 100, total: 200, supplierUrl: "https://supplier.example/1", image: "https://img.example/1.jpg", origin: "BR" },
-      { productId: 2, sku: "SKU-2", title: "Produto 2", qty: 1, unitPrice: 100, total: 100, supplierUrl: "https://snapshot.example/2", image: "https://img.example/2.jpg", origin: "CN" },
+      { productId: 1, sku: "SKU-1", title: "Produto 1", qty: 2, unitPrice: 100, total: 200, variantLabel: "", variantSku: "", supplierUrl: "https://supplier.example/1", image: "https://img.example/1.jpg", origin: "BR" },
+      { productId: 2, sku: "SKU-2", title: "Produto 2", qty: 1, unitPrice: 100, total: 100, variantLabel: "", variantSku: "", supplierUrl: "https://snapshot.example/2", image: "https://img.example/2.jpg", origin: "CN" },
     ],
   });
   assert.equal(orders[2].customer.email, "bruno@example.com");

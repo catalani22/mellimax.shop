@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import JsonLd from "../components/JsonLd";
 import ProductCard from "../components/ProductCard";
 import ProductImage from "../components/ProductImage";
+import VariantPicker from "../components/VariantPicker";
 import { formatBRL } from "../lib/format";
+import { INPUT } from "../lib/formStyles";
 import { pixPrice } from "../lib/geniusRules";
 import { productImage } from "../lib/images";
 import { useAuth } from "../lib/auth";
@@ -15,6 +17,7 @@ import { productJsonLd } from "../lib/structuredData";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { useProductDetails } from "../lib/useProductDetails";
 import { useCart } from "../lib/useCart";
+import { hasVariants, initialSelection, noteVariant, PICKER_GROUP, PICKER_HEADER, resolveVariant, selectionComplete, variantGroups } from "../lib/variants";
 
 const AuthModal = lazy(() => import("../components/AuthModal"));
 const ShareDialog = lazy(() => import("../components/ShareDialog"));
@@ -40,14 +43,18 @@ function Check() {
   );
 }
 
-function Gallery({ images, imageCount, title, video }) {
+function Gallery({ images, imageCount, title, video, focusImage = "" }) {
   const expected = Math.max(imageCount ?? images.length, images.length);
   const total = expected + (video ? 1 : 0);
+  const galleryImages = useMemo(() => (focusImage && !images.includes(focusImage) ? [focusImage, ...images] : images), [images, focusImage]);
   const items = useMemo(
-    () => [...images.map((image) => ({ type: "image", image })), ...(video ? [{ type: "video", url: video }] : [])],
-    [images, video],
+    () => [...galleryImages.map((image) => ({ type: "image", image })), ...(video ? [{ type: "video", url: video }] : [])],
+    [galleryImages, video],
   );
   const [selected, setSelected] = useState(null);
+  useEffect(() => {
+    if (focusImage) setSelected(focusImage);
+  }, [focusImage]);
   const keyOf = (item) => (item.type === "video" ? "video" : item.image);
   const current = selected ? items.findIndex((item) => keyOf(item) === selected) : 0;
   const index = current >= 0 ? current : 0;
@@ -196,6 +203,17 @@ export default function Product() {
   const [authOpen, setAuthOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const shareAfterLogin = useRef(false);
+  const variants = details?.variants ?? null;
+  const groups = product?.variant_groups ?? variantGroups(variants);
+  const [selection, setSelection] = useState({});
+  const [note, setNote] = useState("");
+  const [variantError, setVariantError] = useState("");
+  const chosen = useMemo(() => resolveVariant(variants, selection), [variants, selection]);
+
+  useEffect(() => {
+    setSelection(initialSelection(variants));
+    setVariantError("");
+  }, [product?.slug, Boolean(variants)]);
 
   useEffect(() => {
     if (productId) trackReferralClick(productId, { delay: 0 });
@@ -210,13 +228,29 @@ export default function Product() {
     }
   }, [authStatus, authOpen]);
 
+  const pick = () => {
+    if (hasVariants(variants)) {
+      if (!selectionComplete(variants, selection)) {
+        setVariantError("Escolha as opções do produto antes de continuar.");
+        document.querySelector("#variant-picker [role='radio']:not([disabled])")?.focus();
+        return undefined;
+      }
+      return { label: chosen.label, sku: chosen.sku };
+    }
+    return noteVariant(note);
+  };
+
   const buyNow = () => {
-    add(product, 1);
+    const variant = pick();
+    if (variant === undefined) return;
+    add(product, 1, variant);
     navigate("/checkout");
   };
 
   const addToCart = () => {
-    add(product, 1);
+    const variant = pick();
+    if (variant === undefined) return;
+    add(product, 1, variant);
     openDrawer();
   };
 
@@ -325,7 +359,7 @@ export default function Product() {
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Gallery key={product.slug} images={gallery} imageCount={product.image_count} title={product.title} video={product.video_url} />
+        <Gallery key={product.slug} images={gallery} imageCount={product.image_count} title={product.title} video={product.video_url} focusImage={chosen?.image ?? ""} />
 
         <div className="min-w-0">
           <span className={`inline-block rounded-lg px-3 py-1.5 text-sm font-bold leading-snug text-white ${origin.className}`}>{origin.full}</span>
@@ -347,6 +381,34 @@ export default function Product() {
               Preço final com todos os impostos e tributos já inclusos. Frete grátis para todo o Brasil, sem cobrança extra na entrega.
             </p>
           </div>
+
+          {groups > 0 ? (
+            <div id="variant-slot" className="mt-5" style={{ minHeight: PICKER_HEADER + PICKER_GROUP * groups }}>
+              <VariantPicker variants={hasVariants(variants) ? variants : null} groups={groups} selection={selection} onSelect={(name, value) => {
+                setVariantError("");
+                setSelection((current) => ({ ...current, [name]: value }));
+              }} />
+            </div>
+          ) : (
+            <label className="mt-5 block" htmlFor="product-note">
+              <span className="text-xs font-semibold text-azul-logo">Observação sobre o produto (opcional)</span>
+              <input
+                id="product-note"
+                name="productNote"
+                maxLength={80}
+                autoComplete="off"
+                placeholder="Cor, tamanho ou preferência"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                className={`${INPUT} mt-1`}
+              />
+            </label>
+          )}
+          {variantError && (
+            <p role="alert" id="variant-error" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-selo-vermelho ring-1 ring-red-100">
+              {variantError}
+            </p>
+          )}
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <button
@@ -409,10 +471,10 @@ export default function Product() {
                 {product.category}
               </Link>
             </dd>
-            {details?.brand && (
+            {details && (
               <>
                 <dt className="font-semibold text-azul-marinho">Marca</dt>
-                <dd className="text-azul-logo">{details.brand}</dd>
+                <dd className="text-azul-logo">{details.brand || STORE.name}</dd>
               </>
             )}
             {details?.model && (

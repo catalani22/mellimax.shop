@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import ProductImage from "./ProductImage";
-import { MAX_QTY } from "../lib/cart";
+import { MAX_QTY, cartLineKey } from "../lib/cart";
 import { formatBRL } from "../lib/format";
 import { priceBreakdown } from "../lib/geniusRules";
 import { PRIMARY } from "../lib/formStyles";
@@ -62,7 +62,7 @@ export default function CartDrawer() {
             </p>
             <ul className="flex-1 divide-y divide-gray-100 overflow-y-auto px-4" aria-label="Itens do carrinho">
               {items.map((item) => (
-                <li key={item.id} data-cart-item={item.id} className="flex gap-3 py-4">
+                <li key={cartLineKey(item)} data-cart-item={item.id} data-cart-variant={item.variant?.label ?? ""} className="flex gap-3 py-4">
                   <Link
                     to={`/produto/${item.slug}`}
                     onClick={closeDrawer}
@@ -76,6 +76,7 @@ export default function CartDrawer() {
                     <Link to={`/produto/${item.slug}`} onClick={closeDrawer} className="line-clamp-2 text-sm font-semibold leading-5 text-azul-marinho hover:underline">
                       {item.title}
                     </Link>
+                    {item.variant?.label && <p data-cart-variant-label className="mt-0.5 text-xs font-semibold text-azul-logo">{item.variant.label}</p>}
                     <div className="mt-2 flex items-center justify-between gap-3">
                       <div className="flex items-center rounded-lg ring-1 ring-gray-300" role="group" aria-label={`Quantidade de ${item.title}`}>
                         <button
@@ -83,7 +84,7 @@ export default function CartDrawer() {
                           data-action="decrease"
                           aria-label={`Diminuir ${item.title}`}
                           disabled={item.qty <= 1}
-                          onClick={() => setQty(item.id, item.qty - 1)}
+                          onClick={() => setQty(cartLineKey(item), item.qty - 1)}
                           className={STEP}
                         >
                           −
@@ -96,7 +97,7 @@ export default function CartDrawer() {
                           data-action="increase"
                           aria-label={`Aumentar ${item.title}`}
                           disabled={item.qty >= MAX_QTY}
-                          onClick={() => setQty(item.id, item.qty + 1)}
+                          onClick={() => setQty(cartLineKey(item), item.qty + 1)}
                           className={STEP}
                         >
                           +
@@ -107,7 +108,7 @@ export default function CartDrawer() {
                     <button
                       type="button"
                       data-action="remove"
-                      onClick={() => remove(item.id)}
+                      onClick={() => remove(cartLineKey(item))}
                       className="mt-1 text-xs font-semibold text-azul-logo underline hover:text-selo-vermelho"
                     >
                       Remover do carrinho

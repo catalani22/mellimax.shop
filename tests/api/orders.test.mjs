@@ -318,8 +318,8 @@ test("orders: lista e detalhe mostram somente os pedidos do dono", async () => {
     ],
   );
   assert.deepEqual(mine[0].items, [
-    { productId: 1, sku: "SKU-1", title: "Produto 1", qty: 1, unitPrice: 100, total: 100 },
-    { productId: 2, sku: "SKU-2", title: "Produto 2", qty: 3, unitPrice: 79.9, total: 239.7 },
+    { productId: 1, sku: "SKU-1", title: "Produto 1", qty: 1, unitPrice: 100, total: 100, variantLabel: "", variantSku: "" },
+    { productId: 2, sku: "SKU-2", title: "Produto 2", qty: 3, unitPrice: 79.9, total: 239.7, variantLabel: "", variantSku: "" },
   ]);
   assert.equal(typeof mine[0].createdAt, "string");
   assert.equal(mine[0].paidAt, null);
@@ -335,7 +335,7 @@ test("orders: lista e detalhe mostram somente os pedidos do dono", async () => {
   assert.equal(pixDetail.order.payment.method, "pix_cora");
   assert.equal(emvCrcValid(pixDetail.order.payment.brCode), true);
   assert.equal(pixDetail.order.payment.url, null);
-  assert.deepEqual(order.items, [{ productId: 1, sku: "SKU-1", title: "Produto 1", qty: 1, unitPrice: 100, total: 100 }]);
+  assert.deepEqual(order.items, [{ productId: 1, sku: "SKU-1", title: "Produto 1", qty: 1, unitPrice: 100, total: 100, variantLabel: "", variantSku: "" }]);
 
   assert.equal((await detail(env, bia, "1")).status, 404);
   assert.equal((await detail(env, bia, "abc")).status, 404);

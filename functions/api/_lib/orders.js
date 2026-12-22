@@ -18,6 +18,11 @@ const number = (value) => Number(value ?? 0);
 
 export const isValidOrderId = (value) => /^\d{1,9}$/.test(String(value ?? ""));
 
+const MAX_VARIANT_LABEL = 80;
+const VARIANT_SKU = /^[A-Za-z0-9._#-]{1,40}$/;
+export const cleanVariantLabel = (value) => (typeof value === "string" ? value.replace(/<[^>]*>/g, " ").replace(/[\u0000-\u001f<>"]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_VARIANT_LABEL) : "");
+export const cleanVariantSku = (value) => (typeof value === "string" && VARIANT_SKU.test(value.trim()) ? value.trim() : "");
+
 export function normalizeItems(input) {
   if (!Array.isArray(input) || !input.length) throw new ApiError(400, "Seu carrinho está vazio.");
   const merged = new Map();
@@ -25,10 +30,16 @@ export function normalizeItems(input) {
     if (!entry || typeof entry !== "object" || !Number.isInteger(entry.productId) || entry.productId <= 0 || !Number.isInteger(entry.qty) || entry.qty <= 0) {
       throw new ApiError(400, "Carrinho inválido. Recarregue a página e tente novamente.");
     }
-    merged.set(entry.productId, Math.min((merged.get(entry.productId) ?? 0) + entry.qty, MAX_QTY));
+    const variantSku = cleanVariantSku(entry.variantSku);
+    const variantLabel = cleanVariantLabel(entry.variantLabel);
+    const key = JSON.stringify([entry.productId, variantSku, variantLabel]);
+    merged.set(key, Math.min((merged.get(key) ?? 0) + entry.qty, MAX_QTY));
   }
   if (merged.size > MAX_ITEMS) throw new ApiError(400, `O pedido pode ter no máximo ${MAX_ITEMS} produtos diferentes.`);
-  return [...merged].map(([productId, qty]) => ({ productId, qty }));
+  return [...merged].map(([key, qty]) => {
+    const [productId, variantSku, variantLabel] = JSON.parse(key);
+    return { productId, qty, variantSku, variantLabel };
+  });
 }
 
 export async function priceItems(db, items) {
@@ -39,10 +50,10 @@ export async function priceItems(db, items) {
   const found = new Map((rows.results ?? []).map((row) => [number(row.id), row]));
   const unavailable = items.filter((item) => Number(found.get(item.productId)?.active) !== 1).map((item) => item.productId);
   if (unavailable.length) throw new ApiError(409, "Alguns produtos do carrinho não estão mais disponíveis.", undefined, { unavailable });
-  return items.map(({ productId, qty }) => {
+  return items.map(({ productId, qty, variantSku = "", variantLabel = "" }) => {
     const row = found.get(productId);
     const unitPriceCents = Math.round(number(row.price_brl) * 100);
-    return { productId, qty, sku: row.sku, title: row.title, supplierUrl: row.supplier_url ?? "", unitPriceCents, unitPrice: unitPriceCents / 100 };
+    return { productId, qty, sku: row.sku, title: row.title, supplierUrl: row.supplier_url ?? "", unitPriceCents, unitPrice: unitPriceCents / 100, variantSku, variantLabel };
   });
 }
 
@@ -67,7 +78,7 @@ export function requireShipping(value) {
 const itemView = (row) => {
   const qty = number(row.qty);
   const unitPrice = number(row.unit_price_brl);
-  return { productId: number(row.product_id), sku: row.sku, title: row.title, qty, unitPrice, total: (Math.round(unitPrice * 100) * qty) / 100 };
+  return { productId: number(row.product_id), sku: row.sku, title: row.title, qty, unitPrice, total: (Math.round(unitPrice * 100) * qty) / 100, variantLabel: row.variant_label ?? "", variantSku: row.variant_sku ?? "" };
 };
 
 const paymentView = (row) => {
@@ -160,10 +171,10 @@ export async function createOrder(db, user, payload, env = {}, request = null) {
     .bind(user.id, shipping.cpf, method, totals.subtotal, totals.coupon, coupon?.code ?? "", totals.payment, totals.payment, totals.total, JSON.stringify(shipping))
     .run();
   const orderId = number(inserted.meta?.last_row_id);
-  const values = lines.flatMap((line) => [orderId, line.productId, line.sku, line.title, line.qty, line.unitPrice, line.supplierUrl]);
+  const values = lines.flatMap((line) => [orderId, line.productId, line.sku, line.title, line.qty, line.unitPrice, line.supplierUrl, line.variantLabel, line.variantSku]);
   try {
     await db
-      .prepare(`INSERT INTO order_items (order_id, product_id, sku, title, qty, unit_price_brl, supplier_url) VALUES ${lines.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ")}`)
+      .prepare(`INSERT INTO order_items (order_id, product_id, sku, title, qty, unit_price_brl, supplier_url, variant_label, variant_sku) VALUES ${lines.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}`)
       .bind(...values)
       .run();
   } catch (error) {
@@ -178,7 +189,7 @@ export async function createOrder(db, user, payload, env = {}, request = null) {
       request,
       method,
       orderId,
-      lines,
+      lines: lines.map((line) => (line.variantLabel ? { ...line, title: `${line.title} (${line.variantLabel})`.slice(0, 170) } : line)),
       couponCents: Math.round(totals.coupon * 100),
       total: totals.total,
       customer: { name: shipping.fullName, email: user.email, phone: shipping.phone },
@@ -209,7 +220,7 @@ export async function findOrders(db, userId) {
   if (!orders.length) return [];
   const items = (
     await db
-      .prepare(`SELECT order_id, product_id, sku, title, qty, unit_price_brl FROM order_items WHERE order_id IN (${orders.map(() => "?").join(", ")}) ORDER BY id`)
+      .prepare(`SELECT order_id, product_id, sku, title, qty, unit_price_brl, variant_label, variant_sku FROM order_items WHERE order_id IN (${orders.map(() => "?").join(", ")}) ORDER BY id`)
       .bind(...orders.map((row) => row.id))
       .all()
   ).results ?? [];
@@ -225,7 +236,7 @@ export async function findOrders(db, userId) {
 export async function findOrder(db, userId, orderId) {
   const row = await db.prepare(`SELECT ${ORDER_COLUMNS}, shipping_address_json FROM orders WHERE id = ? AND user_id = ?`).bind(orderId, userId).first();
   if (!row) throw new ApiError(404, "Pedido não encontrado.");
-  const items = (await db.prepare("SELECT product_id, sku, title, qty, unit_price_brl FROM order_items WHERE order_id = ? ORDER BY id").bind(orderId).all()).results ?? [];
+  const items = (await db.prepare("SELECT product_id, sku, title, qty, unit_price_brl, variant_label, variant_sku FROM order_items WHERE order_id = ? ORDER BY id").bind(orderId).all()).results ?? [];
   return orderView(row, items.map(itemView), JSON.parse(row.shipping_address_json || "{}"), paymentView(row));
 }
 

@@ -46,7 +46,7 @@ export default async function run({ base, newPage, check, shots }) {
   const taxonomy = JSON.parse(read("tests/fixtures/google-product-category.json"));
   const generated = posts.filter((post) => Array.isArray(post.tags) && post.tags.length);
   const active = catalog.filter((product) => product.active === 1);
-  const eligible = active.filter((product) => product.merchant_eligible === 1 && product.images.length);
+  const eligible = active.filter((product) => product.images.length);
   const rich = catalog.find((product) => product.image_count === 4 && product.video_url);
   const single = catalog.find((product) => product.image_count === 1 && !product.video_url);
   const other = catalog.find((product) => product.image_count === 4 && product.video_url && product.slug !== rich.slug);
@@ -55,7 +55,7 @@ export default async function run({ base, newPage, check, shots }) {
   const feed = await fetch(`${base}/merchant-feed.xml`).then((response) => response.text());
   const items = feed.match(/<item>[\s\S]*?<\/item>/g) ?? [];
   const categories = items.map((item) => item.match(/<g:google_product_category>(\d+)<\/g:google_product_category>/)?.[1] ?? "");
-  check("feed: um item por produto elegível, todos com google_product_category numérico da taxonomia", items.length === eligible.length && categories.every(Boolean) && categories.every((id) => taxonomy[id]), `${items.length} x ${eligible.length} | sem categoria: ${categories.filter((id) => !id).length}`);
+  check("feed: todo produto ativo entra (um item por produto), todos com google_product_category numérico da taxonomia", items.length === eligible.length && categories.every(Boolean) && categories.every((id) => taxonomy[id]), `${items.length} x ${eligible.length} | sem categoria: ${categories.filter((id) => !id).length}`);
   check("feed: categorias variadas e coerentes com o departamento", new Set(categories).size > 100 && categories.every((id) => taxonomy[id]) && categories.filter((id) => taxonomy[id].startsWith("Casa e jardim")).length > 500, `${new Set(categories).size} categorias distintas`);
   const fone = catalog.find((product) => eligible.includes(product) && /fones? de ouvido/i.test(product.title));
   const foneItem = items.find((item) => item.includes(`<g:id>${fone.sku}</g:id>`));

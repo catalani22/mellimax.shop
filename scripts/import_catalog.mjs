@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { dedupeTitles, detailsText, factsHash, factsOf, fallbackDescription, isGenericModel, isValidGtin, normalizeTitle, realBrand, validateContent } from "../src/lib/contentRules.js";
+import { variantGroups } from "../src/lib/variants.js";
 import { googleProductCategory } from "../src/lib/googleCategory.js";
 import { pixPrice } from "../src/lib/geniusRules.js";
 import { SHARD_COUNT, shardFile, shardOf } from "../src/lib/shards.js";
@@ -594,7 +595,7 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
       slug,
       title: p.title,
       description: descriptionText(details),
-      details: { ...details, images: gallery, ...(brand && { brand }), ...(model && { model }) },
+      details: { ...details, images: gallery, ...(brand && { brand }), ...(model && { model }), ...(p.variants && { variants: p.variants }) },
       detailsSource: cleaned ? "fonte" : "genérica",
       brand,
       model,
@@ -813,6 +814,7 @@ function main() {
     pix_price_brl: p.pix_price_brl,
     images: p.images.slice(0, 1),
     image_count: p.images.length,
+    ...(variantGroups(p.variants) && { variant_groups: variantGroups(p.variants) }),
     ...(p.video_url && { video_url: p.video_url }),
     active: p.active,
     merchant_eligible: p.merchant_eligible,

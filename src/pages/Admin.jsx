@@ -449,6 +449,7 @@ function DispatchCard({ order, notify, guard, onChanged }) {
                 data-dispatch-qty={item.qty}
                 data-dispatch-title={item.title}
                 data-dispatch-supplier-url={item.supplierUrl ?? ""}
+                data-dispatch-variant={item.variantLabel ?? ""}
                 className="flex gap-3 py-3"
               >
                 <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-fundo" aria-hidden="true">
@@ -456,6 +457,11 @@ function DispatchCard({ order, notify, guard, onChanged }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold leading-5 text-azul-marinho">{item.title}</p>
+                  {item.variantLabel && (
+                    <p data-dispatch-variant-label className="mt-1 rounded-md bg-fundo px-2 py-1 text-xs font-bold text-azul-marinho">
+                      Variação escolhida: {item.variantLabel}
+                    </p>
+                  )}
                   <p className="mt-1 text-xs text-azul-logo">
                     SKU <span data-sku>{item.sku}</span> · Quantidade <span data-qty>{item.qty}</span> · Origem: {originLabel(item.origin)}
                   </p>

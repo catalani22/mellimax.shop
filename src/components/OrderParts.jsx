@@ -28,12 +28,13 @@ export function OrderItems({ items, images = {} }) {
   return (
     <ul className="divide-y divide-gray-100">
       {items.map((item) => (
-        <li key={`${item.productId}-${item.sku}`} className="flex gap-3 py-3">
+        <li key={`${item.productId}-${item.sku}-${item.variantSku ?? ""}-${item.variantLabel ?? ""}`} className="flex gap-3 py-3">
           <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-fundo" aria-hidden="true">
             <ProductImage image={images[item.productId] ?? ""} alt="" size={128} className="h-full w-full object-contain" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="line-clamp-2 text-sm font-semibold leading-5 text-azul-marinho">{item.title}</p>
+            {item.variantLabel && <p data-order-variant className="mt-0.5 text-xs font-semibold text-azul-logo">{item.variantLabel}</p>}
             <p className="mt-1 text-xs tabular-nums text-azul-logo">
               {item.qty} × {formatBRL(item.unitPrice)} · SKU {item.sku}
             </p>

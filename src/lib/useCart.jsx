@@ -19,7 +19,7 @@ export function CartProvider({ children }) {
     return () => window.removeEventListener("storage", sync);
   }, []);
 
-  const add = useCallback((product, qty = 1) => setItems((current) => addToCart(current, product, qty)), []);
+  const add = useCallback((product, qty = 1, variant = null) => setItems((current) => addToCart(current, product, qty, variant)), []);
   const setQty = useCallback((id, qty) => setItems((current) => setCartQty(current, id, qty)), []);
   const remove = useCallback((id) => setItems((current) => removeFromCart(current, id)), []);
   const clear = useCallback(() => setItems([]), []);

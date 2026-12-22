@@ -178,7 +178,7 @@ async function loadItems(db, ids) {
   const rows = (
     await db
       .prepare(
-        `SELECT i.order_id, i.product_id, i.sku, i.title, i.qty, i.unit_price_brl, i.supplier_url, p.supplier_url AS product_supplier_url, p.origin_badge AS product_origin, json_extract(p.images_json, '$[0]') AS image
+        `SELECT i.order_id, i.product_id, i.sku, i.title, i.qty, i.unit_price_brl, i.supplier_url, i.variant_label, i.variant_sku, p.supplier_url AS product_supplier_url, p.origin_badge AS product_origin, json_extract(p.images_json, '$[0]') AS image
          FROM order_items i LEFT JOIN products p ON p.id = i.product_id WHERE i.order_id IN (${ids.map(() => "?").join(", ")}) ORDER BY i.id`,
       )
       .bind(...ids)
@@ -194,6 +194,8 @@ async function loadItems(db, ids) {
       title: row.title,
       qty,
       unitPrice: unit,
+      variantLabel: row.variant_label ?? "",
+      variantSku: row.variant_sku ?? "",
       total: (Math.round(unit * 100) * qty) / 100,
       supplierUrl: row.product_supplier_url || row.supplier_url || "",
       image: row.image ?? "",

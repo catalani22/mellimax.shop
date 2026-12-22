@@ -83,6 +83,7 @@ function Summary({ lines, subtotal, couponPercent = 0, method = "pix_cora", coup
             </span>
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 text-sm font-semibold leading-5 text-azul-marinho">{line.title}</p>
+              {line.variant?.label && <p className="text-xs font-semibold text-azul-logo">{line.variant.label}</p>}
               <p className="mt-1 text-xs tabular-nums text-azul-logo">{line.qty} × {formatBRL(line.price)}</p>
             </div>
             <p className="shrink-0 text-sm font-bold tabular-nums text-azul-marinho">{formatBRL((Math.round(line.price * 100) * line.qty) / 100)}</p>
@@ -302,7 +303,7 @@ function CheckoutForm({ user, lines, subtotal }) {
     try {
       const text = (key) => form[key].trim();
       const data = await createOrder({
-        items: lines.map((line) => ({ productId: line.id, qty: line.qty })),
+        items: lines.map((line) => ({ productId: line.id, qty: line.qty, ...(line.variant ? { variantLabel: line.variant.label, variantSku: line.variant.sku } : {}) })),
         paymentMethod: method,
         ...(coupon.state === "valid" ? { couponCode: couponCode.trim().toUpperCase() } : {}),
         shipping: {

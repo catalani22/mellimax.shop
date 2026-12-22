@@ -31,7 +31,14 @@ export function writeCart(items, storage = globalThis.localStorage) {
   } catch {}
 }
 
-export const toCartItem = (product, qty = 1) => ({
+export const cartLineKey = (item) => (item.variant ? `${item.id}:${item.variant.sku || item.variant.label}` : String(item.id));
+
+const cleanVariant = (variant) =>
+  variant && typeof variant.label === "string" && variant.label.trim()
+    ? { label: variant.label.replace(/\s+/g, " ").trim().slice(0, 80), sku: String(variant.sku ?? "").trim().slice(0, 40) }
+    : null;
+
+export const toCartItem = (product, qty = 1, variant = null) => ({
   id: product.id,
   slug: product.slug,
   title: product.title,
@@ -40,6 +47,7 @@ export const toCartItem = (product, qty = 1) => ({
   origin: product.origin_badge,
   ...(product.delivery_days && { deliveryDays: product.delivery_days }),
   qty: Math.min(Math.max(qty, 1), MAX_QTY),
+  ...((cleanVariant(variant)) && { variant: cleanVariant(variant) }),
 });
 
 export function withCatalog(item, product) {
@@ -55,22 +63,23 @@ export function withCatalog(item, product) {
   };
 }
 
-export function addToCart(items, product, qty = 1) {
-  const current = items.find((item) => item.id === product.id);
+export function addToCart(items, product, qty = 1, variant = null) {
+  const key = variant && variant.label ? `${product.id}:${String(variant.sku ?? "") || variant.label}` : String(product.id);
+  const current = items.find((item) => cartLineKey(item) === key);
   if (current) {
     const merged = { ...withCatalog(current, product), qty: Math.min(current.qty + qty, MAX_QTY) };
-    return items.map((item) => (item.id === product.id ? merged : item));
+    return items.map((item) => (cartLineKey(item) === key ? merged : item));
   }
   if (items.length >= MAX_ITEMS) return items;
-  return [...items, withCatalog(toCartItem(product, qty), product)];
+  return [...items, withCatalog(toCartItem(product, qty, variant), product)];
 }
 
 export function setCartQty(items, id, qty) {
   const next = Math.min(Math.max(Math.trunc(Number(qty)) || 0, 0), MAX_QTY);
-  return next === 0 ? items.filter((item) => item.id !== id) : items.map((item) => (item.id === id ? { ...item, qty: next } : item));
+  return next === 0 ? items.filter((item) => cartLineKey(item) !== String(id)) : items.map((item) => (cartLineKey(item) === String(id) ? { ...item, qty: next } : item));
 }
 
-export const removeFromCart = (items, id) => items.filter((item) => item.id !== id);
+export const removeFromCart = (items, id) => items.filter((item) => cartLineKey(item) !== String(id));
 
 export const cartCount = (items) => items.reduce((total, item) => total + item.qty, 0);
 export const cartSubtotal = (items) => items.reduce((total, item) => total + Math.round(item.price * 100) * item.qty, 0) / 100;
