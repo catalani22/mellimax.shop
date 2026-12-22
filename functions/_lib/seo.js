@@ -1,4 +1,5 @@
-import { AI_INFO, AI_INFO_URL, aiInfoJsonLd } from "../../src/lib/aiInfo.js";
+import { AI_INFO, aiInfoJsonLd } from "../../src/lib/aiInfo.js";
+import { SITE_PAGES, infoJsonLd, sitePage, sitePageUrl } from "../../src/lib/legal.js";
 import { articleJsonLd, productJsonLd, WARRANTY_DAYS } from "../../src/lib/structuredData.js";
 import { STORE } from "../../src/lib/store.js";
 import { originFor } from "../../src/lib/origin.js";
@@ -55,7 +56,8 @@ export function pageTarget(pathname) {
   if (product) return { kind: "product", slug: product[1] };
   const post = /^\/blog\/([^/]+)$/.exec(path);
   if (post) return { kind: "post", slug: post[1] };
-  if (path === AI_INFO.path) return { kind: "info" };
+  const info = SITE_PAGES.find((page) => page.path === path);
+  if (info) return { kind: "info", path: info.path };
   return null;
 }
 
@@ -173,35 +175,42 @@ export function postContent(post, products = []) {
   };
 }
 
-export function infoBodyHtml() {
+export function infoBodyHtml(path = AI_INFO.path) {
+  const page = sitePage(path) ?? AI_INFO;
   const e = escapeHtml;
-  const sections = AI_INFO.sections.map((section) => {
-    const entries = list(section.list);
-    const hrefs = Array.isArray(section.hrefs) && section.hrefs.length === entries.length ? section.hrefs : null;
-    const items = entries.map((item, position) => `<li>${hrefs ? `<a href="${e(hrefs[position])}">${e(item)}</a>` : e(item)}</li>`);
+  const sections = page.sections.map((section) => {
+    const items = Array.isArray(section.links)
+      ? section.links.map((link) => `<li><a href="${e(link.href)}">${e(link.label)}</a></li>`)
+      : list(section.list).map((item, position) => {
+          const href = Array.isArray(section.hrefs) ? section.hrefs[position] : null;
+          return `<li>${href ? `<a href="${e(href)}">${e(item)}</a>` : e(item)}</li>`;
+        });
     return `<h2>${e(section.heading)}</h2>${list(section.paragraphs).map((paragraph) => `<p>${e(paragraph)}</p>`).join("")}${items.length ? `<ul>${items.join("")}</ul>` : ""}`;
   });
   return [
     `<section id="ssr-content" aria-labelledby="ssr-title" data-ssr-page="info"><style data-ssr="1">${STYLE}</style>`,
-    '<nav aria-label="Você está em"><a href="/">Início</a> › Informações sobre a loja</nav>',
-    `<h1 id="ssr-title">${e(AI_INFO.title)}</h1>`,
-    `<p>${e(AI_INFO.intro)}</p>`,
+    `<nav aria-label="Você está em"><a href="/">Início</a> › ${e(page.title)}</nav>`,
+    `<h1 id="ssr-title">${e(page.title)}</h1>`,
+    `<p>${e(page.intro)}</p>`,
     sections.join(""),
+    page.updated ? `<p>Última atualização: ${e(page.updated)}</p>` : "",
     "</section>",
   ].join("");
 }
 
-export function infoContent() {
+export function infoContent(path = AI_INFO.path) {
+  const page = sitePage(path) ?? AI_INFO;
+  const url = sitePageUrl(page);
   return {
     status: 200,
-    title: `${AI_INFO.title} | ${STORE.name}`,
-    description: AI_INFO.description,
+    title: `${page.title} | ${STORE.name}`,
+    description: page.description,
     image: `${STORE.url}/brand/capa-1-1600.webp`,
     type: "website",
-    url: AI_INFO_URL,
+    url,
     robots: null,
-    jsonLd: aiInfoJsonLd(),
-    body: infoBodyHtml(),
+    jsonLd: page === AI_INFO ? aiInfoJsonLd() : infoJsonLd(page),
+    body: infoBodyHtml(page.path),
   };
 }
 

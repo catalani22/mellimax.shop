@@ -98,11 +98,12 @@ test("buildSitemap: até 50.000 URLs fica um urlset único com home, blog, posts
   const posts = [{ slug: "post-1", date: "2026-12-02" }, { slug: "post-2", date: "2026-12-01", updated: "2026-12-05" }];
   const result = buildSitemap(products, posts);
   assert.equal(result.index, false);
-  assert.equal(result.total, 48);
+  assert.equal(result.total, 51);
   assert.deepEqual(result.files.map((file) => file.name), ["sitemap.xml"]);
   assert.match(result.files[0].xml, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
-  assert.equal((result.files[0].xml.match(/<url>/g) ?? []).length, 48);
+  assert.equal((result.files[0].xml.match(/<url>/g) ?? []).length, 51);
   assert.match(result.files[0].xml, /<loc>https:\/\/mellimax\.shop\/ai-info<\/loc>/);
+  for (const route of ["/privacidade", "/termos", "/contato"]) assert.ok(result.files[0].xml.includes(`<loc>https://mellimax.shop${route}</loc>`), route);
   assert.match(result.files[0].xml, /<loc>https:\/\/mellimax\.shop\/produto\/produto-39<\/loc>/);
   assert.match(result.files[0].xml, /<loc>https:\/\/mellimax\.shop\/blog\/post-2<\/loc>\n    <lastmod>2026-12-05<\/lastmod>/);
   assert.doesNotMatch(result.files[0].xml, /painel-mx/);
@@ -113,12 +114,12 @@ test("buildSitemap: acima de 50.000 URLs vira sitemapindex com arquivos de até 
   const posts = [{ slug: "post-1", date: "2026-12-02" }];
   const result = buildSitemap(products, posts);
   assert.equal(result.index, true);
-  assert.equal(result.total, 2 * MAX_SITEMAP_URLS + 14);
+  assert.equal(result.total, 2 * MAX_SITEMAP_URLS + 17);
   assert.deepEqual(result.files.map((file) => file.name), ["sitemap-1.xml", "sitemap-2.xml", "sitemap-3.xml", "sitemap.xml"]);
   const parts = result.files.slice(0, 3);
   assert.deepEqual(
     parts.map((part) => (part.xml.match(/<url>/g) ?? []).length),
-    [MAX_SITEMAP_URLS, MAX_SITEMAP_URLS, 14],
+    [MAX_SITEMAP_URLS, MAX_SITEMAP_URLS, 17],
   );
   for (const part of parts) assert.match(part.xml, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset /);
   const index = result.files[3].xml;

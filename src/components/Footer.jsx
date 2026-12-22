@@ -10,6 +10,9 @@ const INSTITUTIONAL = [
   { to: "/envios", label: "Envios" },
   { to: "/trocas", label: "Trocas e Devoluções" },
   { to: "/ai-info", label: "Informações da Loja" },
+  { to: "/contato", label: "Contato" },
+  { to: "/privacidade", label: "Política de Privacidade" },
+  { to: "/termos", label: "Termos de Uso" },
 ];
 
 const PAYMENTS = ["Pix", "Cartão de Crédito", "Cripto"];

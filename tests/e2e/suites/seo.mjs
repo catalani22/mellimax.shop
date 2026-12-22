@@ -152,6 +152,34 @@ export default async function ({ base, check, newPage }) {
     `${info.title} | ${info.canonical.join(",")}`,
   );
 
+  const LEGAL = [
+    ["/privacidade", "Política de Privacidade", "WebPage", "Páginas relacionadas"],
+    ["/termos", "Termos de Uso e de Compra", "WebPage", "Páginas relacionadas"],
+    ["/contato", "Contato", "ContactPage", "Páginas de ajuda"],
+  ];
+  for (const [urlPath, heading, type, lastSection] of LEGAL) {
+    const legal = await get(base, urlPath);
+    check(
+      `${urlPath}: HTML inicial com título, canonical, JSON-LD e o texto completo da página legal`,
+      legal.status === 200 &&
+        legal.title === `${heading} | MeLLi Max Shop` &&
+        (legal.meta("name", "description") ?? "").length >= 70 &&
+        legal.meta("property", "og:title") === `${heading} | MeLLi Max Shop` &&
+        legal.canonical.join() === `${STORE}${urlPath}` &&
+        legal.jsonLd.length === 1 &&
+        legal.jsonLd[0]["@graph"].map((node) => node["@type"]).join() === `${type},Organization` &&
+        legal.jsonLd[0]["@graph"][0].url === `${STORE}${urlPath}` &&
+        legal.root.includes(`<h1 id="ssr-title">${heading}</h1>`) &&
+        legal.root.includes(`<h2>${lastSection}</h2>`) &&
+        legal.root.includes("NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA") &&
+        legal.root.includes("70.543.694/0001-99") &&
+        legal.root.includes("Última atualização: 22 de dezembro de 2026") &&
+        !/mercado\s*(livre|pago|envios)|aliexpress|shopee|amazon|a definir|em cadastro/i.test(legal.root) &&
+        !/\b(TODO|TBD|FIXME)\b/.test(legal.root),
+      `${legal.status} | ${legal.title} | ${legal.canonical.join(",")} | ${legal.jsonLd.map((node) => node["@graph"]?.map((n) => n["@type"]).join()).join(";")}`,
+    );
+  }
+
   for (const [urlPath, expected] of [
     [`/produto/${first.slug}/`, `/produto/${first.slug}`],
     ["/blog/", "/blog"],
@@ -176,11 +204,11 @@ export default async function ({ base, check, newPage }) {
   const llmsText = await llms.text();
   check(
     "llms.txt: arquivo de texto com a ficha da loja e os links canônicos",
-    llms.status === 200 && (llms.headers.get("content-type") ?? "").includes("text/plain") && llmsText.startsWith("# MeLLi Max Shop") && ["/ai-info", "/faq", "/envios", "/trocas", "/blog"].every((route) => llmsText.includes(`https://mellimax.shop${route}`)) && !/painel-mx|NETUNO|mercado/i.test(llmsText),
+    llms.status === 200 && (llms.headers.get("content-type") ?? "").includes("text/plain") && llmsText.startsWith("# MeLLi Max Shop") && ["/ai-info", "/faq", "/envios", "/trocas", "/blog", "/privacidade", "/termos", "/contato"].every((route) => llmsText.includes(`https://mellimax.shop${route}`)) && !/painel-mx|NETUNO|mercado/i.test(llmsText),
     `${llms.status} ${llms.headers.get("content-type")}`,
   );
   const sitemap = await fetch(`${base}/sitemap.xml`).then((response) => response.text());
-  check("sitemap.xml: inclui /ai-info e mantém todos os produtos", sitemap.includes("<loc>https://mellimax.shop/ai-info</loc>") && (sitemap.match(/<loc>https:\/\/mellimax\.shop\/produto\//g) ?? []).length === catalog.filter((item) => item.active === 1).length && !sitemap.includes("painel-mx"));
+  check("sitemap.xml: inclui /ai-info e as páginas legais e mantém todos os produtos", sitemap.includes("<loc>https://mellimax.shop/ai-info</loc>") && ["/privacidade", "/termos", "/contato"].every((route) => sitemap.includes(`<loc>https://mellimax.shop${route}</loc>`)) && (sitemap.match(/<loc>https:\/\/mellimax\.shop\/produto\//g) ?? []).length === catalog.filter((item) => item.active === 1).length && !sitemap.includes("painel-mx"));
 
   const page = await newPage({});
   await page.goto(`/produto/${first.slug}`);
@@ -250,5 +278,58 @@ export default async function ({ base, check, newPage }) {
       footerLink === "Informações da Loja" &&
       infoPage.ssr === 0,
     JSON.stringify({ title: infoPage.title, ld: infoPage.jsonLd.map((node) => node["@type"] ?? node["@graph"]?.map((n) => n["@type"]).join()), footerLink, ssr: infoPage.ssr }),
+  );
+
+  await page.goto("/privacidade");
+  await page.waitFor(`document.querySelector('h1')?.textContent.trim() === 'Política de Privacidade'`, { label: "página /privacidade" });
+  const privacy = await head(page);
+  const privacyText = await page.evaluate("document.querySelector('main')?.textContent.replace(/\\s+/g, ' ') ?? ''");
+  const footerLegal = await page.evaluate("['/contato', '/privacidade', '/termos'].map((href) => document.querySelector('footer a[href=\"' + href + '\"]')?.textContent.trim() ?? '')");
+  check(
+    "/privacidade no navegador: título, canonical, JSON-LD único, razão social e CNPJ visíveis e links legais no rodapé",
+    privacy.title === "Política de Privacidade | MeLLi Max Shop" &&
+      privacy.canonical.join() === `${STORE}/privacidade` &&
+      privacy.jsonLd.length === 1 &&
+      privacy.jsonLd[0]["@graph"].map((node) => node["@type"]).join() === "WebPage,Organization" &&
+      privacy.ssr === 0 &&
+      privacyText.includes("NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA") &&
+      privacyText.includes("70.543.694/0001-99") &&
+      privacyText.includes("Última atualização: 22 de dezembro de 2026") &&
+      JSON.stringify(footerLegal) === JSON.stringify(["Contato", "Política de Privacidade", "Termos de Uso"]),
+    JSON.stringify({ title: privacy.title, canonical: privacy.canonical, ld: privacy.jsonLd.map((node) => node["@type"] ?? node["@graph"]?.map((n) => n["@type"]).join()), ssr: privacy.ssr, footerLegal }),
+  );
+
+  await page.evaluate("(() => { [...document.querySelectorAll('main a')].find((anchor) => anchor.textContent.trim() === 'Termos de Uso e de Compra')?.click(); })()");
+  await page.waitFor(`location.pathname === '/termos' && document.querySelector('h1')?.textContent.trim() === 'Termos de Uso e de Compra'`, { label: "link da Política para os Termos" });
+  const terms = await head(page);
+  const termsText = await page.evaluate("document.querySelector('main')?.textContent.replace(/\\s+/g, ' ') ?? ''");
+  check(
+    "link interno da Política leva aos Termos sem recarregar a página, com canonical e JSON-LD próprios",
+    terms.title === "Termos de Uso e de Compra | MeLLi Max Shop" &&
+      terms.canonical.join() === `${STORE}/termos` &&
+      terms.jsonLd.length === 1 &&
+      terms.jsonLd[0]["@graph"].map((node) => node["@type"]).join() === "WebPage,Organization" &&
+      terms.ssr === 0 &&
+      termsText.includes("4 a 8 dias úteis") &&
+      termsText.includes("12 a 22 dias úteis") &&
+      termsText.includes("30 dias de garantia"),
+    JSON.stringify({ title: terms.title, canonical: terms.canonical, ld: terms.jsonLd.map((node) => node["@type"] ?? node["@graph"]?.map((n) => n["@type"]).join()), ssr: terms.ssr }),
+  );
+
+  await page.goto("/contato");
+  await page.waitFor(`document.querySelector('h1')?.textContent.trim() === 'Contato'`, { label: "página /contato" });
+  const contact = await head(page);
+  const contactLinks = await page.evaluate("[...document.querySelectorAll('main a')].map((anchor) => anchor.getAttribute('href'))");
+  check(
+    "/contato no navegador: e-mail, WhatsApp e as três redes oficiais como links, com dados da empresa",
+    contact.title === "Contato | MeLLi Max Shop" &&
+      contact.canonical.join() === `${STORE}/contato` &&
+      contact.jsonLd.length === 1 &&
+      contact.jsonLd[0]["@graph"].map((node) => node["@type"]).join() === "ContactPage,Organization" &&
+      contact.ssr === 0 &&
+      contactLinks.includes("mailto:suporte@mellimax.shop") &&
+      contactLinks.includes("https://wa.me/5521986271011") &&
+      ["https://instagram.com/mellimax.shop", "https://facebook.com/mellimax.shop", "https://tiktok.com/@mellimax.shop"].every((href) => contactLinks.includes(href)),
+    JSON.stringify({ title: contact.title, canonical: contact.canonical, ld: contact.jsonLd.map((node) => node["@type"] ?? node["@graph"]?.map((n) => n["@type"]).join()), links: contactLinks }),
   );
 }

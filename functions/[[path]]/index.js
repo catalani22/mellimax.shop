@@ -68,7 +68,7 @@ async function titlesOf(env, slugs) {
 }
 
 async function build(env, target) {
-  if (target.kind === "info") return infoContent();
+  if (target.kind === "info") return infoContent(target.path);
   if (target.slug.length > 200 || !SLUG_PATTERN.test(target.slug)) return notFoundContent(target.kind);
   if (target.kind === "product") {
     const product = await productOf(env, target.slug);

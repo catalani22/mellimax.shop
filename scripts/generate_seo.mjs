@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { isValidGtin, realBrand } from "../src/lib/contentRules.js";
 import { googleProductCategory } from "../src/lib/googleCategory.js";
 import { AI_INFO, AI_INFO_URL } from "../src/lib/aiInfo.js";
+import { LEGAL_PAGES } from "../src/lib/legal.js";
 import { productImage } from "../src/lib/images.js";
 import { SHARD_COUNT, shardFile } from "../src/lib/shards.js";
 import { STORE } from "../src/lib/store.js";
@@ -138,7 +139,7 @@ export function buildSitemap(products, posts) {
     { loc: `${STORE.url}/`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "1.0" },
     { loc: `${STORE.url}/blog`, lastmod: posts[0]?.date ?? STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
     ...posts.map((post) => ({ loc: `${STORE.url}/blog/${post.slug}`, lastmod: post.updated ?? post.date, changefreq: "monthly", priority: "0.8" })),
-    ...["/faq", "/envios", "/trocas", AI_INFO.path].map((p) => ({ loc: `${STORE.url}${p}`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.5" })),
+    ...["/faq", "/envios", "/trocas", AI_INFO.path, ...LEGAL_PAGES.map((page) => page.path)].map((p) => ({ loc: `${STORE.url}${p}`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.5" })),
   ];
   const items = [
     ...pages,
@@ -183,6 +184,7 @@ export function buildLlms() {
     `- [Envios e prazos](${STORE.url}/envios)`,
     `- [Trocas e devoluções](${STORE.url}/trocas)`,
     `- [Blog](${STORE.url}/blog)`,
+    ...LEGAL_PAGES.map((page) => `- [${page.title}](${STORE.url}${page.path})`),
     "",
   ].join("\n");
 }
@@ -237,7 +239,7 @@ export function generate({ publicDir = PUBLIC_DIR, dataDir = DATA_DIR, log = con
   const kb = (s) => `${(Buffer.byteLength(s) / 1024).toFixed(0)} KB`;
   log(`merchant-feed.xml: ${products.length} itens (catálogo ativo=${active.length}, todo produto publicável entra; sem imagem=${active.length - products.length}) com google_product_category em ${categorized} (${products.length - categorized} sem categoria) | marca real da fonte=${branded}, marca da loja=${products.length - branded} | ${kb(feed)}`);
   log(
-    `sitemap.xml: ${sitemap.total} URLs (home, blog, ${posts.length} posts, 4 institucionais, ${active.length} produtos) | ${
+    `sitemap.xml: ${sitemap.total} URLs (home, blog, ${posts.length} posts, ${4 + LEGAL_PAGES.length} institucionais, ${active.length} produtos) | ${
       sitemap.index ? `sitemapindex com ${sitemap.files.length - 1} arquivos (limite de ${MAX_SITEMAP_URLS} URLs por arquivo)` : "urlset único"
     } | ${sitemap.files.map((file) => `${file.name}=${kb(file.xml)}`).join(", ")}`,
   );

@@ -202,15 +202,16 @@ Card de despacho (regras puras em `src/lib/dispatch.js`): foto, SKU, quantidade 
 
 ## HTML inicial na borda
 
-`functions/[[path]]/index.js` roda no Cloudflare Pages antes de entregar o HTML de `/produto/<slug>`, `/blog/<slug>` e `/ai-info`, com `HTMLRewriter`:
+`functions/[[path]]/index.js` roda no Cloudflare Pages antes de entregar o HTML de `/produto/<slug>`, `/blog/<slug>`, `/ai-info`, `/privacidade`, `/termos` e `/contato`, com `HTMLRewriter`:
 
 - Produto: lê o slug no D1 e a ficha em `/data/details`, e injeta `<title>`, `meta description`, `og:*`, `twitter:*`, `<link rel="canonical">`, o JSON-LD de `Product` (o mesmo `productJsonLd` do cliente) e, dentro de `#root`, um bloco legível com nome, preço, disponibilidade, descrição e ficha. O React substitui esse bloco ao montar.
 - Post: mesma ideia a partir de `public/data/posts.json`, com JSON-LD de `Article` e links para os produtos citados.
+- Páginas de conteúdo (`/ai-info` e as páginas legais `/privacidade`, `/termos` e `/contato`): título, meta description, canonical, JSON-LD (`WebPage` ou `ContactPage` + `Organization`; `FAQPage` em `/ai-info`) e o texto completo da página, lidos de `src/lib/aiInfo.js` e `src/lib/legal.js`. As mesmas definições renderizam a página no React (`src/pages/InfoPage.jsx`), então o HTML inicial e a página montada dizem o mesmo. A razão social e o CNPJ aparecem nas páginas legais e no bloco de identidade da empresa, nunca no restante do conteúdo.
 - Slug inexistente ou inativo responde **HTTP 404** com `noindex` (só nesse caso; as outras rotas não mudam).
 - `www.mellimax.shop` e barra final (`/produto/x/`) respondem **301** para a URL canônica.
 - Se o banco ou os arquivos falharem, a página sai como antes (HTML padrão da loja), sem erro.
 
-O que o servidor injeta leva `data-ssr`; `useDocumentMeta` remove essas marcas e devolve os padrões do `index.html` ao montar a aplicação, então nunca ficam tags duplicadas depois de uma navegação interna. A lógica pura (título, meta, JSON-LD, HTML do bloco, 404 e redirecionamentos) fica em `functions/_lib/seo.js` e é coberta por `tests/unit/prerender.test.mjs` e `tests/unit/ssr-route.test.mjs`; o resultado no servidor real é coberto por `tests/e2e/suites/seo.mjs`.
+O que o servidor injeta leva `data-ssr`; `useDocumentMeta` remove essas marcas e devolve os padrões do `index.html` ao montar a aplicação, então nunca ficam tags duplicadas depois de uma navegação interna. A lógica pura (título, meta, JSON-LD, HTML do bloco, 404 e redirecionamentos) fica em `functions/_lib/seo.js` e é coberta por `tests/unit/prerender.test.mjs`, `tests/unit/ssr-route.test.mjs` e `tests/unit/legal.test.mjs`; o resultado no servidor real é coberto por `tests/e2e/suites/seo.mjs`.
 
 ## SEO e quarentena
 

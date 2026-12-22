@@ -59,8 +59,11 @@ export const AI_INFO = Object.freeze({
         "Perguntas frequentes",
         "Envios e prazos",
         "Trocas e devoluções",
+        "Contato",
+        "Política de Privacidade",
+        "Termos de Uso e de Compra",
       ],
-      hrefs: ["/", "/blog", "/faq", "/envios", "/trocas"],
+      hrefs: ["/", "/blog", "/faq", "/envios", "/trocas", "/contato", "/privacidade", "/termos"],
     },
   ],
   questions: [

@@ -63,7 +63,7 @@ export default async function run({ base, newPage, check, shots }) {
 
   const sitemap = await fetch(`${base}/sitemap.xml`).then((response) => response.text());
   const urls = sitemap.match(/<loc>[^<]+<\/loc>/g) ?? [];
-  check("sitemap: urlset único com home, blog, posts, institucionais e produtos, incluindo os posts novos", /^<\?xml[^>]*>\n<urlset /.test(sitemap) && urls.length === 1 + 1 + posts.length + 4 + active.length && generated.every((post) => sitemap.includes(`https://mellimax.shop/blog/${post.slug}</loc>`)), `${urls.length} URLs`);
+  check("sitemap: urlset único com home, blog, posts, institucionais e produtos, incluindo os posts novos", /^<\?xml[^>]*>\n<urlset /.test(sitemap) && urls.length === 1 + 1 + posts.length + 7 + active.length && generated.every((post) => sitemap.includes(`https://mellimax.shop/blog/${post.slug}</loc>`)), `${urls.length} URLs`);
 
   check("blog diário: 2 posts gerados pelo motor no posts.json, com destaques, tags e produtos reais", generated.length === 2 && generated.every((post) => post.highlights.length >= 2 && post.tags.length >= 3 && post.products.every((slug) => catalog.some((product) => product.slug === slug && product.active === 1)) && post.body.length >= 3 && post.body.length <= 4), `${generated.length} posts`);
 

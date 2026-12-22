@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as route from "../../functions/[[path]]/index.js";
+import { infoContent } from "../../functions/_lib/seo.js";
+import { COMPANY } from "../../src/lib/company.js";
 import { shardPath } from "../../src/lib/shards.js";
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
@@ -180,6 +182,31 @@ test("/ai-info: 200 com canonical e grafo JSON-LD", async () => {
   assert.ok(page.appended.includes('<link rel="canonical" data-ssr="1" href="https://mellimax.shop/ai-info">'));
   assert.equal(JSON.parse(page.appended.match(/data-ssr="1">(.*)<\/script>/)[1])["@graph"].length, 3);
   assert.ok(page.root.includes("Informações sobre a loja"));
+});
+
+test("/privacidade, /termos e /contato: 200 com título, canonical, JSON-LD e o texto completo, sem consultar dados", async () => {
+  const types = { "/privacidade": "WebPage", "/termos": "WebPage", "/contato": "ContactPage" };
+  for (const [path, type] of Object.entries(types)) {
+    const env = makeEnv();
+    const { response, page } = await served(env, path);
+    const expected = infoContent(path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("etag"), null, path);
+    assert.equal(page.title, expected.title, path);
+    assert.equal(page.metas['meta[name="description"]'].content, expected.description, path);
+    assert.equal(page.metas['meta[property="og:url"]'].content, expected.url, path);
+    assert.equal(page.metas['meta[property="og:type"]'].content, "website", path);
+    assert.equal(page.metas['meta[name="robots"]'], undefined, path);
+    assert.ok(page.appended.includes(`<link rel="canonical" data-ssr="1" href="${expected.url}">`), path);
+    assert.deepEqual(JSON.parse(page.appended.match(/data-ssr="1">(.*)<\/script>/)[1])["@graph"].map((node) => node["@type"]), [type, "Organization"], path);
+    assert.equal(page.root, expected.body, path);
+    assert.ok(page.root.includes("<h1 id=\"ssr-title\">") && page.root.includes("NETUNO BZ COMERCIO SERVICOS") && page.root.includes("70.543.694/0001-99"), path);
+    assert.equal(env.calls.length, 0, path);
+  }
+  const contato = infoContent("/contato").body;
+  assert.ok(contato.includes(`<li><a href="mailto:suporte@mellimax.shop">E-mail: suporte@mellimax.shop</a></li>`));
+  assert.ok(contato.includes(`<li><a href="https://wa.me/${COMPANY.supportWhatsapp}">WhatsApp: +55 21 98627-1011</a></li>`));
+  assert.ok(infoContent("/privacidade").body.includes('<li><a href="/termos">Termos de Uso e de Compra</a></li>'));
 });
 
 test("outras rotas: HTML estático passa intacto, sem reescrita", async () => {

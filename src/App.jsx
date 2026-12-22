@@ -16,6 +16,9 @@ import Faq from "./pages/Faq";
 import Envios from "./pages/Envios";
 import Trocas from "./pages/Trocas";
 import AiInfo from "./pages/AiInfo";
+import Contato from "./pages/Contato";
+import Privacidade from "./pages/Privacidade";
+import Termos from "./pages/Termos";
 import ResetPassword from "./pages/ResetPassword";
 
 const Account = lazy(() => import("./pages/Account"));
@@ -91,6 +94,9 @@ function Shell() {
             <Route path="/envios" element={<Envios />} />
             <Route path="/trocas" element={<Trocas />} />
             <Route path="/ai-info" element={<AiInfo />} />
+            <Route path="/privacidade" element={<Privacidade />} />
+            <Route path="/termos" element={<Termos />} />
+            <Route path="/contato" element={<Contato />} />
             <Route path="/minha-conta" element={lazyPage(Account)} />
             <Route path="/redefinir-senha" element={<ResetPassword />} />
             <Route path="/checkout" element={lazyPage(Checkout)} />

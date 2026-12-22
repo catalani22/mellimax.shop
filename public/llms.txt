@@ -56,6 +56,9 @@ Ficha oficial da loja em linguagem simples, para mecanismos de busca e assistent
 - [Perguntas frequentes](https://mellimax.shop/faq)
 - [Envios e prazos](https://mellimax.shop/envios)
 - [Trocas e devoluções](https://mellimax.shop/trocas)
+- [Contato](https://mellimax.shop/contato)
+- [Política de Privacidade](https://mellimax.shop/privacidade)
+- [Termos de Uso e de Compra](https://mellimax.shop/termos)
 
 ## Páginas oficiais
 - [Página inicial](https://mellimax.shop/)
@@ -64,3 +67,6 @@ Ficha oficial da loja em linguagem simples, para mecanismos de busca e assistent
 - [Envios e prazos](https://mellimax.shop/envios)
 - [Trocas e devoluções](https://mellimax.shop/trocas)
 - [Blog](https://mellimax.shop/blog)
+- [Política de Privacidade](https://mellimax.shop/privacidade)
+- [Termos de Uso e de Compra](https://mellimax.shop/termos)
+- [Contato](https://mellimax.shop/contato)

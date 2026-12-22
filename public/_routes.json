@@ -9,6 +9,9 @@
     "/envios",
     "/trocas",
     "/ai-info",
+    "/privacidade",
+    "/termos",
+    "/contato",
     "/api/*",
     "/media/*",
     "/painel-mx"

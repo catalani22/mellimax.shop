@@ -63,11 +63,13 @@ test("canonicalRedirect: previews do Pages e outros hosts não são redirecionad
   assert.equal(canonicalRedirect(new URL("https://www.exemplo.com/produto/abc-1")), null);
 });
 
-test("pageTarget: só produto, post e /ai-info entram no pré-render", () => {
+test("pageTarget: só produto, post e as páginas de conteúdo entram no pré-render", () => {
   assert.deepEqual(pageTarget("/produto/abc-1"), { kind: "product", slug: "abc-1" });
   assert.deepEqual(pageTarget("/produto/abc-1/"), { kind: "product", slug: "abc-1" });
   assert.deepEqual(pageTarget("/blog/guia-de-compras"), { kind: "post", slug: "guia-de-compras" });
-  assert.deepEqual(pageTarget("/ai-info"), { kind: "info" });
+  assert.deepEqual(pageTarget("/ai-info"), { kind: "info", path: "/ai-info" });
+  for (const path of ["/privacidade", "/termos", "/contato"]) assert.deepEqual(pageTarget(path), { kind: "info", path }, path);
+  assert.deepEqual(pageTarget("/privacidade/"), { kind: "info", path: "/privacidade" });
   for (const path of ["/", "/produto", "/produto/a/b", "/blog", "/faq", "/minha-conta", "/checkout", "/pedido/1", "/painel-mx", "/PRODUTO/abc-1"]) assert.equal(pageTarget(path), null, path);
 });
 

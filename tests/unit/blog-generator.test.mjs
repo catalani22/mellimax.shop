@@ -282,7 +282,7 @@ test("gerador: grava 2 posts em posts.json, com slug e produto novos, roda o SEO
   for (const file of ["sitemap.xml", "merchant-feed.xml", "robots.txt", "llms.txt"]) assert.ok(fs.existsSync(path.join(data.publicDir, file)), file);
   const sitemap = fs.readFileSync(path.join(data.publicDir, "sitemap.xml"), "utf8");
   assert.ok(sitemap.includes(`/blog/${first.slug}</loc>`) && sitemap.includes(`/blog/${second.slug}</loc>`));
-  assert.ok(logs.some((line) => /^sitemap\.xml: 14 URLs/.test(line)), logs.join("\n"));
+  assert.ok(logs.some((line) => /^sitemap\.xml: 17 URLs/.test(line)), logs.join("\n"));
   assert.equal(logs.join("\n").includes("chave-a"), false);
 
   const again = await run({ count: 2, dataDir: data.dataDir, publicDir: data.publicDir, keys: KEYS, call, log: () => {}, now: NOW });
