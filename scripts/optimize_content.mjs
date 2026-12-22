@@ -18,7 +18,7 @@ export const SYSTEM =
 export const INSTRUCTIONS =
   "Para cada produto recebido, produza em português do Brasil:\n" +
   "- title: 15 a 150 caracteres, no formato marca (se houver) + tipo de produto + até 3 atributos que constam dos fatos. Sem preço, sem 'frete grátis', sem promoção, sem CAIXA ALTA, sem repetir a mesma palavra, sem palavras em inglês. Quando o produto tem várias opções de cor, tamanho ou modelo, não destaque uma só no título.\n" +
-  "- paragraphs: 2 parágrafos curtos (60 a 320 caracteres cada), em texto corrido, dizendo o que é o produto, para que serve e quais opções, cores, tamanhos ou medidas ele tem segundo os fatos. Sem lista, sem preço, sem promessa de saúde ou de compatibilidade não citada nos fatos.\n" +
+  "- paragraphs: 2 parágrafos curtos (60 a 320 caracteres cada), em texto corrido, dizendo o que é o produto, para que serve e quais opções, cores, tamanhos ou medidas ele tem segundo os fatos. Sem lista, sem preço, sem promessa de saúde ou de compatibilidade não citada nos fatos. Não fale de prazo de entrega, dias úteis, frete, envio, garantia nem troca.\n" +
   "- bullets: 3 a 5 itens curtos de ficha técnica (até 90 caracteres), só com o que existe nos fatos: opções (cores, tamanhos, capacidades), medidas, marca, modelo, categoria. Se um dado estiver como (não informado), não cite. Se não houver dado para um bullet, não invente.\n" +
   'Devolva exatamente este formato: {"produtos":[{"n":1,"title":"...","paragraphs":["...","..."],"bullets":["...","..."]}]} com todos os produtos recebidos, repetindo o número n de cada um. Nunca escreva código, SKU ou referência de produto nos textos.';
 
@@ -94,11 +94,19 @@ const parseArgs = (argv) => {
   return options;
 };
 
+const overrideCandidate = (override) => ({
+  title: String(override?.titulo ?? "").trim(),
+  paragraphs: Array.isArray(override?.paragrafos) ? override.paragrafos.filter((item) => typeof item === "string") : [],
+  bullets: Array.isArray(override?.bullets) ? override.bullets.filter((item) => typeof item === "string") : [],
+});
+
+export const storedOverrideValid = (override, facts) => Boolean(override) && override.fatos === factsHash(facts) && validateContent(overrideCandidate(override), facts).ok;
+
 const pendingProducts = (factsList, overrides, retryRejected) => {
   const rejected = retryRejected ? {} : overrides.recusados ?? {};
   return factsList.filter((facts) => {
     const current = overrides.itens?.[facts.sku];
-    if (current?.fatos === factsHash(facts)) return false;
+    if (current && storedOverrideValid(current, facts)) return false;
     if (rejected[facts.sku] === factsHash(facts)) return false;
     return true;
   });

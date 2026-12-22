@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { cutStuffing, dedupeTitles, detailsText, factsHash, fallbackDescription, isGenericBrand, isGenericModel, isValidGtin, normalizeTitle, realBrand, titleIssues, validateContent } from "../../src/lib/contentRules.js";
+import { cutStuffing, dedupeTitles, detailsText, factsHash, fallbackDescription, isGenericBrand, isGenericModel, isValidGtin, normalizeTitle, realBrand, textIssues, titleIssues, validateContent } from "../../src/lib/contentRules.js";
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
 const catalog = JSON.parse(read("public/data/catalog.json"));
@@ -91,7 +91,10 @@ test("validação de conteúdo: só publica o que está inteiramente apoiado nos
   assert.equal(validateContent({ ...good, paragraphs: ["Curto."] }, facts).ok, false, "descrição curta demais");
   assert.equal(validateContent({ ...good, bullets: ["x".repeat(120)] }, facts).ok, false, "bullet longo");
   assert.equal(validateContent({ ...good, title: "Cadeira gamer reclinável 20 cm" }, facts).ok, false, "título de outro produto");
-  assert.equal(validateContent({ ...good, paragraphs: [...good.paragraphs, "Garantia de 30 dias e entrega em 12 a 22 dias úteis."] }, facts).ok, true, "prazos reais da loja são fatos");
+  assert.deepEqual(validateContent({ ...good, paragraphs: [...good.paragraphs, "Entrega em 12 a 22 dias úteis."] }, facts).reasons, ["promessa de prazo de entrega"], "a descrição não promete prazo de entrega");
+  assert.equal(validateContent({ ...good, paragraphs: [...good.paragraphs, "Compatível com o mercado envios."] }, facts).ok, false);
+  assert.ok(textIssues("Prazo de entrega: 5 dias corridos", facts).includes("promessa de prazo de entrega"));
+  assert.deepEqual(textIssues("Garantia de 30 dias contra defeitos.", facts), []);
 });
 
 test("descrição determinística usa só opções, medidas e marca reais", () => {

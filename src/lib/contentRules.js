@@ -4,7 +4,8 @@ const PROMOTION =
   /\bfrete\s+gr[áa]tis(?:\s+para\s+(?:o\s+)?(?:todo\s+(?:o\s+)?)?brasil)?|\b(?:promo[çc][ãa]o|descontos?|ofertas?|baratos?|liquida[çc][ãa]o|gr[áa]tis|cripto)\b|\b\d+\s*%\s*(?:off|de\s+desconto)\b|\bpix\b/gi;
 const BROKEN_TRANSLATION = /a-prova-d|proof-d|d['’]agua|d\s*water\s*proof|waterproof|anti\d/i;
 const ENGLISH_LOANWORDS = /\b(waterproof|women|men|proof|wireless|earphone)\b|\bhot\b(?!\s*-?\s*swap)|\bnew\s+(?:arrival|style|design|version)\b/i;
-const FORBIDDEN_IN_CONTENT = /\b(?:https?:\/\/|www\.|@[a-z0-9.-]+\.[a-z]{2,})|\b(?:r\$|pre[çc]o|promo[çc][ãa]o|desconto|oferta|liquida[çc][ãa]o|barato|custo|margem|lucro|fornecedor|atacado|aliexpress|mercado\s+livre|mercado\s+pago|shopee|amazon)\b/i;
+const FORBIDDEN_IN_CONTENT = /\b(?:https?:\/\/|www\.|@[a-z0-9.-]+\.[a-z]{2,})|\b(?:r\$|pre[çc]o|promo[çc][ãa]o|desconto|oferta|liquida[çc][ãa]o|barato|custo|margem|lucro|fornecedor|atacado|aliexpress|mercado\s+livre|mercado\s+envios|mercado\s+pago|shopee|amazon)\b/i;
+const DELIVERY_PROMISE = /\b\d+\s*a\s*\d+\s*dias\b|\bdias\s+(corridos|[úu]teis)\b|prazo (estimado )?de entrega/i;
 const HEALTH_CLAIMS = /\b(?:cura|curar|tratamento|rem[ée]dio|medicamento|emagrec|perder\s+peso|detox|diagn[óo]stic|previne|c[âa]ncer|afrodis[íi]aco|anti\s+idade)\b/i;
 const KNOWN_BRANDS = /\b(?:iphone|ipad|samsung|xiaomi|redmi|huawei|motorola|sony|apple|nintendo|playstation|ps[45]|xbox|macbook|lenovo|dell|acer|asus)\b/gi;
 export const MAX_TITLE = 150;
@@ -229,6 +230,7 @@ export function textIssues(text, facts, bag = factsBag(facts)) {
   const reasons = [];
   if (FORBIDDEN_IN_CONTENT.test(value)) reasons.push("menção proibida (preço, promoção, marketplace ou custo)");
   if (HEALTH_CLAIMS.test(value)) reasons.push("promessa de saúde");
+  if (DELIVERY_PROMISE.test(value)) reasons.push("promessa de prazo de entrega");
   for (const number of numbersIn(value)) if (!bag.numbers.has(number)) reasons.push("número fora dos fatos");
   for (const brand of value.match(KNOWN_BRANDS) ?? []) if (!bag.text.toLowerCase().includes(brand.toLowerCase())) reasons.push("marca compatível citada sem estar nos fatos");
   if (!String(facts.model ?? "").trim() && /\bmodelos?\s*[:：]?\s*[A-Z0-9][A-Z0-9-]{2,}/.test(value)) reasons.push("modelo citado sem estar nos fatos");
