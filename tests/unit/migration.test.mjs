@@ -167,3 +167,25 @@ test("migration 0011: cria password_resets apenas quando a tabela não existe e 
   assert.throws(() => fresh.exec("INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (2, 'novo', datetime('now'))"), /FOREIGN KEY constraint failed/);
   assert.equal(fresh.prepare("SELECT COUNT(*) AS total FROM password_resets").get().total, 0);
 });
+
+test("migration 0012: acrescenta attribution_source nos pedidos com indice, sem perder dados e de forma idempotente", () => {
+  const sql = read("db/migrations/0012_atribuicao_pedidos.sql");
+  const statements = splitStatements(sql);
+  assert.equal(statements.length, 2);
+  assert.deepEqual(planMigration(sql, { columns: {}, tables: [] }), statements);
+  const old = SCHEMA.replace("  attribution_source TEXT NOT NULL DEFAULT '',\n", "").replace("CREATE INDEX IF NOT EXISTS idx_orders_attribution ON orders(attribution_source, status);\n", "");
+  assert.notEqual(old, SCHEMA);
+  assert.equal(old.includes("attribution"), false);
+  const db = open(old);
+  db.exec("INSERT INTO users (id, email, name, cpf, referral_code) VALUES (1, 'cliente@example.com', 'Cliente', '52998224725', 'REFAAAAA1')");
+  db.exec("INSERT INTO orders (id, user_id, cpf, status, payment_method, total_brl) VALUES (1, 1, '52998224725', 'paid', 'pix_cora', 100)");
+  const pending = planMigration(sql, { columns: columnsOf(info(db)), tables: [] });
+  assert.equal(pending.length, 2);
+  for (const statement of pending) db.exec(`${statement};`);
+  assert.deepEqual(planMigration(sql, { columns: columnsOf(info(db)), tables: [] }), []);
+  assert.equal(db.prepare("SELECT id, attribution_source, total_brl FROM orders").get().attribution_source, "");
+  assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_orders_attribution'").get());
+  const fresh = open(SCHEMA);
+  assert.deepEqual(planMigration(sql, { columns: columnsOf(info(fresh)), tables: [] }), []);
+  assert.ok(new RegExp("^  attribution_source ", "m").test(SCHEMA));
+});

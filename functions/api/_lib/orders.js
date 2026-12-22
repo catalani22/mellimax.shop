@@ -5,6 +5,7 @@ import { validateCoupon } from "./genius.js";
 import { createInvoice } from "./nowpayments.js";
 import { cancelPendingOrder, confirmOrderPaid, PAYMENT_METHODS, paymentAvailability, ProviderError, providerFetch, requestOrigin, requireMethod } from "./payments.js";
 import { buildPixBrCode, pixTxid } from "./pix.js";
+import { isAttributionSource } from "../../../src/lib/attribution.js";
 import { priceBreakdown } from "../../../src/lib/geniusRules.js";
 
 export { cancelPendingOrder, confirmOrderPaid, PAYMENT_METHODS };
@@ -12,7 +13,7 @@ export { cancelPendingOrder, confirmOrderPaid, PAYMENT_METHODS };
 const MAX_ITEMS = 20;
 const MAX_QTY = 10;
 const ORDERS_PER_HOUR = 20;
-const ORDER_COLUMNS = "id, status, payment_method, payment_status, payment_txid, payment_url, payment_payload, subtotal_brl, discount_genius_brl, discount_pix_brl, total_brl, coupon_code, created_at, paid_at, shipped_at, tracking_code, carrier";
+const ORDER_COLUMNS = "id, status, payment_method, payment_status, payment_txid, payment_url, payment_payload, subtotal_brl, discount_genius_brl, discount_pix_brl, total_brl, coupon_code, attribution_source, created_at, paid_at, shipped_at, tracking_code, carrier";
 
 const number = (value) => Number(value ?? 0);
 
@@ -92,7 +93,7 @@ const paymentView = (row) => {
   const awaiting = row.status === "awaiting_payment";
   return {
     method: row.payment_method,
-    status: awaiting ? row.payment_status || "awaiting" : "paid",
+    status: awaiting ? row.payment_status || "awaiting" : row.payment_status === "refunded" ? "refunded" : "paid",
     txid: row.payment_txid || null,
     brCode: row.payment_method === "pix_cora" && awaiting ? stored.brCode ?? null : null,
     url: awaiting && row.payment_method !== "pix_cora" && row.payment_url ? row.payment_url : null,
@@ -108,6 +109,7 @@ export const orderView = (row, items, shipping = null, payment = undefined) => (
   paymentDiscount: number(row.discount_pix_brl),
   total: number(row.total_brl),
   couponCode: row.coupon_code,
+  attributionSource: row.attribution_source ?? "",
   createdAt: row.created_at,
   paidAt: row.paid_at ?? null,
   trackingCode: row.tracking_code ?? "",
@@ -245,3 +247,15 @@ export const orderPayment = async (db, userId, orderId) => {
   if (!row || number(row.user_id) !== number(userId)) throw new ApiError(404, "Pedido não encontrado.");
   return { row, payment: paymentView(row) };
 };
+
+export async function setOrderSource(db, userId, orderId, source) {
+  if (!isAttributionSource(source)) throw new ApiError(400, "Resposta inválida. Escolha uma das opções.");
+  const value = source.trim();
+  const own = () => db.prepare("SELECT attribution_source FROM orders WHERE id = ? AND user_id = ?").bind(orderId, userId).first();
+  const current = await own();
+  if (!current) throw new ApiError(404, "Pedido não encontrado.");
+  if (!current.attribution_source) {
+    await db.prepare("UPDATE orders SET attribution_source = ? WHERE id = ? AND user_id = ? AND attribution_source = ''").bind(value, orderId, userId).run();
+  }
+  return { id: number(orderId), attributionSource: (await own())?.attribution_source ?? "" };
+}

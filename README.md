@@ -56,7 +56,7 @@ npm run dev             # só o frontend, sem API (recarrega ao salvar)
 cp .dev.vars.example .dev.vars   # segredo local da sessão (nunca versionado)
 npm run db:reset        # cria o D1 local em .wrangler/state e aplica db/schema.sql
 npm run db:seed         # carrega os produtos no D1 local
-npm run db:migrate      # aplica no D1 local as migrations idempotentes (db/migrations/0008 a 0010)
+npm run db:migrate      # aplica no D1 local as migrations idempotentes (db/migrations/0008 a 0012)
 npm run db:migrate:remote   # o mesmo no D1 remoto mellimax-shop-db (precisa de CLOUDFLARE_API_TOKEN e CI=true)
 npm run build
 npm run preview:full    # o build de dist + Pages Functions + D1 local em http://localhost:8788
@@ -70,7 +70,7 @@ npm run blog:daily -- --count=3      # outro número de posts (1 a 10)
 npm run hero:videos      # baixa, corta e envia ao R2 os vídeos do Mega Banner (ffmpeg + CLOUDFLARE_API_TOKEN)
 npm test                 # testes da API e das regras no Node, com D1 simulado
 npm run test:e2e         # Chrome headless contra o build, servido pelo wrangler pages dev (D1 zerado a cada suíte)
-E2E_ONLY=cart.mjs npm run test:e2e   # roda uma suíte só (public, account, genius, cart, payments, vitrine, admin, admin-off, midia, blog ou extensao)
+E2E_ONLY=cart.mjs npm run test:e2e   # roda uma suíte só (public, account, genius, cart, payments, posvenda, vitrine, admin, admin-off, midia, blog, seo ou extensao)
 ```
 
 O D1 local usa `wrangler.local.toml` (somente para `wrangler d1 execute`). Em produção, o banco é o bloco `[[d1_databases]]` do `wrangler.toml`, com o `database_id` real, e o schema é aplicado com `npx wrangler d1 execute mellimax-shop-db --remote --file=db/schema.sql` e depois `--file=db/seed_products.sql` (com `CLOUDFLARE_API_TOKEN` no ambiente e `CI=true`). O seed não pode ter `BEGIN TRANSACTION`, que o D1 remoto recusa. Bancos criados com o schema de uma fatia anterior recebem `db/migrations/*.sql` (um arquivo por fatia, na ordem); banco novo usa só `db/schema.sql`. A partir da `0008` as migrations são idempotentes: `scripts/migrate.mjs` lê `PRAGMA table_info` e só executa o que ainda falta (um `ADD COLUMN` de coluna que já existe é pulado), então pode ser rodada de novo sem erro; o schema novo de uma fatia sempre entra junto em `db/schema.sql`, que é o que os testes usam.
@@ -175,6 +175,10 @@ Rota oculta (`src/pages/Admin.jsx`, carregada só nessa rota), fora do Header e 
 - `functions/api/admin/_middleware.js` valida o acesso em todas as rotas, menos `login` e `logout`. Login aceita 5 falhas por IP a cada 15 minutos; Bearer errado, 30.
 - Sem `ADMIN_SECRET_TOKEN` configurada, tudo em `/api/admin/*` responde 503 "Painel indisponível no momento." e a página mostra um aviso, sem detalhes internos. Para liberar, cadastre a variável (tipo Secret) no projeto Pages, em produção e preview.
 - Local: `npx wrangler pages dev dist --d1 DB=mellimax-shop-db --persist-to .wrangler/state --binding ADMIN_SECRET_TOKEN=<chave local de 32 caracteres>`.
+- Card **Como os clientes nos encontraram**: depois do checkout, a página do pedido pergunta (opcional) como o cliente chegou à loja (`POST /api/orders/:id/source`, primeira resposta vale, coluna `orders.attribution_source`). O painel conta só pedidos com pagamento confirmado, por resposta, com participação e receita.
+- Aba **Contábil**: escolhe o mês (`GET /api/admin/fechamento?mes=AAAA-MM`) e baixa `fechamento-AAAA-MM.zip` (`&formato=zip`, gerado sem dependências por `functions/_lib/zip.js`) com CSV dos pedidos pagos no mês, dos itens, o resumo por meio de pagamento, cancelamentos e estornos e um `README.txt` com os totais. Datas no fuso de Brasília, CSV com `;` e vírgula decimal. Detalhes em `docs/GUIA_CONTABIL_E_OPERACIONAL.md`.
+- Card do pedido: **Registrar estorno** (`POST /api/admin/orders/:id/refund`) para pedido pago, enviado ou entregue — o pedido vira `cancelled` com `payment_status = refunded` e o cliente recebe o e-mail "Estorno confirmado"; **Marcar como entregue** (`POST /api/admin/orders/:id/deliver`) depois do envio. O aviso `refunded` da NOWPayments faz o mesmo caminho.
+- Chamados: o cliente abre e acompanha pela página do pedido (`GET`/`POST /api/tickets`, até 5 abertos); a loja recebe uma cópia interna e a resposta dada na aba Chamados vai para o e-mail do cliente (`tests/api/after-sales.test.mjs`, suíte e2e `posvenda.mjs`).
 
 Endpoints em `functions/api/admin/`:
 

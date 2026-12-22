@@ -374,7 +374,7 @@ export function internalOrderEmail({ order, kind }) {
 export async function loadMailOrder(db, orderId) {
   const row = await db
     .prepare(
-      "SELECT o.id, o.status, o.payment_method, o.payment_url, o.payment_payload, o.subtotal_brl, o.discount_genius_brl, o.discount_pix_brl, o.total_brl, o.cpf, o.coupon_code, o.created_at, o.paid_at, o.shipped_at, o.tracking_code, o.carrier, o.shipping_address_json, u.name AS customer_name, u.email AS customer_email FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE o.id = ?",
+      "SELECT o.id, o.status, o.payment_status, o.payment_method, o.payment_url, o.payment_payload, o.subtotal_brl, o.discount_genius_brl, o.discount_pix_brl, o.total_brl, o.cpf, o.coupon_code, o.created_at, o.paid_at, o.shipped_at, o.updated_at, o.tracking_code, o.carrier, o.shipping_address_json, u.name AS customer_name, u.email AS customer_email FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE o.id = ?",
     )
     .bind(orderId)
     .first();
@@ -394,6 +394,7 @@ export async function loadMailOrder(db, orderId) {
     id: Number(row.id),
     status: row.status,
     paymentMethod: row.payment_method,
+    refundedAt: lastEventAt(payload, "refunded") || text(row.updated_at),
     paymentUrl: awaiting && row.payment_method !== "pix_cora" ? text(row.payment_url) : "",
     brCode: awaiting && row.payment_method === "pix_cora" ? text(payload.brCode) : "",
     subtotal: round(row.subtotal_brl),
@@ -425,6 +426,13 @@ export async function loadMailOrder(db, orderId) {
   };
 }
 
+const lastEventAt = (payload, status) => {
+  const events = Array.isArray(payload?.events) ? payload.events : [];
+  for (let index = events.length - 1; index >= 0; index--) if (events[index]?.status === status && text(events[index]?.at)) return text(events[index].at);
+  return "";
+};
+const multiLine = (value) => escape(value).replace(/\r?\n/g, "<br />");
+
 const guarded = (send) => async (context, env, orderId, request) => {
   try {
     if (!mailConfigured(env) || !env?.DB) return null;
@@ -452,4 +460,86 @@ export const notifyOrderShipped = guarded((context, env, { order, origin }) =>
 
 export const notifyOrderCancelled = guarded((context, env, { order, origin }) =>
   dispatchMail(context, env, { ...orderCancelledEmail({ to: order.customerEmail, order, origin }), idempotencyKey: `pedido-${order.id}-cancelado` }),
+);
+
+export function orderRefundedEmail({ to, order, origin }) {
+  const subject = `Estorno confirmado · Pedido nº ${order.id}`;
+  const content = `${heading("Pagamento estornado")}${paragraph(
+    `Olá, ${escape(firstName(order.customerName))}. O pagamento de <strong style="color:${COLORS.navy};">${money(order.total)}</strong> do pedido nº ${order.id} foi estornado. O valor volta pelo mesmo meio de pagamento usado na compra e aparece no extrato conforme o prazo do seu banco ou da operadora.`,
+  )}${factsTable([
+    ["Pedido", `nº ${order.id}`],
+    ["Pago em", moment(order.paidAt)],
+    ["Estornado em", order.refundedAt ? moment(order.refundedAt) : ""],
+    ["Meio de pagamento", PAYMENT_LABELS[order.paymentMethod] ?? "—"],
+    ["Valor estornado", money(order.total)],
+  ])}${itemsTable(order.items)}${button(siteUrl(origin, `/pedido/${order.id}`), "Ver pedido")}${small(
+    "Ficou com dúvida sobre o estorno? Responda este e-mail ou fale com a gente pelo WhatsApp.",
+  )}`;
+  return { to, subject, html: layout({ subject, preheader: `O pagamento de ${money(order.total)} do pedido nº ${order.id} foi estornado e volta pelo meio de pagamento original.`, content }), tag: "pedido-estornado" };
+}
+
+export const notifyOrderRefunded = guarded((context, env, { order, origin }) =>
+  dispatchMail(context, env, { ...orderRefundedEmail({ to: order.customerEmail, order, origin }), idempotencyKey: `pedido-${order.id}-estornado` }),
+);
+
+export function ticketCreatedEmail({ ticket }) {
+  const subject = `Novo chamado #${ticket.id} · ${COMPANY.brandName}`;
+  const content = `${heading(`Chamado #${ticket.id}: ${escape(ticket.subject)}`)}${factsTable([
+    ["Cliente", ticket.customerName],
+    ["E-mail", ticket.customerEmail],
+    ["Pedido", ticket.orderId ? `nº ${ticket.orderId}` : ""],
+    ["Aberto em", moment(ticket.createdAt)],
+  ])}${highlight(`${boxTitle("Mensagem do cliente")}${boxText(multiLine(ticket.message))}`)}${paragraph(
+    "Responda pelo painel: a resposta vai para o e-mail do cliente e fica registrada no chamado.",
+  )}`;
+  return { to: [MAIL_INTERNAL], subject, html: layout({ subject, preheader: `Chamado #${ticket.id} de ${ticket.customerEmail}: ${ticket.subject}`, content, internal: true }), tag: "interno-chamado" };
+}
+
+export function ticketReplyEmail({ to, ticket, origin }) {
+  const subject = `Respondemos seu chamado #${ticket.id} · ${COMPANY.brandName}`;
+  const content = `${heading("Respondemos seu chamado")}${paragraph(
+    `Olá, ${escape(firstName(ticket.customerName))}. Sua mensagem "${escape(ticket.subject)}" recebeu uma resposta:`,
+  )}${highlight(`${boxTitle("Nossa resposta")}${boxText(multiLine(ticket.adminReply || "Encerrado sem resposta."))}`)}${paragraph(
+    "Ainda precisa de ajuda? Responda este e-mail: a conversa continua por aqui.",
+  )}${ticket.orderId ? button(siteUrl(origin, `/pedido/${ticket.orderId}`), "Ver pedido") : ""}`;
+  return { to, subject, html: layout({ subject, preheader: "Sua mensagem recebeu uma resposta da nossa equipe.", content }), tag: "chamado-resposta" };
+}
+
+export async function loadMailTicket(db, ticketId) {
+  const row = await db
+    .prepare("SELECT t.id, t.order_id, t.user_id, t.subject, t.message, t.status, t.admin_reply, t.created_at, t.updated_at, u.name AS customer_name, u.email AS customer_email FROM tickets t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = ?")
+    .bind(ticketId)
+    .first();
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    orderId: row.order_id == null ? null : Number(row.order_id),
+    subject: text(row.subject),
+    message: text(row.message),
+    adminReply: text(row.admin_reply),
+    createdAt: row.created_at,
+    updatedAt: text(row.updated_at),
+    customerName: row.customer_name ?? "",
+    customerEmail: text(row.customer_email),
+  };
+}
+
+const guardedTicket = (send, { internal = false } = {}) => async (context, env, ticketId) => {
+  try {
+    if (!mailConfigured(env) || !env?.DB) return null;
+    const ticket = await loadMailTicket(env.DB, ticketId);
+    if (!ticket || (!internal && !ticket.customerEmail)) return null;
+    return await send(context, env, { ticket });
+  } catch (error) {
+    console.error(`e-mail do chamado ${ticketId}: ${error?.message ?? error}`);
+    return null;
+  }
+};
+
+export const notifyTicketCreated = guardedTicket((context, env, { ticket }) =>
+  dispatchMail(context, env, { ...ticketCreatedEmail({ ticket }), idempotencyKey: `chamado-${ticket.id}-novo` }),
+);
+
+export const notifyTicketReply = guardedTicket((context, env, { ticket }) =>
+  dispatchMail(context, env, { ...ticketReplyEmail({ to: ticket.customerEmail, ticket, origin: STORE.url }), idempotencyKey: `chamado-${ticket.id}-resposta-${ticket.updatedAt.replace(/[^0-9]/g, "")}` }),
 );

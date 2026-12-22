@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS orders (
   subtotal_brl REAL NOT NULL DEFAULT 0,
   discount_genius_brl REAL NOT NULL DEFAULT 0,
   coupon_code TEXT NOT NULL DEFAULT '',
+  attribution_source TEXT NOT NULL DEFAULT '',
   paid_at TEXT,
   discount_pix_brl REAL NOT NULL DEFAULT 0,
   total_brl REAL NOT NULL DEFAULT 0,
@@ -101,6 +102,7 @@ CREATE INDEX IF NOT EXISTS idx_orders_cpf ON orders(cpf);
 CREATE INDEX IF NOT EXISTS idx_orders_payment ON orders(payment_method, payment_id);
 CREATE INDEX IF NOT EXISTS idx_orders_tracking ON orders(tracking_code);
 CREATE INDEX IF NOT EXISTS idx_orders_awaiting_method ON orders(status, payment_method, created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_attribution ON orders(attribution_source, status);
 
 CREATE TABLE IF NOT EXISTS order_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

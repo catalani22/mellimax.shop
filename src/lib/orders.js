@@ -65,5 +65,6 @@ export const isHostedPayment = (method) => method === "infinitepay" || method ==
 export const createOrder = (payload) => api("/api/orders", { method: "POST", body: JSON.stringify(payload) });
 export const listOrders = () => api("/api/orders");
 export const getOrder = (id) => api(`/api/orders/${id}`);
+export const setOrderSource = (id, source) => api(`/api/orders/${id}/source`, { method: "POST", body: JSON.stringify({ source }) });
 export const verifyInfinitePay = (payload) => api("/api/orders/verify-infinitepay", { method: "POST", body: JSON.stringify(payload) });
 export const paymentMethods = () => api("/api/payments");

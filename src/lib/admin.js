@@ -37,3 +37,33 @@ export const adminCancel = (id) => adminApi(`/orders/${id}/cancel`, { method: "P
 export const adminShip = (id, payload) => adminApi(`/orders/${id}/ship`, { method: "POST", body: payload });
 export const adminTickets = () => adminApi("/tickets");
 export const adminReply = (id, payload) => adminApi(`/tickets/${id}/reply`, { method: "POST", body: payload });
+
+export const adminClosing = (month) => adminApi(`/fechamento?${new URLSearchParams({ mes: month })}`);
+
+export async function adminDownload(path, filename) {
+  let response;
+  try {
+    response = await fetch(`/api/admin${path}`, { credentials: "same-origin" });
+  } catch {
+    throw new AdminError(0, "Sem conexão com o servidor. Verifique a internet e tente novamente.");
+  }
+  if (!response.ok) {
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    throw new AdminError(response.status, data?.error ?? "Não foi possível baixar o arquivo. Tente novamente.");
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+export const adminRefund = (id) => adminApi(`/orders/${id}/refund`, { method: "POST", body: {} });
+export const adminDeliver = (id) => adminApi(`/orders/${id}/deliver`, { method: "POST", body: {} });

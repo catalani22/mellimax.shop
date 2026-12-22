@@ -102,7 +102,7 @@ export async function handleIpn({ db, env, rawBody, signature }) {
   }
   if (KNOWN_STATUSES.has(status)) {
     const result = await recordPaymentStatus(db, orderId, status, event);
-    return { status: 200, body: { ok: true, paid: result?.status === "paid", paymentStatus: result?.paymentStatus ?? status } };
+    return { status: 200, body: { ok: true, paid: result?.status === "paid", paymentStatus: result?.paymentStatus ?? status, ...(result?.refunded ? { refunded: true } : {}) } };
   }
   return { status: 200, body: { ok: true, ignored: true } };
 }

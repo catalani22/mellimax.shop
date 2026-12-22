@@ -169,6 +169,7 @@ test("admin: kpis de faturamento em horario de Brasilia, ticket medio e contagem
       byStatus: { awaiting_payment: 1, paid: 3, shipped: 1, delivered: 1, cancelled: 1 },
       awaitingByMethod: { pix_cora: 1, infinitepay: 0, crypto_nowpayments: 0 },
       openTickets: 2,
+      attribution: [{ source: "Sem resposta", orders: 5, revenue: 920 }],
     },
   });
 
@@ -178,7 +179,7 @@ test("admin: kpis de faturamento em horario de Brasilia, ticket medio e contagem
   assert.equal(monthStart(new Date("2027-01-01T02:00:00Z")).toISOString(), "2026-12-01T03:00:00.000Z");
 
   const empty = await getRoute(kpisRoute.onRequestGet, setup({ ADMIN_SECRET_TOKEN: TOKEN }), "/api/admin/kpis");
-  assert.deepEqual((await empty.json()).kpis, { revenueToday: 0, ordersToday: 0, revenueMonth: 0, ordersMonth: 0, averageTicket: 0, byStatus: { awaiting_payment: 0, paid: 0, shipped: 0, delivered: 0, cancelled: 0 }, awaitingByMethod: { pix_cora: 0, infinitepay: 0, crypto_nowpayments: 0 }, openTickets: 0 });
+  assert.deepEqual((await empty.json()).kpis, { revenueToday: 0, ordersToday: 0, revenueMonth: 0, ordersMonth: 0, averageTicket: 0, byStatus: { awaiting_payment: 0, paid: 0, shipped: 0, delivered: 0, cancelled: 0 }, awaitingByMethod: { pix_cora: 0, infinitepay: 0, crypto_nowpayments: 0 }, openTickets: 0, attribution: [] });
 });
 
 test("admin: lista pedidos com filtro por status e busca por id, nome, CPF ou e-mail", async () => {
@@ -217,6 +218,7 @@ test("admin: lista pedidos com filtro por status e busca por id, nome, CPF ou e-
     paymentDiscount: 0,
     total: 100,
     couponCode: "",
+    attributionSource: "",
     createdAt: orders[3].createdAt,
     paidAt: orders[3].paidAt,
     shippedAt: null,

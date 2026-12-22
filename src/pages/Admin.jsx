@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ProductImage from "../components/ProductImage";
 import Toast from "../components/Toast";
 import { StatusBadge } from "../components/OrderParts";
-import { AdminError, adminCancel, adminKpis, adminLogin, adminLogout, adminOrders, adminPay, adminReply, adminShip, adminTickets } from "../lib/admin";
+import { AdminError, adminCancel, adminClosing, adminDeliver, adminDownload, adminKpis, adminLogin, adminLogout, adminOrders, adminPay, adminRefund, adminReply, adminShip, adminTickets } from "../lib/admin";
 import { copyText } from "../lib/clipboard";
+import { NO_ANSWER, shareOf } from "../lib/attribution";
 import { CHECKLIST, CARRIERS, EXTENSION_READY_EVENT, dispatchAttributes, dispatchData, dispatchFields, emptyChecks, hasDispatchExtension, originLabel, readyToShip, sendDispatchToExtension } from "../lib/dispatch";
 import { formatBRL, formatDateTime } from "../lib/format";
 import { ERROR, INPUT, LABEL, PRIMARY } from "../lib/formStyles";
@@ -179,11 +180,19 @@ function Panel({ kpis, guard, refreshKpis, leave }) {
     changed();
   }, [refreshKpis, changed]);
 
+  const tabs = [
+    ["orders", "Pedidos"],
+    ["tickets", `Chamados${kpis?.openTickets ? ` (${kpis.openTickets})` : ""}`],
+    ["closing", "Contábil"],
+  ];
+
   const onTabKey = (event) => {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     event.preventDefault();
-    setTab(tab === "orders" ? "tickets" : "orders");
-    document.getElementById(`admin-tab-${tab === "orders" ? "tickets" : "orders"}`)?.focus();
+    const index = tabs.findIndex(([id]) => id === tab);
+    const next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length][0];
+    setTab(next);
+    document.getElementById(`admin-tab-${next}`)?.focus();
   };
 
   return (
@@ -219,11 +228,10 @@ function Panel({ kpis, guard, refreshKpis, leave }) {
           ))}
         </section>
 
+        <AttributionCard rows={kpis?.attribution ?? []} />
+
         <div role="tablist" aria-label="Áreas do painel" onKeyDown={onTabKey} className="mt-6 flex gap-1 border-b border-gray-200">
-          {[
-            ["orders", "Pedidos"],
-            ["tickets", `Chamados${kpis?.openTickets ? ` (${kpis.openTickets})` : ""}`],
-          ].map(([id, label]) => (
+          {tabs.map(([id, label]) => (
             <button
               key={id}
               id={`admin-tab-${id}`}
@@ -242,13 +250,47 @@ function Panel({ kpis, guard, refreshKpis, leave }) {
         <div id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`} className="mt-4">
           {tab === "orders" ? (
             <OrdersQueue kpis={kpis} version={version} notify={notify} guard={guard} onChanged={onChanged} />
-          ) : (
+          ) : tab === "tickets" ? (
             <TicketsQueue version={version} notify={notify} guard={guard} />
+          ) : (
+            <ClosingPanel notify={notify} guard={guard} />
           )}
         </div>
       </main>
       <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
+  );
+}
+
+function AttributionCard({ rows }) {
+  const total = rows.reduce((sum, row) => sum + row.orders, 0);
+  const answered = rows.filter((row) => row.source !== NO_ANSWER);
+  return (
+    <section className={`${CARD} mt-4 p-4 sm:p-5`} aria-labelledby="attribution-kpi-title" data-kpi="attribution">
+      <h2 id="attribution-kpi-title" className="text-base font-bold text-azul-marinho">
+        Como os clientes nos encontraram
+      </h2>
+      <p className="mt-1 text-xs leading-relaxed text-azul-logo">Resposta opcional dada pelo cliente depois do checkout. Conta só pedidos com pagamento confirmado.</p>
+      {answered.length === 0 ? (
+        <p className="mt-3 text-sm text-azul-logo">Ainda sem respostas. A pergunta aparece na página do pedido, logo após a compra.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {rows.map((row) => (
+            <li key={row.source} data-attribution-row={row.source} className="text-sm">
+              <span className="flex items-baseline justify-between gap-3">
+                <span className={`font-bold ${row.source === NO_ANSWER ? "font-normal text-azul-logo" : "text-azul-marinho"}`}>{row.source}</span>
+                <span className="tabular-nums text-azul-logo">
+                  {row.orders} {row.orders === 1 ? "pedido" : "pedidos"} · {shareOf(row.orders, total)}% · {formatBRL(row.revenue)}
+                </span>
+              </span>
+              <span aria-hidden="true" className="mt-1 block h-1.5 overflow-hidden rounded-full bg-fundo">
+                <span className={`block h-full rounded-full ${row.source === NO_ANSWER ? "bg-gray-300" : "bg-azul-vibrante"}`} style={{ width: `${shareOf(row.orders, total)}%` }} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -318,8 +360,11 @@ function CopyBlock({ field }) {
 }
 
 function StatusNotice({ order }) {
-  const [tone, color, title] = NOTICE[order.status] ?? ["bg-gray-100 ring-gray-200", "text-azul-marinho", "Em análise"];
-  const detail = {
+  const refunded = order.paymentStatus === "refunded";
+  const [tone, color, title] = refunded ? ["bg-selo-vermelho/10 ring-selo-vermelho/30", "text-selo-vermelho", "Pedido estornado"] : NOTICE[order.status] ?? ["bg-gray-100 ring-gray-200", "text-azul-marinho", "Em análise"];
+  const detail = refunded
+    ? `Pagamento de ${formatBRL(order.total)} recebido em ${order.paidAt ? formatDateTime(order.paidAt) : "data não registrada"} e estornado de volta ao cliente. Nenhum envio é necessário.`
+    : {
     awaiting_payment:
       order.paymentMethod === "infinitepay"
         ? "A confirmação chega sozinha quando o pagamento é aprovado na InfinitePay; confira antes de enviar."
@@ -328,8 +373,8 @@ function StatusNotice({ order }) {
           : "Confira o extrato da conta Cora e confirme abaixo somente depois que o dinheiro cair.",
     paid: `Recebido em ${order.paidAt ? formatDateTime(order.paidAt) : "data não registrada"}. Faça a conferência obrigatória e salve o envio.`,
     shipped: `Enviado ${order.shippedAt ? `em ${formatDateTime(order.shippedAt)}` : ""} por ${order.carrier || "transportadora não registrada"}. Rastreio: ${order.trackingCode || "não informado"}.`,
-    delivered: `Rastreio: ${order.trackingCode || "não informado"}.`,
-    cancelled: "Pedido cancelado. Nenhum envio é necessário.",
+    cancelled: "Pedido cancelado antes do pagamento. Nenhum valor foi cobrado e nenhum envio é necessário.",
+    delivered: "Pedido entregue. O cliente pode avaliar os produtos pelo link enviado por e-mail.",
   }[order.status];
   return (
     <div className={`rounded-xl p-4 ring-1 ${tone}`} role="status">
@@ -388,6 +433,7 @@ function DispatchCard({ order, notify, guard, onChanged }) {
         <p className="mt-1 break-words text-sm text-azul-logo">
           Feito em {formatDateTime(order.createdAt)} · {paymentLabel(order.paymentMethod)}
           {order.customer.email ? ` · ${order.customer.email}` : ""}
+          {order.attributionSource ? ` · Encontrou por: ${order.attributionSource}` : ""}
         </p>
         <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
           {[
@@ -408,6 +454,27 @@ function DispatchCard({ order, notify, guard, onChanged }) {
 
       <div className="space-y-6 p-5 sm:p-6">
         <StatusNotice order={order} />
+
+        {["paid", "shipped", "delivered"].includes(order.status) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {order.status === "shipped" && (
+              <button type="button" id="mark-delivered" disabled={Boolean(busy)} onClick={() => act("deliver", () => adminDeliver(order.id), `Pedido #${order.id} marcado como entregue.`)} className={BUTTON}>
+                Marcar como entregue
+              </button>
+            )}
+            <ConfirmButton
+              id="refund-order"
+              label="Registrar estorno"
+              confirmLabel={`Clique de novo para registrar o estorno de ${formatBRL(order.total)}`}
+              busy={Boolean(busy)}
+              onConfirm={() => act("refund", () => adminRefund(order.id), `Estorno do pedido #${order.id} registrado.`)}
+              className={DANGER}
+            />
+            <p className="w-full text-xs leading-relaxed text-azul-logo">
+              Estorne primeiro no painel da operadora (Cora, InfinitePay ou NOWPayments) e depois registre aqui: o cliente recebe um e-mail e o valor entra como estorno no fechamento contábil.
+            </p>
+          </div>
+        )}
 
         {order.status === "awaiting_payment" && (
           <div className="flex flex-wrap items-center gap-2">
@@ -730,6 +797,148 @@ function OrdersQueue({ kpis, version, notify, guard, onChanged }) {
         )}
       </div>
     </div>
+  );
+}
+
+const MONTH_INPUT = /^\d{4}-(0[1-9]|1[0-2])$/;
+const currentMonth = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+};
+
+function ClosingPanel({ notify, guard }) {
+  const [month, setMonth] = useState(currentMonth);
+  const [state, setState] = useState({ status: "loading", month: "", closing: null, message: "" });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    if (!MONTH_INPUT.test(month)) {
+      setState({ status: "ready", month, closing: null, message: "Escolha um mês válido." });
+      return () => {
+        alive = false;
+      };
+    }
+    setState({ status: "loading", month, closing: null, message: "" });
+    adminClosing(month)
+      .then((data) => {
+        if (alive) setState({ status: "ready", month, closing: data.closing, message: "" });
+      })
+      .catch((error) => {
+        if (!alive) return;
+        if (error.status === 401 || error.status === 503) guard(() => Promise.reject(error));
+        setState({ status: "ready", month, closing: null, message: error.message });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [month, guard]);
+
+  const download = async () => {
+    setBusy(true);
+    try {
+      await adminDownload(`/fechamento?${new URLSearchParams({ mes: month, formato: "zip" })}`, `fechamento-${month}.zip`);
+      notify(`fechamento-${month}.zip baixado.`);
+    } catch (error) {
+      notify(error instanceof AdminError ? error.message : "Não foi possível baixar o fechamento.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const closing = state.month === month ? state.closing : null;
+  const totals = closing?.totals;
+  const tiles = [
+    ["paidOrders", "Pedidos pagos", totals ? String(totals.paidOrders) : "0"],
+    ["paidTotal", "Total pago", formatBRL(totals?.paidTotal ?? 0)],
+    ["refunds", "Estornos no mês", `${totals?.refundsInMonth ?? 0} · ${formatBRL(totals?.refundedTotal ?? 0)}`],
+    ["cancellations", "Cancelamentos (não pagos)", String(totals?.cancellationsInMonth ?? 0)],
+    ["netTotal", "Receita líquida do mês", formatBRL(totals?.netTotal ?? 0)],
+  ];
+
+  return (
+    <section className={CARD} aria-labelledby="closing-title">
+      <h2 id="closing-title" className="border-b border-gray-100 p-5 text-lg font-bold text-azul-marinho sm:p-6">
+        Fechamento contábil mensal
+      </h2>
+      <div className="space-y-5 p-5 sm:p-6">
+        <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <label htmlFor="closing-month" className={LABEL}>
+              Mês de competência
+            </label>
+            <input id="closing-month" type="month" min="2025-01" max={currentMonth()} value={month} onChange={(event) => setMonth(event.target.value)} className={INPUT} />
+          </div>
+          <button type="button" id="closing-download" disabled={busy || !closing} onClick={download} className={PRIMARY}>
+            {busy ? "Gerando…" : `Baixar fechamento-${MONTH_INPUT.test(month) ? month : "AAAA-MM"}.zip`}
+          </button>
+        </div>
+        <p className="text-xs leading-relaxed text-azul-logo">
+          O pacote traz CSV dos pedidos pagos no mês, dos itens, o resumo por meio de pagamento (Pix, InfinitePay e cripto), a lista de cancelamentos e estornos e um README com os totais, pronto para o Simples Nacional.
+        </p>
+        {state.status === "loading" && (
+          <p className="text-azul-logo" role="status">
+            Calculando o fechamento…
+          </p>
+        )}
+        {state.message && (
+          <p className={ERROR} role="alert">
+            {state.message}
+          </p>
+        )}
+        {closing && (
+          <>
+            <section aria-label="Totais do mês" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+              {tiles.map(([key, label, value]) => (
+                <div key={key} data-closing-tile={key} className="rounded-xl bg-fundo p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-azul-logo">{label}</p>
+                  <p className="mt-1 text-xl font-black tabular-nums text-azul-marinho">{value}</p>
+                </div>
+              ))}
+            </section>
+            {closing.byMethod.length > 0 ? (
+              <table className="w-full text-sm">
+                <caption className="pb-2 text-left text-xs font-bold uppercase tracking-wide text-azul-logo">Pedidos pagos em {closing.periodLabel} por meio de pagamento</caption>
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wide text-azul-logo">
+                    <th scope="col" className="pb-2 font-bold">
+                      Meio
+                    </th>
+                    <th scope="col" className="pb-2 text-right font-bold">
+                      Pedidos
+                    </th>
+                    <th scope="col" className="pb-2 text-right font-bold">
+                      Subtotal
+                    </th>
+                    <th scope="col" className="pb-2 text-right font-bold">
+                      Descontos
+                    </th>
+                    <th scope="col" className="pb-2 text-right font-bold">
+                      Total pago
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {closing.byMethod.map((entry) => (
+                    <tr key={entry.method} data-closing-method={entry.method} className="border-t border-gray-100">
+                      <th scope="row" className="py-2 text-left font-semibold text-azul-marinho">
+                        {entry.label}
+                      </th>
+                      <td className="py-2 text-right tabular-nums">{entry.orders}</td>
+                      <td className="py-2 text-right tabular-nums">{formatBRL(entry.subtotal)}</td>
+                      <td className="py-2 text-right tabular-nums">{formatBRL(Math.round((entry.subtotal - entry.total) * 100) / 100)}</td>
+                      <td className="py-2 text-right font-bold tabular-nums">{formatBRL(entry.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="rounded-lg bg-fundo p-4 text-sm leading-relaxed text-azul-logo">Nenhum pedido pago neste mês até agora.</p>
+            )}
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 

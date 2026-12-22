@@ -404,7 +404,7 @@ test("nowpayments: parcial, falha e expiração ficam no status do pagamento e n
     assert.equal(await paymentStatus(), "paid", status);
   }
   await ipn(env, { ...base, payment_status: "refunded" });
-  assert.equal((await row(env, 1)).status, "paid");
+  assert.equal((await row(env, 1)).status, "cancelled");
   assert.equal(await paymentStatus(), "refunded");
   await ipn(env, { ...base, payment_status: "expired" });
   assert.equal(await paymentStatus(), "refunded");

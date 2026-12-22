@@ -1,6 +1,7 @@
 import { ApiError, createAdminSession, isLoopback, isThrottled, limitKey, parseCookies, readAdminSession, recordAttempt, secretMatches } from "./auth.js";
 import { textField } from "./http.js";
 import { PAYMENT_METHODS } from "./payments.js";
+import { NO_ANSWER, attributionLabel } from "../../../src/lib/attribution.js";
 
 export const ADMIN_COOKIE = "mx_admin";
 export const ADMIN_SECONDS = 8 * 3600;
@@ -15,7 +16,7 @@ const TRACKING_PATTERN = /^[A-Z0-9][A-Z0-9 -]{2,59}$/;
 const THROTTLE_MESSAGE = "Muitas tentativas. Aguarde 15 minutos e tente novamente.";
 const BRASILIA_OFFSET_MS = 3 * 3600 * 1000;
 const ORDER_COLUMNS =
-  "o.id, o.user_id, o.cpf, o.status, o.payment_method, o.payment_status, o.payment_txid, o.payment_url, o.payment_provider_id, o.subtotal_brl, o.discount_genius_brl, o.discount_pix_brl, o.total_brl, o.coupon_code, o.paid_at, o.shipped_at, o.tracking_code, o.carrier, o.created_at, o.updated_at, o.shipping_address_json, u.email AS user_email";
+  "o.id, o.user_id, o.cpf, o.status, o.payment_method, o.payment_status, o.payment_txid, o.payment_url, o.payment_provider_id, o.subtotal_brl, o.discount_genius_brl, o.discount_pix_brl, o.total_brl, o.coupon_code, o.attribution_source, o.paid_at, o.shipped_at, o.tracking_code, o.carrier, o.created_at, o.updated_at, o.shipping_address_json, u.email AS user_email";
 const SHIPPING_FIELDS = ["fullName", "cpf", "birthDate", "phone", "cep", "street", "number", "complement", "neighborhood", "city", "state"];
 
 const number = (value) => Number(value ?? 0);
@@ -109,13 +110,19 @@ async function revenueSince(db, from) {
   return { orders: number(row?.orders), revenue: number(row?.revenue) };
 }
 
+const attributionView = (rows) =>
+  [...rows]
+    .map((row) => ({ source: attributionLabel(row.source), orders: number(row.orders), revenue: round(row.revenue) }))
+    .sort((left, right) => Number(left.source === NO_ANSWER) - Number(right.source === NO_ANSWER) || right.orders - left.orders || left.source.localeCompare(right.source));
+
 export async function adminKpis(db, now = new Date()) {
-  const [statusRows, today, month, tickets, methodRows] = await Promise.all([
+  const [statusRows, today, month, tickets, methodRows, sourceRows] = await Promise.all([
     db.prepare("SELECT status, COUNT(*) AS total FROM orders GROUP BY status").all(),
     revenueSince(db, dayStart(now)),
     revenueSince(db, monthStart(now)),
     db.prepare("SELECT COUNT(*) AS total FROM tickets WHERE status = 'open'").first(),
     db.prepare("SELECT payment_method, COUNT(*) AS total FROM orders WHERE status = 'awaiting_payment' GROUP BY payment_method").all(),
+    db.prepare(`SELECT attribution_source AS source, COUNT(*) AS orders, COALESCE(SUM(total_brl), 0) AS revenue FROM orders WHERE status IN ${PAID_STATUSES} GROUP BY attribution_source`).all(),
   ]);
   const byStatus = Object.fromEntries(ORDER_STATUSES.map((status) => [status, 0]));
   for (const row of statusRows.results ?? []) {
@@ -133,6 +140,7 @@ export async function adminKpis(db, now = new Date()) {
     byStatus,
     awaitingByMethod,
     openTickets: number(tickets?.total),
+    attribution: attributionView(sourceRows.results ?? []),
   };
 }
 
@@ -163,6 +171,7 @@ const orderView = (row, items) => ({
   paymentDiscount: number(row.discount_pix_brl),
   total: number(row.total_brl),
   couponCode: row.coupon_code,
+  attributionSource: row.attribution_source ?? "",
   createdAt: row.created_at,
   paidAt: row.paid_at ?? null,
   shippedAt: row.shipped_at ?? null,

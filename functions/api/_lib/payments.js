@@ -112,13 +112,33 @@ export async function recordPaymentStatus(db, orderId, paymentStatus, event) {
   const current = await db.prepare("SELECT status, payment_status, payment_payload FROM orders WHERE id = ?").bind(orderId).first();
   if (!current) return null;
   if (!PAYMENT_STATUSES.has(paymentStatus)) return { status: current.status, paymentStatus: current.payment_status, changed: false };
-  const paid = current.status === "paid";
-  if (paid && paymentStatus !== "refunded") return { status: current.status, paymentStatus: current.payment_status, changed: false };
+  const settledPaid = current.status === "paid" || current.payment_status === "refunded";
+  if (settledPaid && paymentStatus !== "refunded") return { status: current.status, paymentStatus: current.payment_status, changed: false };
   const settled = FINAL_STATUSES.has(current.payment_status) && !FINAL_STATUSES.has(paymentStatus);
-  const next = paid ? "refunded" : settled ? current.payment_status : paymentStatus;
+  const next = current.status === "paid" ? "refunded" : settled ? current.payment_status : paymentStatus;
   const { payload } = appendEvent(current.payment_payload, { status: paymentStatus, at: eventStamp(), ...event });
-  await db.prepare("UPDATE orders SET payment_status = ?, payment_payload = ?, updated_at = datetime('now') WHERE id = ?").bind(next, JSON.stringify(payload), orderId).run();
-  return { status: current.status, paymentStatus: next, changed: true };
+  const refunded = next === "refunded" && current.payment_status !== "refunded";
+  const status = next === "refunded" ? "cancelled" : current.status;
+  await db.prepare("UPDATE orders SET status = ?, payment_status = ?, payment_payload = ?, updated_at = datetime('now') WHERE id = ?").bind(status, next, JSON.stringify(payload), orderId).run();
+  return { status, paymentStatus: next, changed: true, refunded };
+}
+
+export const REFUNDABLE_STATUSES = new Set(["paid", "shipped", "delivered"]);
+
+export async function refundOrder(db, orderId, event = { source: "manual" }) {
+  const current = await db.prepare("SELECT status, payment_payload FROM orders WHERE id = ?").bind(orderId).first();
+  if (!current || !REFUNDABLE_STATUSES.has(current.status)) return false;
+  const { payload } = appendEvent(current.payment_payload, { status: "refunded", at: eventStamp(), ...event });
+  const result = await db
+    .prepare("UPDATE orders SET status = 'cancelled', payment_status = 'refunded', payment_payload = ?, updated_at = datetime('now') WHERE id = ? AND status IN ('paid', 'shipped', 'delivered')")
+    .bind(JSON.stringify(payload), orderId)
+    .run();
+  return number(result.meta?.changes) === 1;
+}
+
+export async function deliverOrder(db, orderId) {
+  const result = await db.prepare("UPDATE orders SET status = 'delivered', updated_at = datetime('now') WHERE id = ? AND status = 'shipped'").bind(orderId).run();
+  return number(result.meta?.changes) === 1;
 }
 
 export async function confirmOrderPaid(db, orderId) {

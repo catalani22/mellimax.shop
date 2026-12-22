@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import AttributionPrompt from "../components/AttributionPrompt";
 import AuthForm from "../components/AuthForm";
+import OrderTickets from "../components/OrderTickets";
 import { OrderItems, OrderTotals, ShippingCard, StatusBadge } from "../components/OrderParts";
 import QrCode from "../components/QrCode";
 import { useAuth } from "../lib/auth";
@@ -180,11 +182,17 @@ function PaymentNotice({ order }) {
       </div>
     );
   }
+  const refunded = order.payment?.status === "refunded";
+  const closed = CLOSED.has(order.status);
   return (
-    <div className={CLOSED.has(order.status) ? "rounded-xl bg-selo-vermelho/10 p-4 ring-1 ring-selo-vermelho/30" : "rounded-xl bg-selo-verde/10 p-4 ring-1 ring-selo-verde/30"} role="status">
-      <p className={`text-sm font-black ${CLOSED.has(order.status) ? "text-selo-vermelho" : "text-selo-verde"}`}>{statusLabel(order.status)}</p>
+    <div className={closed ? "rounded-xl bg-selo-vermelho/10 p-4 ring-1 ring-selo-vermelho/30" : "rounded-xl bg-selo-verde/10 p-4 ring-1 ring-selo-verde/30"} role="status" data-refunded={refunded ? "true" : undefined}>
+      <p className={`text-sm font-black ${closed ? "text-selo-vermelho" : "text-selo-verde"}`}>{refunded ? "Pagamento estornado" : statusLabel(order.status)}</p>
       <p className="mt-1 text-sm leading-relaxed text-azul-logo">
-        {order.paidAt ? `Pagamento aprovado em ${formatDateTime(order.paidAt)}. ` : ""}
+        {refunded
+          ? `O pagamento de ${formatBRL(order.total)} foi estornado e volta pelo mesmo meio de pagamento, no prazo do seu banco ou da operadora. `
+          : order.paidAt
+            ? `Pagamento aprovado em ${formatDateTime(order.paidAt)}. `
+            : ""}
         {order.trackingCode
           ? `${order.carrier ? `Enviado por ${order.carrier}. ` : ""}Código de rastreio: ${order.trackingCode}.`
           : "O código de rastreio aparece aqui quando o pedido for enviado."}
@@ -275,6 +283,8 @@ function OrderDetails({ orderId }) {
             </div>
             <p className="mt-3 text-xs leading-relaxed text-azul-logo">Frete grátis para todo o Brasil, sem cobrança extra na entrega.</p>
           </section>
+          <OrderTickets key={`${order.id}-tickets`} orderId={order.id} />
+          {order.status !== "cancelled" && <AttributionPrompt key={`${order.id}-attribution`} order={order} />}
         </div>
         <aside className={`${CARD} self-start lg:sticky lg:top-4`} aria-labelledby="order-total-title">
           <h2 id="order-total-title" className="text-lg font-bold text-azul-marinho">
