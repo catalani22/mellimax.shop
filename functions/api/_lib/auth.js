@@ -60,6 +60,7 @@ export async function getKeys(secret) {
       pepper: await deriveHmac(master, "password-pepper"),
       rate: await deriveHmac(master, "rate-limit"),
       adminSession: await deriveHmac(master, "admin-session"),
+      review: await deriveHmac(master, "review-token"),
     };
     if (keyRing.size > 8) keyRing.clear();
     keyRing.set(secret, keys);
@@ -158,6 +159,11 @@ export const publicUser = (row) => ({
 });
 
 export const loadUser = (db, id) => db.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`).bind(id).first();
+
+export async function reviewToken(secret, orderId, nonce) {
+  const { review } = await getKeys(secret);
+  return b64url(await hmac(review, `avaliacao:${orderId}:${nonce}`));
+}
 
 export async function requireUser(env, request) {
   const secret = requireSecret(env);

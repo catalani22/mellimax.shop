@@ -543,3 +543,18 @@ export const notifyTicketCreated = guardedTicket((context, env, { ticket }) =>
 export const notifyTicketReply = guardedTicket((context, env, { ticket }) =>
   dispatchMail(context, env, { ...ticketReplyEmail({ to: ticket.customerEmail, ticket, origin: STORE.url }), idempotencyKey: `chamado-${ticket.id}-resposta-${ticket.updatedAt.replace(/[^0-9]/g, "")}` }),
 );
+
+export function reviewRequestEmail({ to, order, origin, token }) {
+  const reviewUrl = `${siteUrl(origin, "")}/avaliar/${encodeURIComponent(token)}`;
+  const subject = `Como foi seu pedido nº ${order.id}? · ${COMPANY.brandName}`;
+  const content = `${heading("Sua opinião ajuda outros clientes")}${paragraph(
+    `Olá, ${escape(firstName(order.customerName))}. Seu pedido nº ${order.id} foi entregue. Você pode avaliar os produtos com até 5 estrelas e, se quiser, contar como foi usar cada um.`,
+  )}${steps([
+    "Abra a página de avaliação pelo botão abaixo.",
+    "Escolha de 1 a 5 estrelas para cada produto que veio no pedido.",
+    "Opcional: escreva um comentário curto sobre a sua experiência.",
+  ])}${itemsTable(order.items)}${button(reviewUrl, "Avaliar minha compra")}${textLink(reviewUrl, "Copie este link se o botão não funcionar")}${small(
+    "Só quem comprou avalia: o link é pessoal deste pedido e expira em 30 dias. Dúvidas ou problemas com algum produto? Responda este e-mail que a gente resolve.",
+  )}`;
+  return { to, subject, html: layout({ subject, preheader: `Pedido nº ${order.id} entregue: avalie os produtos em um minuto.`, content }), tag: "avaliacao-pedido" };
+}
