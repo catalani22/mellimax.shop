@@ -6,6 +6,7 @@ import { googleProductCategory } from "../src/lib/googleCategory.js";
 import { AI_INFO, AI_INFO_URL } from "../src/lib/aiInfo.js";
 import { LEGAL_PAGES } from "../src/lib/legal.js";
 import { productImage } from "../src/lib/images.js";
+import { INDEXNOW_KEY } from "../src/lib/indexNow.js";
 import { SHARD_COUNT, shardFile } from "../src/lib/shards.js";
 import { STORE } from "../src/lib/store.js";
 
@@ -235,6 +236,7 @@ export function generate({ publicDir = PUBLIC_DIR, dataDir = DATA_DIR, log = con
   fs.writeFileSync(path.join(publicDir, "merchant-feed.xml"), feed);
   fs.writeFileSync(path.join(publicDir, "robots.txt"), robots);
   fs.writeFileSync(path.join(publicDir, "llms.txt"), buildLlms());
+  fs.writeFileSync(path.join(publicDir, `${INDEXNOW_KEY}.txt`), `${INDEXNOW_KEY}\n`);
 
   const kb = (s) => `${(Buffer.byteLength(s) / 1024).toFixed(0)} KB`;
   log(`merchant-feed.xml: ${products.length} itens (catálogo ativo=${active.length}, todo produto publicável entra; sem imagem=${active.length - products.length}) com google_product_category em ${categorized} (${products.length - categorized} sem categoria) | marca real da fonte=${branded}, marca da loja=${products.length - branded} | ${kb(feed)}`);
@@ -243,7 +245,7 @@ export function generate({ publicDir = PUBLIC_DIR, dataDir = DATA_DIR, log = con
       sitemap.index ? `sitemapindex com ${sitemap.files.length - 1} arquivos (limite de ${MAX_SITEMAP_URLS} URLs por arquivo)` : "urlset único"
     } | ${sitemap.files.map((file) => `${file.name}=${kb(file.xml)}`).join(", ")}`,
   );
-  log(`robots.txt: ${kb(robots)} | llms.txt: ${kb(buildLlms())} | sitemap=${STORE.url}/sitemap.xml`);
+  log(`robots.txt: ${kb(robots)} | llms.txt: ${kb(buildLlms())} | sitemap=${STORE.url}/sitemap.xml | IndexNow: ${STORE.url}/${INDEXNOW_KEY}.txt`);
   return { feedItems: products.length, categorized, sitemapUrls: sitemap.total, sitemapIndex: sitemap.index, posts: posts.length };
 }
 

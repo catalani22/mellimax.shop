@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MIGRATIONS = path.join(ROOT, "db", "migrations");
-const DEFAULT_MIGRATIONS = ["0008_checkout_real.sql", "0009_produtos_conteudo.sql", "0010_variacoes_pedidos.sql", "0011_password_resets.sql", "0012_atribuicao_pedidos.sql"];
+const DEFAULT_MIGRATIONS = ["0008_checkout_real.sql", "0009_produtos_conteudo.sql", "0010_variacoes_pedidos.sql", "0011_password_resets.sql", "0012_atribuicao_pedidos.sql", "0013_blog_posts.sql"];
 const ADD_COLUMN = /^ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(\w+)/i;
 const CREATE_TABLE = /^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+(\w+)/i;
 

@@ -283,3 +283,25 @@ test("cache por isolado: produto encontrado consulta o banco uma vez só; slug i
   await served(missing, "/produto/nao-existe-1");
   assert.equal(missing.calls.filter((call) => call.sql).length, 2);
 });
+
+test("post publicado pelo painel (D1) sai com título, canonical e corpo no HTML inicial", async () => {
+  const dynamic = {
+    slug: "guia-gerada-pelo-painel",
+    title: "Guia gerada pelo painel",
+    subtitle: "Subtítulo do artigo dinâmico",
+    date: "2026-12-22",
+    category: "Tecnologia",
+    image: "https://img.example/x.jpg",
+    video: "",
+    products_json: "[]",
+    body_json: JSON.stringify(["Primeiro parágrafo.", "Segundo parágrafo."]),
+    highlights_json: "[]",
+    tags_json: "[]",
+  };
+  const { response, page } = await served(makeEnv({ rows: [...ROWS, dynamic] }), "/blog/guia-gerada-pelo-painel");
+  assert.equal(response.status, 200);
+  assert.equal(page.title, "Guia gerada pelo painel | MeLLi Max Shop");
+  assert.ok(page.appended.includes('<link rel="canonical" data-ssr="1" href="https://mellimax.shop/blog/guia-gerada-pelo-painel">'));
+  assert.ok(page.root.includes("<h1 id=\"ssr-title\">Guia gerada pelo painel</h1>"));
+  assert.ok(page.root.includes("<p>Primeiro parágrafo.</p>"));
+});

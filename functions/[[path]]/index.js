@@ -1,7 +1,9 @@
 import { applyOps, canonicalRedirect, headOps, infoContent, notFoundContent, pageTarget, postContent, productContent, productFromRow, SITE_HOST, SLUG_PATTERN } from "../_lib/seo.js";
 import { shardPath } from "../../src/lib/shards.js";
+import { findPost } from "../api/_lib/blog.js";
 
 const TTL = 10 * 60 * 1000;
+const DYNAMIC_TTL = 20 * 1000;
 const MAX_ENTRIES = 600;
 const MAX_RELATED = 24;
 const PRODUCT_QUERY =
@@ -18,10 +20,10 @@ function cached(env, key) {
   return hit && hit.expires > Date.now() ? hit.value : undefined;
 }
 
-function remember(env, key, value) {
+function remember(env, key, value, ttl = TTL) {
   const memory = memoryOf(env);
   if (memory.size >= MAX_ENTRIES) memory.clear();
-  memory.set(key, { value, expires: Date.now() + TTL });
+  memory.set(key, { value, expires: Date.now() + ttl });
   return value;
 }
 
@@ -62,6 +64,15 @@ async function detailsOf(env, slug) {
   }
 }
 
+async function dynamicPostOf(env, slug) {
+  if (!hasDatabase(env)) return null;
+  const key = `post:${slug}`;
+  const hit = cached(env, key);
+  if (hit !== undefined) return hit;
+  const post = await findPost(env.DB, slug);
+  return post ? remember(env, key, post, DYNAMIC_TTL) : remember(env, key, null, DYNAMIC_TTL);
+}
+
 async function titlesOf(env, slugs) {
   const rows = await queryAll(env, `SELECT slug, title FROM products WHERE active = 1 AND slug IN (${slugs.map(() => "?").join(", ")})`, slugs);
   return rows.filter((row) => SLUG_PATTERN.test(String(row.slug)) && typeof row.title === "string" && row.title.trim());
@@ -75,7 +86,7 @@ async function build(env, target) {
     return product ? productContent(product, await detailsOf(env, target.slug)) : notFoundContent("product");
   }
   const posts = await loadJson(env, "/data/posts.json");
-  const post = (Array.isArray(posts) ? posts : []).find((entry) => entry?.slug === target.slug && typeof entry.title === "string");
+  const post = (Array.isArray(posts) ? posts : []).find((entry) => entry?.slug === target.slug && typeof entry.title === "string") ?? (await dynamicPostOf(env, target.slug));
   if (!post) return notFoundContent("post");
   const slugs = (Array.isArray(post.products) ? post.products : []).map(String).filter((slug) => SLUG_PATTERN.test(slug)).slice(0, MAX_RELATED);
   return postContent(post, slugs.length ? await titlesOf(env, slugs) : []);

@@ -27,9 +27,10 @@ const STATE = path.join(ROOT, ".wrangler", "e2e");
 const PRODUCTS = path.join(ROOT, ".wrangler", "e2e-products.sql");
 const ITEMS = path.join(ROOT, ".wrangler", "e2e-items.sql");
 const SHOTS = process.env.E2E_SHOTS ?? "";
-const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,variants.mjs,payments.mjs,posvenda.mjs,vitrine.mjs,admin.mjs,admin-off.mjs,midia.mjs,blog.mjs,seo.mjs,extensao.mjs").split(",");
+const SUITES = (process.env.E2E_ONLY ?? "public.mjs,account.mjs,genius.mjs,cart.mjs,variants.mjs,payments.mjs,posvenda.mjs,blogpainel.mjs,vitrine.mjs,admin.mjs,admin-off.mjs,midia.mjs,blog.mjs,seo.mjs,extensao.mjs").split(",");
 const MOCK_SUITES = ["payments.mjs"];
 const FIXTURE_SUITES = ["admin.mjs", "extensao.mjs"];
+const GROQ_SUITES = ["blogpainel.mjs"];
 const ADMIN_TOKEN = process.env.E2E_ADMIN_TOKEN ?? "e2e-admin-token-0123456789abcdef0123456789";
 const ADMIN_FIXTURE = "tests/e2e/fixtures/admin.sql";
 const HERO_FIXTURE = "tests/e2e/fixtures/hero.mp4";
@@ -101,7 +102,7 @@ function prepareR2() {
   fs.writeFileSync(marker, String(group));
 }
 
-async function startServer({ admin = true, fixture = false, mock = false } = {}) {
+async function startServer({ admin = true, fixture = false, mock = false, groq = false } = {}) {
   fs.rmSync(STATE, { recursive: true, force: true });
   fs.mkdirSync(path.join(STATE, "v3"), { recursive: true });
   fs.cpSync(path.join(R2_STATE, "v3", "r2"), path.join(STATE, "v3", "r2"), { recursive: true });
@@ -127,6 +128,7 @@ async function startServer({ admin = true, fixture = false, mock = false } = {})
       "SHARE_MIN_SECONDS=2",
       ...PAYMENT_BINDINGS,
       ...(mock ? ["--binding", `INFINITEPAY_API_BASE=http://127.0.0.1:${MOCK_PORT}`, "--binding", `NOWPAYMENTS_API_BASE=http://127.0.0.1:${MOCK_PORT}`] : []),
+      ...(groq ? ["--binding", "GROQ_API_1=e2e-groq-chave-1", "--binding", `GROQ_API_BASE=http://127.0.0.1:${MOCK_PORT}/v1/chat/completions`] : []),
       ...(admin ? ["--binding", `ADMIN_SECRET_TOKEN=${ADMIN_TOKEN}`] : []),
       "--port",
       String(PORT),
@@ -193,7 +195,7 @@ async function main() {
   try {
     chrome = await launchChrome({ port: CHROME_PORT });
     for (const file of SUITES) {
-      const server = await startServer({ admin: file !== "admin-off.mjs", fixture: FIXTURE_SUITES.includes(file), mock: MOCK_SUITES.includes(file) });
+      const server = await startServer({ admin: file !== "admin-off.mjs", fixture: FIXTURE_SUITES.includes(file), mock: MOCK_SUITES.includes(file), groq: GROQ_SUITES.includes(file) });
       try {
         await runSuite(chrome.browser, file);
       } finally {

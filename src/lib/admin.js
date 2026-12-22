@@ -67,3 +67,8 @@ export async function adminDownload(path, filename) {
 }
 export const adminRefund = (id) => adminApi(`/orders/${id}/refund`, { method: "POST", body: {} });
 export const adminDeliver = (id) => adminApi(`/orders/${id}/deliver`, { method: "POST", body: {} });
+
+export const adminBlog = () => adminApi("/blog");
+export const adminGeneratePost = () => adminApi("/blog", { method: "POST", body: {} });
+export const adminPostStatus = (id, status) => adminApi(`/blog/${id}/status`, { method: "POST", body: { status } });
+export const adminIndexNow = () => adminApi("/indexnow", { method: "POST", body: {} });

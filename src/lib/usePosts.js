@@ -6,13 +6,24 @@ let pending = null;
 function loadPosts() {
   if (resolved) return Promise.resolve(resolved);
   if (!pending) {
-    pending = fetch("/data/posts.json")
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Falha ao carregar o blog.");
-        const posts = await res.json();
-        resolved = [...posts].sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
-        return resolved;
-      })
+    pending = (async () => {
+      const paths = ["/api/blog/posts", "/data/posts.json"];
+      let posts = null;
+      for (const path of paths) {
+        try {
+          const res = await fetch(path);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (Array.isArray(data) && data.length) {
+            posts = data;
+            break;
+          }
+        } catch {}
+      }
+      if (!posts) throw new Error("Falha ao carregar o blog.");
+      resolved = [...posts].sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
+      return resolved;
+    })()
       .catch((err) => {
         pending = null;
         throw err;

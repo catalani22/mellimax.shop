@@ -13,6 +13,7 @@
     "/termos",
     "/contato",
     "/api/*",
+    "/sitemap.xml",
     "/media/*",
     "/painel-mx"
   ],

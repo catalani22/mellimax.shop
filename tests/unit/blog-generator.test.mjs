@@ -136,8 +136,8 @@ test("limpeza de texto e slug: aspas curvas, travessões, zero width, emoji e ac
 });
 
 test("parseArgs: --count padrão 2, limites e --dry-run", () => {
-  assert.deepEqual(parseArgs([]), { dryRun: false, count: 2 });
-  assert.deepEqual(parseArgs(["--dry-run", "--count=3"]), { dryRun: true, count: 3 });
+  assert.deepEqual(parseArgs([]), { dryRun: false, count: 2, indexNow: true });
+  assert.deepEqual(parseArgs(["--dry-run", "--count=3"]), { dryRun: true, count: 3, indexNow: true });
   assert.throws(() => parseArgs(["--count=0"]), /1 a 10/);
   assert.throws(() => parseArgs(["--count=11"]), /1 a 10/);
   assert.throws(() => parseArgs(["--count=abc"]), /1 a 10/);

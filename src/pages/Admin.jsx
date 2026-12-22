@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ProductImage from "../components/ProductImage";
 import Toast from "../components/Toast";
 import { StatusBadge } from "../components/OrderParts";
-import { AdminError, adminCancel, adminClosing, adminDeliver, adminDownload, adminKpis, adminLogin, adminLogout, adminOrders, adminPay, adminRefund, adminReply, adminShip, adminTickets } from "../lib/admin";
+import { AdminError, adminBlog, adminCancel, adminClosing, adminDeliver, adminDownload, adminGeneratePost, adminIndexNow, adminKpis, adminLogin, adminLogout, adminOrders, adminPay, adminPostStatus, adminRefund, adminReply, adminShip, adminTickets } from "../lib/admin";
 import { copyText } from "../lib/clipboard";
 import { NO_ANSWER, shareOf } from "../lib/attribution";
 import { CHECKLIST, CARRIERS, EXTENSION_READY_EVENT, dispatchAttributes, dispatchData, dispatchFields, emptyChecks, hasDispatchExtension, originLabel, readyToShip, sendDispatchToExtension } from "../lib/dispatch";
@@ -184,6 +184,7 @@ function Panel({ kpis, guard, refreshKpis, leave }) {
     ["orders", "Pedidos"],
     ["tickets", `Chamados${kpis?.openTickets ? ` (${kpis.openTickets})` : ""}`],
     ["closing", "Contábil"],
+    ["blog", "Blog & SEO"],
   ];
 
   const onTabKey = (event) => {
@@ -252,8 +253,10 @@ function Panel({ kpis, guard, refreshKpis, leave }) {
             <OrdersQueue kpis={kpis} version={version} notify={notify} guard={guard} onChanged={onChanged} />
           ) : tab === "tickets" ? (
             <TicketsQueue version={version} notify={notify} guard={guard} />
-          ) : (
+          ) : tab === "closing" ? (
             <ClosingPanel notify={notify} guard={guard} />
+          ) : (
+            <BlogPanel notify={notify} guard={guard} />
           )}
         </div>
       </main>
@@ -939,6 +942,177 @@ function ClosingPanel({ notify, guard }) {
         )}
       </div>
     </section>
+  );
+}
+
+const indexNowText = (result) =>
+  result?.ok
+    ? `Aviso enviado: ${result.urls} URL(s) recebidas pelo IndexNow (HTTP ${result.status}).`
+    : result?.reason === "fora_de_producao"
+      ? "O aviso IndexNow só é enviado em produção."
+      : result?.status
+        ? `O IndexNow respondeu HTTP ${result.status}. Tente de novo em alguns minutos.`
+        : "O IndexNow não respondeu. Tente de novo em alguns minutos.";
+
+function BlogPanel({ notify, guard }) {
+  const [state, setState] = useState({ status: "loading", posts: [], config: {}, message: "" });
+  const [busy, setBusy] = useState("");
+  const [outcome, setOutcome] = useState(null);
+  const [ping, setPing] = useState(null);
+
+  const load = useCallback(async () => {
+    const result = await guard(adminBlog);
+    if (result.ok) setState({ status: "ready", posts: result.data.posts ?? [], config: result.data.config ?? {}, message: "" });
+    else setState({ status: "ready", posts: [], config: {}, message: result.error.message });
+    return result;
+  }, [guard]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const generate = async () => {
+    setBusy("generate");
+    setOutcome(null);
+    const result = await guard(adminGeneratePost);
+    setBusy("");
+    if (!result.ok) {
+      setOutcome({ tone: "error", text: result.error.message });
+      return;
+    }
+    setOutcome({ tone: "ok", text: `Artigo publicado: ${result.data.post.title}`, post: result.data.post, indexNow: result.data.indexNow });
+    notify("Artigo gerado e publicado no blog.");
+    await load();
+  };
+
+  const send = async () => {
+    setBusy("indexnow");
+    setPing(null);
+    const result = await guard(adminIndexNow);
+    setBusy("");
+    setPing(result.ok ? indexNowText(result.data.indexNow) : result.error.message);
+  };
+
+  const archive = async (post) => {
+    setBusy(`post-${post.id}`);
+    const result = await guard(() => adminPostStatus(post.id, post.status === "archived" ? "published" : "archived"));
+    setBusy("");
+    if (!result.ok) notify(result.error.message);
+    else notify(post.status === "archived" ? `Artigo "${post.title}" voltou ao ar.` : `Artigo "${post.title}" arquivado.`);
+    await load();
+  };
+
+  const ready = state.config?.groq > 0;
+  return (
+    <div className="space-y-4">
+      <section className={CARD} aria-labelledby="blog-title">
+        <h2 id="blog-title" className="border-b border-gray-100 p-5 text-lg font-bold text-azul-marinho sm:p-6">
+          Blog GEO com 1 clique
+        </h2>
+        <div className="space-y-4 p-5 sm:p-6">
+          <p className="text-sm leading-relaxed text-azul-logo">
+            Gera com a IA do Groq um artigo-guia sobre um produto real do catálogo, só com fatos da ficha do produto e sem preço. Passa pela mesma validação do blog diário, é publicado em /blog com imagem e links para os produtos e avisa o IndexNow.
+          </p>
+          {state.status === "loading" && (
+            <p className="text-azul-logo" role="status">
+              Carregando…
+            </p>
+          )}
+          {state.message && (
+            <p className={ERROR} role="alert">
+              {state.message}
+            </p>
+          )}
+          {state.status === "ready" && !state.message && (
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+              <span data-blog-groq className={`rounded-full px-3 py-1 ${ready ? "bg-selo-verde/10 text-selo-verde" : "bg-amarelo/25 text-azul-marinho"}`}>
+                Groq: {ready ? `${state.config.groq} chave(s) pronta(s)` : "sem chave neste ambiente"}
+              </span>
+              <span data-blog-indexnow className={`rounded-full px-3 py-1 ${state.config.indexNow ? "bg-selo-verde/10 text-selo-verde" : "bg-amarelo/25 text-azul-marinho"}`}>
+                IndexNow: {state.config.indexNow ? "ativo" : "só em produção"}
+              </span>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" id="blog-generate" disabled={Boolean(busy) || !ready} onClick={generate} className={PRIMARY}>
+              {busy === "generate" ? "Gerando artigo…" : "Gerar e publicar artigo agora"}
+            </button>
+            {busy === "generate" && (
+              <p className="text-xs leading-relaxed text-azul-logo" id="blog-status" role="status">
+                Gerando o artigo com o Groq e validando os fatos. Pode levar até um minuto e meio; deixe esta aba aberta.
+              </p>
+            )}
+          </div>
+          {!ready && state.status === "ready" && !state.message && <p className="text-xs leading-relaxed text-azul-logo">A geração por IA usa as chaves do Groq, que só existem em produção.</p>}
+          {outcome && (
+            <p className={`${outcome.tone === "ok" ? "bg-selo-verde/10 text-selo-verde" : ERROR} rounded-xl px-4 py-3 text-sm font-semibold`} role={outcome.tone === "ok" ? "status" : "alert"} id="blog-outcome">
+              {outcome.text}
+              {outcome.post && (
+                <>
+                  {" "}
+                  <a href={`/blog/${outcome.post.slug}`} target="_blank" rel="noopener noreferrer" className="underline">
+                    Abrir o artigo
+                  </a>
+                  {" · "}
+                  {outcome.indexNow?.ok ? "IndexNow avisado." : outcome.indexNow?.skipped ? "IndexNow só em produção." : "IndexNow não confirmou."}
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className={CARD} aria-labelledby="blog-posts-title">
+        <h2 id="blog-posts-title" className="border-b border-gray-100 p-5 text-lg font-bold text-azul-marinho sm:p-6">
+          Artigos publicados pelo painel
+        </h2>
+        <div className="p-5 sm:p-6">
+          {state.status === "ready" && !state.message && state.posts.length === 0 && <p className="text-sm leading-relaxed text-azul-logo">Nenhum artigo gerado pelo painel ainda. Os artigos do blog diário continuam em /blog.</p>}
+          <ul className="space-y-3">
+            {state.posts.map((post) => (
+              <li key={post.id} data-blog-post={post.id} data-blog-status={post.status} className="rounded-xl bg-fundo p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <a href={`/blog/${post.slug}`} target="_blank" rel="noopener noreferrer" className="text-sm font-black text-azul-marinho hover:underline">
+                      {post.title}
+                    </a>
+                    <p className="mt-1 text-xs text-azul-logo">
+                      {post.date} · {post.category} · {post.products.length} produto(s)
+                      {post.status === "archived" ? " · fora do ar" : ""}
+                    </p>
+                  </div>
+                  <ConfirmButton
+                    id={`blog-archive-${post.id}`}
+                    label={post.status === "archived" ? "Republicar" : "Arquivar"}
+                    confirmLabel={post.status === "archived" ? "Clique de novo para publicar de novo" : "Clique de novo para tirar do ar"}
+                    busy={busy === `post-${post.id}`}
+                    onConfirm={() => archive(post)}
+                    className={post.status === "archived" ? BUTTON : DANGER}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className={CARD} aria-labelledby="indexnow-title">
+        <h2 id="indexnow-title" className="border-b border-gray-100 p-5 text-lg font-bold text-azul-marinho sm:p-6">
+          IndexNow
+        </h2>
+        <div className="space-y-3 p-5 sm:p-6">
+          <p className="text-sm leading-relaxed text-azul-logo">Avisa Bing, Yandex e outros buscadores sobre a home, o blog e todos os artigos, sem esperar o rastreamento. Todo artigo publicado pelo botão acima já envia o aviso sozinho.</p>
+          <button type="button" id="indexnow-submit" disabled={Boolean(busy)} onClick={send} className={BUTTON}>
+            {busy === "indexnow" ? "Enviando…" : "Avisar os buscadores agora"}
+          </button>
+          {ping && (
+            <p className="text-sm font-semibold text-azul-marinho" role="status" id="indexnow-outcome">
+              {ping}
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }
 
