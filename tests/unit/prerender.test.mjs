@@ -199,9 +199,9 @@ test("postContent: título, resumo, imagem, canonical, tipo artigo e JSON-LD id�
     assert.ok(body.startsWith('<section id="ssr-content" aria-labelledby="ssr-title" data-ssr-page="blog">'));
     assert.ok(body.includes(`<a href="/blog">Blog</a>`));
     assert.ok(body.includes(`<time datetime="${post.date}">`));
-    assert.ok(body.includes(`<h1 id="ssr-title">${post.title}</h1>`));
-    assert.ok(body.includes(`<p>${post.subtitle}</p>`));
-    for (const paragraph of post.body) assert.ok(body.includes(`<p>${paragraph}</p>`));
+    assert.ok(body.includes(`<h1 id="ssr-title">${esc(post.title)}</h1>`));
+    assert.ok(body.includes(`<p>${esc(post.subtitle)}</p>`));
+    for (const paragraph of post.body) assert.ok(body.includes(`<p>${esc(paragraph)}</p>`));
     assert.ok(body.includes(`<li><a href="/produto/${post.products[0]}">${esc("Produto <A> & Cia")}</a></li>`));
     assert.doesNotMatch(body, /Inválido|ok-2/);
   }
