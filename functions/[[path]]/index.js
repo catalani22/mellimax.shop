@@ -1,13 +1,15 @@
-import { applyOps, canonicalRedirect, headOps, infoContent, notFoundContent, pageTarget, postContent, productContent, productFromRow, SITE_HOST, SLUG_PATTERN } from "../_lib/seo.js";
+import { applyOps, canonicalRedirect, headOps, infoContent, notFoundContent, pageTarget, postContent, productContent, productFromRow, productReviews, SITE_HOST, SLUG_PATTERN } from "../_lib/seo.js";
 import { shardPath } from "../../src/lib/shards.js";
 import { findPost } from "../api/_lib/blog.js";
+import { sweepReviewRequests } from "../api/_lib/reviews.js";
 
 const TTL = 10 * 60 * 1000;
 const DYNAMIC_TTL = 20 * 1000;
+const REVIEWS_TTL = 5 * 60 * 1000;
 const MAX_ENTRIES = 600;
 const MAX_RELATED = 24;
 const PRODUCT_QUERY =
-  "SELECT slug, sku, title, category, brand, origin_badge, delivery_days, price_brl, pix_price_brl, images_json, variants_json, active FROM products WHERE slug = ?";
+  "SELECT id, slug, sku, title, category, brand, origin_badge, delivery_days, price_brl, pix_price_brl, images_json, variants_json, active FROM products WHERE slug = ?";
 const memories = new WeakMap();
 const memoryOf = (env) => {
   let memory = memories.get(env);
@@ -64,6 +66,14 @@ async function detailsOf(env, slug) {
   }
 }
 
+const SWEEP_INTERVAL_MS = 10 * 60 * 1000;
+let lastSweepAt = 0;
+function sweepLater(context, env) {
+  if (typeof context.waitUntil !== "function" || !hasDatabase(env) || Date.now() - lastSweepAt < SWEEP_INTERVAL_MS) return;
+  lastSweepAt = Date.now();
+  context.waitUntil(sweepReviewRequests(context, env).catch((error) => console.error(`avaliações: varredura falhou: ${error?.message ?? error}`)));
+}
+
 async function dynamicPostOf(env, slug) {
   if (!hasDatabase(env)) return null;
   const key = `post:${slug}`;
@@ -71,6 +81,13 @@ async function dynamicPostOf(env, slug) {
   if (hit !== undefined) return hit;
   const post = await findPost(env.DB, slug);
   return post ? remember(env, key, post, DYNAMIC_TTL) : remember(env, key, null, DYNAMIC_TTL);
+}
+
+async function reviewsSummaryOf(env, product) {
+  const key = `reviews:${product.id ?? product.slug}`;
+  const hit = cached(env, key);
+  if (hit !== undefined) return hit;
+  return remember(env, key, await productReviews(env.DB, product), REVIEWS_TTL);
 }
 
 async function titlesOf(env, slugs) {
@@ -83,7 +100,7 @@ async function build(env, target) {
   if (target.slug.length > 200 || !SLUG_PATTERN.test(target.slug)) return notFoundContent(target.kind);
   if (target.kind === "product") {
     const product = await productOf(env, target.slug);
-    return product ? productContent(product, await detailsOf(env, target.slug)) : notFoundContent("product");
+    return product ? productContent(product, await detailsOf(env, target.slug), await reviewsSummaryOf(env, product)) : notFoundContent("product");
   }
   const posts = await loadJson(env, "/data/posts.json");
   const post = (Array.isArray(posts) ? posts : []).find((entry) => entry?.slug === target.slug && typeof entry.title === "string") ?? (await dynamicPostOf(env, target.slug));
@@ -122,5 +139,6 @@ export async function onRequest(context) {
   } catch (error) {
     console.error(`seo: falha ao montar a página ${target.kind}`, error?.message);
   }
+  if (page) sweepLater(context, env);
   return page ? render(context, page) : context.next();
 }

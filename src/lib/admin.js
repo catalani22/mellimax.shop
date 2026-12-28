@@ -72,3 +72,6 @@ export const adminBlog = () => adminApi("/blog");
 export const adminGeneratePost = () => adminApi("/blog", { method: "POST", body: {} });
 export const adminPostStatus = (id, status) => adminApi(`/blog/${id}/status`, { method: "POST", body: { status } });
 export const adminIndexNow = () => adminApi("/indexnow", { method: "POST", body: {} });
+export const adminReviews = () => adminApi("/reviews");
+export const adminReviewsPaused = (paused) => adminApi("/reviews", { method: "POST", body: { paused } });
+export const adminReviewStatus = (id, status) => adminApi(`/reviews/${id}/status`, { method: "POST", body: { status } });

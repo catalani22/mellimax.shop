@@ -231,7 +231,7 @@ export default async function ({ base, check, newPage }) {
       afterMount.robots === null,
     JSON.stringify({ title: afterMount.title, image: afterMount.image, esperado: first.images[0], description: afterMount.description, robots: afterMount.robots }),
   );
-  check("navegador: conteúdo estático do HTML inicial dá lugar ao da aplicação sem chamadas de API", (await page.evaluate("!!document.querySelector('#ssr-content')")) === false && page.apiCalls().length === 0, page.apiCalls().join(", "));
+  check("navegador: conteúdo estático do HTML inicial dá lugar ao da aplicação sem chamadas de API (só a de avaliações)", (await page.evaluate("!!document.querySelector('#ssr-content')")) === false && page.apiCalls().filter((call) => !/^GET \/api\/products\/\d+\/reviews$/.test(call)).length === 0, page.apiCalls().join(", "));
 
   await navigate(page, "/");
   await page.waitFor("!!document.querySelector('section[aria-labelledby=\"departamentos\"]')", { label: "home montada" });

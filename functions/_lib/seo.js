@@ -1,6 +1,7 @@
 import { AI_INFO, aiInfoJsonLd } from "../../src/lib/aiInfo.js";
 import { SITE_PAGES, infoJsonLd, sitePage, sitePageUrl } from "../../src/lib/legal.js";
 import { articleJsonLd, productJsonLd, WARRANTY_DAYS } from "../../src/lib/structuredData.js";
+import { reviewsOf } from "../api/_lib/reviews.js";
 import { STORE } from "../../src/lib/store.js";
 import { originFor } from "../../src/lib/origin.js";
 import { productImage } from "../../src/lib/images.js";
@@ -68,6 +69,7 @@ export function productFromRow(row) {
   if (!Number.isFinite(price) || price <= 0 || !text(row.title) || !SLUG_PATTERN.test(String(row.slug))) return null;
   const images = parseJson(row.images_json);
   return {
+    id: Number(row.id ?? 0) || null,
     slug: String(row.slug),
     sku: String(row.sku ?? ""),
     title: row.title.trim(),
@@ -120,7 +122,17 @@ export function productBodyHtml(product, intro, sections) {
   ].join("");
 }
 
-export function productContent(product, details) {
+export async function productReviews(db, product) {
+  if (!db || !product?.id) return null;
+  try {
+    return await reviewsOf(db, product.id);
+  } catch (error) {
+    console.error("seo: avaliações indisponíveis", error?.message ?? error);
+    return null;
+  }
+}
+
+export function productContent(product, details, reviews = null) {
   const url = `${STORE.url}/produto/${product.slug}`;
   const { intro, sections, description, meta } = describeProduct(product, details);
   const images = list(details?.images).map(httpsUrl).filter(Boolean);
@@ -132,7 +144,7 @@ export function productContent(product, details) {
     type: "website",
     url,
     robots: null,
-    jsonLd: productJsonLd(product, { ...(details && typeof details === "object" ? details : {}), brand: text(details?.brand) || product.brand, images }, description, url),
+    jsonLd: productJsonLd(product, { ...(details && typeof details === "object" ? details : {}), brand: text(details?.brand) || product.brand, images }, description, url, reviews),
     body: productBodyHtml(product, intro, sections),
   };
 }

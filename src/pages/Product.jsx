@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import JsonLd from "../components/JsonLd";
 import ProductCard from "../components/ProductCard";
@@ -13,6 +13,7 @@ import { originFor } from "../lib/origin";
 import { trackReferralClick } from "../lib/referral";
 import { STORE } from "../lib/store";
 import { useCatalog } from "../lib/useCatalog";
+import ProductReviews from "../components/ProductReviews";
 import { productJsonLd, WARRANTY_DAYS } from "../lib/structuredData";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { useProductDetails } from "../lib/useProductDetails";
@@ -282,9 +283,11 @@ export default function Product() {
       .slice(0, 4);
   }, [products, product]);
 
+  const [reviews, setReviews] = useState(null);
+  const onReviews = useCallback((data) => setReviews(data), []);
   const jsonLd = useMemo(
-    () => (product ? productJsonLd(product, details, description, window.location.origin + window.location.pathname) : null),
-    [product, details, description],
+    () => (product ? productJsonLd(product, details, description, window.location.origin + window.location.pathname, reviews) : null),
+    [product, details, description, reviews],
   );
 
   useDocumentMeta(product?.title, metaDescription || undefined, {
@@ -519,6 +522,8 @@ export default function Product() {
           </div>
         )}
       </section>
+
+      <ProductReviews productId={product.id} onData={onReviews} />
 
       {related.length > 0 && (
         <section aria-labelledby="relacionados" className="mt-12">

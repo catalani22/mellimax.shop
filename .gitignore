@@ -21,3 +21,6 @@ yarn-debug.log*
 yarn-error.log*
 db/sync_products.sql
 db/content_facts.json
+
+__pycache__/
+*.pyc

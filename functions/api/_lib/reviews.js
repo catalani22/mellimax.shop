@@ -16,7 +16,7 @@ const TOKEN_PARTS = /^[A-Za-z0-9_-]+$/;
 const SPAM = {
   link: /\b(?:https?:\/\/|www\.)|\b[a-z0-9-]+\.(?:com|br|net|org|io|app|shop)\b/i,
   email: /[\w.+-]+@[\w-]+(\.[\w-]+)+/,
-  phone: /\d{8,}/,
+  phone: /(?:\d[ -]?){7,}\d/,
   repeat: /(.)\1{6,}/i,
   emoji: /\p{Extended_Pictographic}/gu,
 };
@@ -107,8 +107,8 @@ const cleanComment = (value) =>
     .trim();
 
 export function spamProblem(comment) {
-  if (SPAM.link.test(comment)) return "O comentário não pode ter links.";
   if (SPAM.email.test(comment)) return "O comentário não pode ter e-mail.";
+  if (SPAM.link.test(comment)) return "O comentário não pode ter links.";
   if (SPAM.phone.test(comment)) return "O comentário não pode ter telefone.";
   if (SPAM.repeat.test(comment)) return "O comentário tem texto repetido.";
   const letters = comment.match(/\p{L}/gu) ?? [];
@@ -128,8 +128,8 @@ export function validateReview(entry, allowed) {
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new ApiError(400, "Avaliação inválida.");
   const product = allowed.find((item) => item.productId === Number(entry.productId));
   if (!product) throw new ApiError(400, "Este produto não está no pedido.");
-  const rating = Number(entry.rating);
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new ApiError(400, "Escolha de 1 a 5 estrelas.");
+  const rating = entry.rating;
+  if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) throw new ApiError(400, "Escolha de 1 a 5 estrelas.");
   const comment = cleanComment(entry.comment);
   if (comment.length > COMMENT_MAX) throw new ApiError(400, `O comentário pode ter até ${COMMENT_MAX} caracteres.`);
   if (comment && comment.split(/\s+/).filter(Boolean).length < 2) throw new ApiError(400, "Escreva um comentário com pelo menos duas palavras ou deixe em branco.");

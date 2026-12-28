@@ -183,7 +183,7 @@ export function buildSitemap(products, posts) {
   return { index: true, total: items.length, files: [...parts, { name: "sitemap.xml", xml: sitemapindex(parts) }] };
 }
 
-const ROBOTS_BLOCKED = ["/painel-mx", "/api/", "/minha-conta", "/checkout", "/pedido/"];
+const ROBOTS_BLOCKED = ["/painel-mx", "/api/", "/minha-conta", "/checkout", "/pedido/", "/avaliar/"];
 const AI_CRAWLERS = ["OAI-SearchBot", "ChatGPT-User", "GPTBot", "ClaudeBot", "Claude-SearchBot", "PerplexityBot", "Google-Extended", "Applebot-Extended"];
 
 export function buildRobots() {

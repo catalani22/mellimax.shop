@@ -167,7 +167,7 @@ test("buildRobots: rastreadores de IA liberados com as mesmas regras do resto do
   assert.equal(agents[0], "*");
   assert.deepEqual(agents.slice(1), ["OAI-SearchBot", "ChatGPT-User", "GPTBot", "ClaudeBot", "Claude-SearchBot", "PerplexityBot", "Google-Extended", "Applebot-Extended"]);
   for (const block of groups) {
-    assert.deepEqual(block.split("\n").slice(1), ["Disallow: /painel-mx", "Disallow: /api/", "Disallow: /minha-conta", "Disallow: /checkout", "Disallow: /pedido/", "Allow: /"]);
+    assert.deepEqual(block.split("\n").slice(1), ["Disallow: /painel-mx", "Disallow: /api/", "Disallow: /minha-conta", "Disallow: /checkout", "Disallow: /pedido/", "Disallow: /avaliar/", "Allow: /"]);
   }
   assert.ok(robots.endsWith("Sitemap: https://mellimax.shop/sitemap.xml\n"));
   assert.equal(read("public/robots.txt"), robots);

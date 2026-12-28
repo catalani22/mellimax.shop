@@ -59,7 +59,7 @@ export function organizationJsonLd(company = COMPANY) {
   return node;
 }
 
-export function productJsonLd(product, details, description, url) {
+export function productJsonLd(product, details, description, url, reviews = null) {
   const [minDays, maxDays] = originFor(product).daysRange;
   return {
     "@context": "https://schema.org",
@@ -91,6 +91,26 @@ export function productJsonLd(product, details, description, url) {
       },
       hasMerchantReturnPolicy: { ...RETURN_POLICY },
     },
+    ...(aggregateOf(reviews)),
+  };
+}
+
+export function aggregateOf(reviews) {
+  const count = Number(reviews?.summary?.count ?? 0);
+  const average = Number(reviews?.summary?.average ?? 0);
+  if (!(count > 0) || !(average >= 1) || !(average <= 5)) return {};
+  return {
+    aggregateRating: { "@type": "AggregateRating", ratingValue: Math.round(average * 10) / 10, reviewCount: count, ratingCount: count, bestRating: 5, worstRating: 1 },
+    review: (Array.isArray(reviews.reviews) ? reviews.reviews : [])
+      .filter((review) => review && Number(review.rating) >= 1 && Number(review.rating) <= 5)
+      .slice(0, 5)
+      .map((review) => ({
+        "@type": "Review",
+        author: { "@type": "Person", name: String(review.name || "Cliente") },
+        datePublished: String(review.date || ""),
+        reviewRating: { "@type": "Rating", ratingValue: Number(review.rating), bestRating: 5, worstRating: 1 },
+        ...(review.comment ? { reviewBody: String(review.comment) } : {}),
+      })),
   };
 }
 

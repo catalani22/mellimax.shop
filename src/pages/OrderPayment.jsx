@@ -260,6 +260,14 @@ function OrderDetails({ orderId }) {
             <div className="mt-4">
               <PaymentNotice order={order} />
             </div>
+            {order.review && (
+              <p className="mt-4 rounded-xl bg-fundo px-4 py-3 text-sm text-azul-logo" data-order-review>
+                Como foi receber seu pedido?{" "}
+                <Link to={order.review.url} id="order-review-link" className="font-bold text-azul-vibrante hover:underline">
+                  Avaliar minha compra
+                </Link>
+              </p>
+            )}
             {order.status === "awaiting_payment" && (
               <p className="mt-2 text-xs text-azul-logo" role="status" data-order-polling>
                 Verificando o pagamento automaticamente…

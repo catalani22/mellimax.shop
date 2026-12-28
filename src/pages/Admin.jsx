@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ProductImage from "../components/ProductImage";
 import Toast from "../components/Toast";
 import { StatusBadge } from "../components/OrderParts";
-import { AdminError, adminBlog, adminCancel, adminClosing, adminDeliver, adminDownload, adminGeneratePost, adminIndexNow, adminKpis, adminLogin, adminLogout, adminOrders, adminPay, adminPostStatus, adminRefund, adminReply, adminShip, adminTickets } from "../lib/admin";
+import { AdminError, adminBlog, adminCancel, adminClosing, adminDeliver, adminDownload, adminGeneratePost, adminIndexNow, adminKpis, adminLogin, adminLogout, adminOrders, adminPay, adminPostStatus, adminRefund, adminReply, adminReviews, adminReviewsPaused, adminReviewStatus, adminShip, adminTickets } from "../lib/admin";
 import { copyText } from "../lib/clipboard";
 import { NO_ANSWER, shareOf } from "../lib/attribution";
 import { CHECKLIST, CARRIERS, EXTENSION_READY_EVENT, dispatchAttributes, dispatchData, dispatchFields, emptyChecks, hasDispatchExtension, originLabel, readyToShip, sendDispatchToExtension } from "../lib/dispatch";
@@ -185,6 +185,7 @@ function Panel({ kpis, guard, refreshKpis, leave }) {
     ["tickets", `Chamados${kpis?.openTickets ? ` (${kpis.openTickets})` : ""}`],
     ["closing", "Contábil"],
     ["blog", "Blog & SEO"],
+    ["reviews", "Avaliações"],
   ];
 
   const onTabKey = (event) => {
@@ -255,8 +256,10 @@ function Panel({ kpis, guard, refreshKpis, leave }) {
             <TicketsQueue version={version} notify={notify} guard={guard} />
           ) : tab === "closing" ? (
             <ClosingPanel notify={notify} guard={guard} />
-          ) : (
+          ) : tab === "blog" ? (
             <BlogPanel notify={notify} guard={guard} />
+          ) : (
+            <ReviewsPanel notify={notify} guard={guard} />
           )}
         </div>
       </main>
@@ -1110,6 +1113,124 @@ function BlogPanel({ notify, guard }) {
               {ping}
             </p>
           )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ReviewsPanel({ notify, guard }) {
+  const [state, setState] = useState({ status: "loading", data: null, message: "" });
+
+  const load = useCallback(async () => {
+    const result = await guard(adminReviews);
+    if (result.ok) setState({ status: "ready", data: result.data, message: "" });
+    else setState({ status: "ready", data: null, message: result.error.message });
+    return result;
+  }, [guard]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const toggle = async () => {
+    const paused = !state.data?.paused;
+    const result = await guard(() => adminReviewsPaused(paused));
+    if (result.ok) {
+      setState({ status: "ready", data: result.data, message: "" });
+      notify(paused ? "Coleta de avaliações pausada: os e-mails param de sair e o que chegar fica aguardando." : "Coleta de avaliações reativada.");
+    } else notify(result.error.message);
+  };
+
+  const setStatus = async (review, status) => {
+    const result = await guard(() => adminReviewStatus(review.id, status));
+    if (result.ok) setState({ status: "ready", data: result.data, message: "" });
+    else notify(result.error.message);
+  };
+
+  const data = state.data;
+  return (
+    <div className="space-y-4">
+      <section className={CARD} aria-labelledby="reviews-title">
+        <h2 id="reviews-title" className="border-b border-gray-100 p-5 text-lg font-bold text-azul-marinho sm:p-6">
+          Avaliações de quem comprou
+        </h2>
+        <div className="space-y-4 p-5 sm:p-6">
+          {state.status === "loading" && (
+            <p className="text-azul-logo" role="status">
+              Carregando…
+            </p>
+          )}
+          {state.message && (
+            <p className={ERROR} role="alert">
+              {state.message}
+            </p>
+          )}
+          {data && (
+            <>
+              <p className="text-sm leading-relaxed text-azul-logo">
+                Depois que você marca o pedido como entregue (ou 10 dias após o envio para estoque no Brasil e 26 dias para importados), o cliente recebe um e-mail com um link pessoal. Só quem comprou avalia; tudo passa por um filtro determinístico de spam e é publicado na hora.
+              </p>
+              <section aria-label="Resumo" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {[
+                  ["total", "Avaliações", data.stats.total],
+                  ["average", "Média", data.stats.average ? data.stats.average.toFixed(1).replace(".", ",") : "—"],
+                  ["published", "Publicadas", data.stats.published],
+                  ["hidden", "Aguardando", data.stats.hidden],
+                ].map(([key, label, value]) => (
+                  <div key={key} data-review-stat={key} className="rounded-xl bg-fundo p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-azul-logo">{label}</p>
+                    <p className="mt-1 text-2xl font-black tabular-nums text-azul-marinho">{value}</p>
+                  </div>
+                ))}
+              </section>
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" id="reviews-toggle" aria-pressed={Boolean(data.paused)} onClick={toggle} className={data.paused ? CONFIRM : DANGER}>
+                  {data.paused ? "Retomar coleta de avaliações" : "Pausar coleta de avaliações"}
+                </button>
+                <p className="text-xs leading-relaxed text-azul-logo" data-reviews-state={data.paused ? "pausada" : "ativa"}>
+                  {data.paused ? "Coleta pausada: nenhum e-mail de avaliação sai e o que chegar fica aguardando aqui." : "Coleta ativa: os e-mails saem sozinhos depois da entrega e as avaliações são publicadas na hora."}
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+      <section className={CARD} aria-labelledby="reviews-list-title">
+        <h2 id="reviews-list-title" className="border-b border-gray-100 p-5 text-lg font-bold text-azul-marinho sm:p-6">
+          Avaliações recebidas
+        </h2>
+        <div className="p-5 sm:p-6">
+          {data && data.reviews.length === 0 && <p className="text-sm leading-relaxed text-azul-logo">Nenhuma avaliação ainda. Elas aparecem aqui assim que o primeiro cliente responder.</p>}
+          <ul className="space-y-3">
+            {data?.reviews.map((review) => (
+              <li key={review.id} data-admin-review={review.id} data-admin-review-status={review.status} className="rounded-xl bg-fundo p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <a href={`/produto/${review.productSlug}`} target="_blank" rel="noopener noreferrer" className="text-sm font-black text-azul-marinho hover:underline">
+                      {review.productTitle || "Produto"}
+                    </a>
+                    <p className="mt-1 text-xs text-azul-logo">
+                      <span className="text-amarelo" aria-hidden="true">
+                        {"★".repeat(review.rating)}
+                        {"☆".repeat(5 - review.rating)}
+                      </span>{" "}
+                      {review.rating} de 5 · {review.name || "Cliente"} · {review.date} · pedido #{review.orderId}
+                      {review.status === "hidden" ? " · aguardando publicação" : ""}
+                    </p>
+                    {review.comment && <p className="mt-2 text-sm leading-relaxed text-azul-logo">{review.comment}</p>}
+                  </div>
+                  <ConfirmButton
+                    id={`review-toggle-${review.id}`}
+                    label={review.status === "hidden" ? "Publicar" : "Ocultar"}
+                    confirmLabel={review.status === "hidden" ? "Clique de novo para publicar" : "Clique de novo para ocultar"}
+                    onConfirm={() => setStatus(review, review.status === "hidden" ? "published" : "hidden")}
+                    className={review.status === "hidden" ? CONFIRM : BUTTON}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
     </div>

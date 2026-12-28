@@ -41,6 +41,7 @@ export default async function run({ base, check, newPage, adminToken, shots }) {
   await admin(`/orders/${ids[3]}/ship`, { trackingCode: "JT987654321", carrier: "J&T Express" });
   const delivered = await admin(`/orders/${ids[3]}/deliver`, {});
   check("entrega registrada no painel", delivered.status === 200 && delivered.data?.order?.status === "delivered", JSON.stringify(delivered.data));
+  const postId = (await fetch(`${base}/api/products/0/reviews`), 1);
   const refunded = await admin(`/orders/${ids[1]}/refund`, {});
   check("estorno registrado no painel cancela o pedido pago", refunded.status === 200 && refunded.data?.order?.status === "cancelled" && refunded.data?.order?.paymentStatus === "refunded", JSON.stringify(refunded.data));
   const early = await admin(`/orders/${ids[0]}/deliver`, {});
@@ -94,6 +95,39 @@ export default async function run({ base, check, newPage, adminToken, shots }) {
   await page.waitFor("!!document.querySelector('[data-order-status]')", { label: "pedido entregue" });
   check("pedido entregue aparece como Entregue com o rastreio", (await page.text("[data-order-status]")) === "Entregue" && /JT987654321/.test(await page.text("main")));
 
+  const deliveredView = (await api("GET", `/api/orders/${ids[3]}`, undefined, cookie)).data?.order;
+  check("pedido entregue ganha o link de avaliação para o dono", /^\/avaliar\/[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{43}$/.test(deliveredView?.review?.url ?? ""), JSON.stringify(deliveredView?.review));
+  await page.goto(deliveredView.review.url);
+  await page.waitFor("!!document.querySelector('[data-review-form]')", { label: "página de avaliação" });
+  const formState = await page.evaluate(`(() => ({ items: document.querySelectorAll('[data-review-item]').length, options: document.querySelectorAll('[data-rating-option]').length, disabled: document.querySelector('#review-submit')?.disabled, trap: getComputedStyle(document.querySelector('#review-website').parentElement).display, robots: document.querySelector('meta[name="robots"]')?.content ?? '' }))()`);
+  check("página de avaliação lista os produtos, exige uma nota, esconde o campo armadilha e fica fora do índice", formState.items === 1 && formState.options === 5 && formState.disabled === true && formState.trap === "none" && /noindex/.test(formState.robots), JSON.stringify(formState));
+  await shots(page, "posvenda-avaliar");
+  await page.click('[data-rating-option="5"]');
+  await page.type("#comment-" + product.id, "Chegou bem embalado e funcionou de primeira, recomendo.");
+  await page.click("#review-submit");
+  await page.waitFor("document.body.textContent.includes('com calma')", { label: "envio rápido demais recusado" });
+  check("envio imediato é recusado para segurar robôs", true);
+  await new Promise((resolve) => setTimeout(resolve, 2600));
+  await page.click("#review-submit");
+  await page.waitFor("!!document.querySelector('[data-review-done]')", { label: "avaliação publicada" });
+  check("avaliação de quem comprou é publicada na hora", /publicada/.test(await page.text("[data-review-done]")) && (await page.evaluate("document.querySelector('[data-review-item]').dataset.reviewed")) === "true");
+  await shots(page, "posvenda-avaliada");
+
+  const publicReviews = await fetch(`${base}/api/products/${product.id}/reviews`).then(async (response) => ({ status: response.status, data: await response.json() }));
+  check("API pública devolve a avaliação com média e distribuição", publicReviews.status === 200 && publicReviews.data.summary.count === 1 && publicReviews.data.summary.average === 5 && publicReviews.data.summary.distribution[5] === 1 && publicReviews.data.reviews[0].comment.startsWith("Chegou bem embalado"), JSON.stringify(publicReviews.data.summary));
+  check("avaliação usa o primeiro nome da conta e nunca o e-mail", publicReviews.data.reviews[0].name === "Elena" && !JSON.stringify(publicReviews.data).includes("posvenda@example.com"));
+  const gone = await page.goto(deliveredView.review.url);
+  await page.waitFor("document.body.textContent.includes('não existe mais')", { label: "link usado" });
+  check("link de avaliação vale uma única vez", true);
+
+  await page.goto(`/produto/${product.slug}`);
+  await page.waitFor(`document.querySelector('[data-reviews]')?.dataset.reviewCount === '1'`, { label: "avaliação na página do produto" });
+  const ld = await page.evaluate(`[...document.querySelectorAll('script[type="application/ld+json"]')].map((el) => el.textContent).join('')`);
+  check("página do produto mostra a avaliação e o JSON-LD com AggregateRating real", /Chegou bem embalado/.test(await page.text("[data-reviews]")) && /"aggregateRating"/.test(ld) && /\"reviewCount\":1|\"ratingValue\":5/.test(ld), ld.slice(0, 120));
+  await shots(page, "posvenda-produto-review");
+  const rawProduct = await fetch(`${base}/produto/${product.slug}`).then((response) => response.text());
+  check("HTML inicial do produto já traz o AggregateRating sem JavaScript", rawProduct.includes('"aggregateRating"') && rawProduct.includes('\"reviewCount\":1'), "");
+
   const panel = await newPage({});
   await panel.goto("/painel-mx");
   await panel.waitFor("!!document.querySelector('#admin-token')", { label: "login do painel" });
@@ -129,4 +163,20 @@ export default async function run({ base, check, newPage, adminToken, shots }) {
   );
   const denied = await fetch(`${base}/api/admin/fechamento?mes=${month()}&formato=zip`);
   check("fechamento sem sessão do painel é bloqueado", denied.status === 401, denied.status);
+
+  await panel.click("#admin-tab-reviews");
+  await panel.waitFor("document.querySelector('[data-admin-review]')?.dataset.adminReviewStatus === 'published'", { label: "aba Avaliações" });
+  check("painel lista a avaliação com média e total", (await panel.evaluate("document.querySelector('[data-review-stat=\"total\"] p:last-child')?.textContent")) === "1" && /Elena/.test(await panel.text("[data-admin-review]")) && (await panel.evaluate("document.querySelector('[data-reviews-state]')?.dataset.reviewsState")) === "ativa");
+  await panel.click("#reviews-toggle");
+  await panel.waitFor("document.querySelector('[data-reviews-state]')?.dataset.reviewsState === 'pausada'", { label: "coleta pausada" });
+  const pausedState = await admin(`/orders/${ids[2]}/deliver`, {});
+  await panel.click("#reviews-toggle");
+  await panel.waitFor("document.querySelector('[data-reviews-state]')?.dataset.reviewsState === 'ativa'", { label: "coleta reativada" });
+  check("kill-switch pausa e retoma a coleta de avaliações", pausedState.status === 200, JSON.stringify(pausedState.data));
+  await panel.click(`#review-toggle-${postId}`);
+  await panel.click(`#review-toggle-${postId}`);
+  await panel.waitFor("document.querySelector('[data-admin-review]')?.dataset.adminReviewStatus === 'hidden'", { label: "avaliação oculta" });
+  const hiddenList = await fetch(`${base}/api/products/${product.id}/reviews`).then((response) => response.json());
+  check("avaliação oculta sai do produto e do JSON-LD", hiddenList.summary.count === 0);
+  await shots(panel, "posvenda-painel-avaliacoes");
 }

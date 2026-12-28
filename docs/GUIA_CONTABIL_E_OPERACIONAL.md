@@ -58,6 +58,7 @@ Todos saem de `pedidos@mellimax.shop` com resposta para `suporte@mellimax.shop`.
 | Estorno | cliente | Estorno confirmado · Pedido nº … |
 | Chamado aberto pelo cliente | cópia interna (`pedidos@`) | Novo chamado #… |
 | Resposta da loja no chamado | cliente | Respondemos seu chamado #… |
+| Pedido entregue | cliente | Como foi seu pedido nº …? (link para avaliar os produtos) |
 | Redefinição de senha | cliente | Crie uma nova senha para sua conta (link válido por 30 minutos) |
 | Senha alterada ou redefinida | cliente | Sua senha MeLLi Max Shop foi alterada |
 
@@ -70,6 +71,15 @@ O cliente abre um chamado na página do pedido (seção **Ajuda com este pedido*
 ## 5. Como os clientes nos encontraram
 
 Depois do checkout, a página do pedido pergunta, de forma opcional, como o cliente chegou à loja (Google, ChatGPT / IA, Instagram, Facebook, TikTok, Búzios FM, Indicação ou Outro). O painel mostra, no card **Como os clientes nos encontraram**, quantos pedidos pagos e quanto de receita vieram de cada resposta. A primeira resposta é a que vale.
+
+## 5.1 Avaliações de quem comprou
+
+Quando você marca um pedido como entregue (aba Pedidos › card do pedido), o cliente recebe o e-mail "Como foi seu pedido?" com um link pessoal. Importados e pedidos sem marcação recebem o mesmo e-mail automaticamente 10 dias (estoque no Brasil) ou 26 dias (importados) depois do envio. O link vale por 30 dias e permite uma avaliação por produto.
+
+- Só quem comprou avalia: o link é assinado e amarrado ao pedido.
+- Tudo passa por um filtro automático de spam e é publicado na hora na página do produto.
+- Aba **Avaliações** do painel: total, média, publicadas e aguardando. **Pausar coleta** é o botão de emergência: para de enviar e-mails e segura o que chegar até você publicar.
+- A nota que aparece no produto e no Google (JSON-LD) sai só de avaliações reais; sem avaliação, nenhuma nota é exibida.
 
 ## 6. Rotina de despacho
 
