@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isGenericBrand, isValidGtin, titleIssues } from "../src/lib/contentRules.js";
+import { isApparelCategory } from "../src/lib/feedAttributes.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -46,7 +47,15 @@ export function parseFeed(xml) {
       condition: field(block, "condition"),
       availability: field(block, "availability"),
       image_link: field(block, "image_link"),
+      additional_images: (block.match(/<g:additional_image_link>/g) ?? []).length,
       link: field(block, "link"),
+      description: field(block, "description"),
+      product_type: field(block, "product_type"),
+      color: field(block, "color"),
+      gender: field(block, "gender"),
+      age_group: field(block, "age_group"),
+      size: field(block, "size"),
+      excluded_destinations: (block.match(/<g:excluded_destination>([\s\S]*?)<\/g:excluded_destination>/g) ?? []).map((entry) => decode(entry.replace(/<\/?g:excluded_destination>/g, "").trim())),
     });
   }
   return items;
@@ -71,9 +80,25 @@ export function auditFeed(xml) {
     groups.set(key, [...(groups.get(key) ?? []), item.id]);
   }
   const duplicates = Object.fromEntries([...groups].filter(([, ids]) => ids.length > 1));
+  const lengths = items.map((item) => item.description.length).sort((left, right) => left - right);
+  const apparel = items.filter((item) => isApparelCategory(item.product_type));
+  const without = (name) => apparel.filter((item) => !item[name]).length;
+  const detail = {
+    description_equals_title: items.filter((item) => item.description === item.title).length,
+    description_short_under_120: items.filter((item) => item.description.length < 120).length,
+    description_median_length: lengths.length ? lengths[Math.floor(lengths.length / 2)] : 0,
+    apparel_items: apparel.length,
+    apparel_without_color: without("color"),
+    apparel_without_gender: without("gender"),
+    apparel_without_age_group: without("age_group"),
+    apparel_without_size: without("size"),
+    additional_images: items.reduce((sum, item) => sum + item.additional_images, 0),
+    excluded_from_google: items.filter((item) => item.excluded_destinations.length > 0).length,
+  };
   return {
     report: {
       total: items.length,
+      ...detail,
       title_fix: titleFix.length,
       title_issues: issueCount,
       gtin_gap: gtinGap.length,
