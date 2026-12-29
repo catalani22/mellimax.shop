@@ -389,9 +389,9 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   const mobileLayout = await mobile.evaluate(`(() => {
     const card = document.querySelector('#dispatch-card').getBoundingClientRect();
     const queue = document.querySelector('[data-order-row]').getBoundingClientRect();
-    return { ...${VIEWPORT}, kpis: document.querySelectorAll('[data-kpi]').length, cardFirst: card.top < queue.top, store: !!document.querySelector('#cart-button'), title: document.querySelector('#dispatch-title')?.textContent.trim(), rows: ${ROWS} };
+    return { ...${VIEWPORT}, kpis: document.querySelectorAll('[data-kpi]').length, cardFirst: card.top < queue.top, store: !!document.querySelector('#cart-button'), title: document.querySelector('#dispatch-title')?.textContent.trim(), rows: ${ROWS}, wide: [...document.querySelectorAll('#root *')].filter((el) => el.getBoundingClientRect().right > 392).slice(0, 6).map((el) => el.tagName + '.' + String(el.className).slice(0, 50) + ' r=' + Math.round(el.getBoundingClientRect().right)) };
   })()`);
-  check("mobile: painel em 390px sem rolagem horizontal, com 4 KPIs e sem Header da loja", mobileLayout.viewport === 390 && mobileLayout.overflow <= 0 && mobileLayout.kpis === 4 && !mobileLayout.store, JSON.stringify(mobileLayout));
+  check("mobile: painel em 390px sem rolagem horizontal, com 5 KPIs e sem Header da loja", mobileLayout.viewport === 390 && mobileLayout.overflow <= 0 && mobileLayout.kpis === 5 && !mobileLayout.store, JSON.stringify(mobileLayout));
   check("mobile: card de despacho vem antes da fila com o pedido mais antigo para enviar", mobileLayout.cardFirst && mobileLayout.title === "Despacho do pedido #9102" && mobileLayout.rows.join(",") === "9102,9103,9108", JSON.stringify(mobileLayout));
   await shots(mobile, "11-painel-mobile");
   const mobileCard = await mobile.evaluate(

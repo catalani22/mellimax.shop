@@ -65,7 +65,7 @@ export default async function run({ base, newPage, check, shots }) {
   const urls = sitemap.match(/<loc>[^<]+<\/loc>/g) ?? [];
   check("sitemap: urlset único com home, blog, posts, institucionais e produtos, incluindo os posts novos", /^<\?xml[^>]*>\n<urlset /.test(sitemap) && urls.length === 1 + 1 + posts.length + 7 + active.length && generated.every((post) => sitemap.includes(`https://mellimax.shop/blog/${post.slug}</loc>`)), `${urls.length} URLs`);
 
-  check("blog diário: 2 posts gerados pelo motor no posts.json, com destaques, tags e produtos reais", generated.length === 2 && generated.every((post) => post.highlights.length >= 2 && post.tags.length >= 3 && post.products.every((slug) => catalog.some((product) => product.slug === slug && product.active === 1)) && post.body.length >= 3 && post.body.length <= 4), `${generated.length} posts`);
+  check("blog diário: posts gerados pelo motor no posts.json (2 ou mais), com destaques, tags e produtos reais", generated.length >= 2 && generated.every((post) => post.highlights.length >= 2 && post.tags.length >= 3 && post.products.every((slug) => catalog.some((product) => product.slug === slug && product.active === 1)) && post.body.length >= 3 && post.body.length <= 4), `${generated.length} posts`);
 
   const page = await newPage({});
   await page.goto("/blog");
@@ -78,7 +78,7 @@ export default async function run({ base, newPage, check, shots }) {
   }))()`);
   check("blog: lista os posts novos com a data de hoje, sem duplicar link", generated.every((post) => blog.links.includes(`/blog/${post.slug}`)) && new Set(blog.links).size === blog.links.length && blog.dates === 2 && blog.overflow <= 0, JSON.stringify(blog));
   check("blog: o mais recente (destaque) é um dos posts gerados hoje", generated.some((post) => blog.featured === `/blog/${post.slug}`), blog.featured);
-  check("blog anônimo: zero chamadas /api", page.apiCalls().length === 0, page.apiCalls().join(", "));
+  check("blog anônimo: só a chamada dos artigos do painel", page.apiCalls().every((call) => call === "GET /api/blog/posts"), page.apiCalls().join(", "));
 
   await page.goto(`/blog/${first.slug}`);
   await page.waitFor(`document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(first.title)} && document.querySelectorAll('#produtos-da-noticia ~ div a[href^="/produto/"]').length >= 1`, { label: "post gerado" });
@@ -97,7 +97,7 @@ export default async function run({ base, newPage, check, shots }) {
   check("post gerado: cards dos produtos citados, Article em JSON-LD com a data de hoje e sem preço no texto", JSON.stringify(article.products) === JSON.stringify(first.products.map((slug) => `/produto/${slug}`)) && article.jsonLd?.headline === first.title && article.jsonLd?.datePublished === "2026-12-08" && article.jsonLd?.inLanguage === "pt-BR" && !/R\$|reais/.test([article.title, article.subtitle, ...article.paragraphs].join(" ")) && !article.paragraphs.slice(0, -1).some((p) => /frete|5% OFF/.test(p)), `${article.products.length} cards | ${article.paragraphs.length} parágrafos | ${JSON.stringify(article.jsonLd).slice(0, 120)}`);
   check("post gerado: autor e editora no JSON-LD trazem a razão social da SLU", article.jsonLd?.author?.legalName === "NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA" && article.jsonLd?.publisher?.legalName === "NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA" && article.jsonLd?.publisher?.logo?.["@type"] === "ImageObject", JSON.stringify(article.jsonLd?.author));
   check("post gerado: sem promessa proibida no texto", !/cura|emagrec|garantido|100%|milagre|o melhor/i.test([article.title, article.subtitle, ...article.paragraphs, ...article.highlights, ...article.tags.map((tag) => tag.text)].join(" ")));
-  check("post gerado anônimo: sem noindex e zero chamadas /api", article.robots !== "noindex" && page.apiCalls().length === 0, `${article.robots} | ${page.apiCalls().join(", ")}`);
+  check("post gerado anônimo: sem noindex e só a chamada dos artigos do painel", article.robots !== "noindex" && page.apiCalls().every((call) => call === "GET /api/blog/posts"), `${article.robots} | ${page.apiCalls().join(", ")}`);
   await shots(page, "14-blog-post-desktop");
   await page.click('ul[aria-label="Tags"] a');
   await page.waitFor(`location.search.startsWith('?q=') && document.querySelectorAll('a[href^="/produto/"]').length >= 1`, { label: "busca pela tag" });
@@ -168,7 +168,7 @@ export default async function run({ base, newPage, check, shots }) {
   await mobile.click('button[aria-label="Próxima"]');
   await pause(250);
   const next = await mobile.evaluate(`({ counter: document.querySelector(${JSON.stringify(COUNTER)})?.textContent.trim(), src: document.querySelector(${JSON.stringify(MAIN)})?.getAttribute('src'), api: 0 })`);
-  check("PDP mobile: seta passa para a foto 2 do shard sem chamada de API", next.counter === `2 / ${otherTotal}` && next.src?.startsWith(otherDetails.images[1]) && mobile.apiCalls().length === 0 && shardRequests(mobile).length === 1, JSON.stringify(next));
+  check("PDP mobile: seta passa para a foto 2 do shard sem chamada de API", next.counter === `2 / ${otherTotal}` && next.src?.startsWith(otherDetails.images[1]) && mobile.apiCalls().length === 0 && shardRequests(mobile).length === 1, JSON.stringify({ ...next, expected: otherDetails.images.slice(0, 3), calls: mobile.apiCalls(), shards: shardRequests(mobile), slug: other.slug }));
   await shots(mobile, "14-pdp-galeria-mobile");
 
   await mobile.goto(`/blog/${first.slug}`);

@@ -207,7 +207,10 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   await shots(page, "12-banner-video-desktop");
 
   const imageSlide = "(() => { const img = document.querySelector('[data-slide] img'); return img?.complete && img.naturalWidth > 0 ? { slide: img.closest('[data-slide]').dataset.slide, src: img.currentSrc, width: img.naturalWidth, type: img.closest('[data-slide]').querySelector('source')?.type } : null; })()";
-  await page.click(NEXT);
+  for (let step = 0; step < 6 && (await page.evaluate("document.querySelector('[data-slide]')?.dataset.slide")) !== "fechamento"; step++) {
+    await page.click(NEXT);
+    await pause(250);
+  }
   await page.waitFor("document.querySelector('[data-slide]')?.dataset.slide === 'fechamento'", { label: "slide de fechamento" });
   await page.waitFor(imageSlide, { label: "banner azul carregado" });
   const closing = await page.evaluate(imageSlide);

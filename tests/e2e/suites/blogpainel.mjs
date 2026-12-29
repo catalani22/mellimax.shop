@@ -1,8 +1,10 @@
 import http from "node:http";
+import fs from "node:fs";
 
 export const title = "Blog GEO 1 clique";
 
 const PORT = Number(process.env.E2E_MOCK_PORT ?? 8799);
+const staticPosts = JSON.parse(fs.readFileSync(new URL("../../../public/data/posts.json", import.meta.url), "utf8")).length;
 const clean = (value) => String(value ?? "").replace(/\s/g, " ").trim();
 const STOP = new Set(["com", "para", "sem", "uma", "dos", "das", "pelo", "pela", "ate", "que", "mais"]);
 const words = (title) => {
@@ -78,7 +80,7 @@ export default async function run({ base, check, newPage, adminToken, shots }) {
 
     const list = await fetch(`${base}/api/blog/posts`).then(async (response) => ({ status: response.status, data: await response.json() }));
     const post = list.data?.[0];
-    check("lista pública do blog recebe o artigo novo na frente dos estáticos", list.status === 200 && post?.title?.startsWith("Guia de uso: ") && post?.products?.length === 1 && /^https:\/\//.test(post?.image ?? "") && Array.isArray(post?.body) && post.body.length === 4 && post.tags.length >= 3 && list.data.length === 6, JSON.stringify(post && [post.title, post.category, post.products, post.tags]));
+    check("lista pública do blog recebe o artigo novo na frente dos estáticos", list.status === 200 && post?.title?.startsWith("Guia de uso: ") && post?.products?.length === 1 && /^https:\/\//.test(post?.image ?? "") && Array.isArray(post?.body) && post.body.length === 4 && post.tags.length >= 3 && list.data.length === staticPosts + 1, JSON.stringify(post && [post.title, post.category, post.products, post.tags]));
     check("o artigo citou um produto real e saiu sem preço nem prazo", typeof seen[0].slug === "string" && post?.products?.[0] === seen[0].slug && !/R\$|dias úteis|mercado livre|aliexpress/i.test(JSON.stringify(post)));
     check("Groq foi chamado com a chave, o modelo oficial e o produto do catálogo", seen.length === 1 && seen[0].auth === "Bearer e2e-groq-chave-1" && seen[0].model === "openai/gpt-oss-120b" && typeof seen[0].slug === "string" && seen[0].category === post?.category, JSON.stringify(seen[0]));
 
@@ -105,7 +107,7 @@ export default async function run({ base, check, newPage, adminToken, shots }) {
     }
     const afterList = await fetch(`${base}/api/blog/posts`).then((response) => response.json());
     const afterSitemap = await fetch(`${base}/sitemap.xml`).then((response) => response.text());
-    check("artigo arquivado sai do ar: 404 real, fora da lista e do sitemap", gone === 404 && afterList.length === 5 && !afterSitemap.includes(`/blog/${post?.slug}<`), `${gone} ${afterList.length}`);
+    check("artigo arquivado sai do ar: 404 real, fora da lista e do sitemap", gone === 404 && afterList.length === staticPosts && !afterSitemap.includes(`/blog/${post?.slug}<`), `${gone} ${afterList.length}`);
     check("IndexNow key file é servido na raiz", (await fetch(`${base}/${(await import("../../../src/lib/indexNow.js")).INDEXNOW_KEY}.txt`).then((response) => response.text())).trim().length === 32);
 
     await page.goto("/painel-mx");

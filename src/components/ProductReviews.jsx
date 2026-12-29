@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDateShort } from "../lib/format";
 import { EMPTY_REVIEWS, productReviews } from "../lib/reviews";
 
@@ -18,31 +18,54 @@ export function Stars({ value, size = "text-lg", label = "" }) {
   );
 }
 
+const LOOKAHEAD = "120px";
+
+// A página só pede as avaliações quando o bloco delas entra na tela (ou perto dela), nunca no carregamento.
 export default function ProductReviews({ productId, onData }) {
-  const [state, setState] = useState({ status: "loading", data: EMPTY_REVIEWS });
+  const [state, setState] = useState({ status: "idle", data: EMPTY_REVIEWS });
   const [shown, setShown] = useState(PAGE);
+  const root = useRef(null);
 
   useEffect(() => {
     let alive = true;
-    setState({ status: "loading", data: EMPTY_REVIEWS });
-    productReviews(productId)
-      .then((data) => {
-        if (!alive) return;
-        const next = data && data.summary ? data : EMPTY_REVIEWS;
-        setState({ status: "ready", data: next });
-        onData?.(next);
-      })
-      .catch(() => {
-        if (alive) setState({ status: "error", data: EMPTY_REVIEWS });
-      });
+    let observer = null;
+    setState({ status: "idle", data: EMPTY_REVIEWS });
+    const load = () => {
+      setState({ status: "loading", data: EMPTY_REVIEWS });
+      productReviews(productId)
+        .then((data) => {
+          if (!alive) return;
+          const next = data && data.summary ? data : EMPTY_REVIEWS;
+          setState({ status: "ready", data: next });
+          onData?.(next);
+        })
+        .catch(() => {
+          if (alive) setState({ status: "error", data: EMPTY_REVIEWS });
+        });
+    };
+    if (!root.current || typeof IntersectionObserver !== "function") load();
+    else {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          observer?.disconnect();
+          observer = null;
+          load();
+        },
+        { rootMargin: LOOKAHEAD },
+      );
+      observer.observe(root.current);
+    }
     return () => {
       alive = false;
+      observer?.disconnect();
     };
   }, [productId, onData]);
 
   const { summary, reviews } = state.data;
-  if (state.status !== "ready" || !(summary.count > 0)) return null;
+  if (state.status !== "ready" || !(summary.count > 0)) return <div ref={root} data-reviews-root data-review-status={state.status} />;
   return (
+    <div ref={root} data-reviews-root data-review-status={state.status}>
     <section aria-labelledby="avaliacoes-title" className="mt-12 rounded-xl bg-white p-6 ring-1 ring-black/5" data-reviews data-review-count={summary.count} data-review-average={summary.average}>
       <h2 id="avaliacoes-title" className="text-xl font-bold text-azul-marinho">
         Avaliações dos clientes
@@ -92,5 +115,6 @@ export default function ProductReviews({ productId, onData }) {
       )}
       <p className="mt-4 text-xs leading-relaxed text-azul-logo">Só quem comprou pode avaliar, pelo link pessoal enviado por e-mail depois da entrega. Preço e condições estão sempre na página do produto.</p>
     </section>
+    </div>
   );
 }

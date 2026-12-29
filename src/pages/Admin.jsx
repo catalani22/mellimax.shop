@@ -232,7 +232,7 @@ function Panel({ kpis, guard, refreshKpis, leave }) {
 
         <AttributionCard rows={kpis?.attribution ?? []} />
 
-        <div role="tablist" aria-label="Áreas do painel" onKeyDown={onTabKey} className="mt-6 flex gap-1 border-b border-gray-200">
+        <div role="tablist" aria-label="Áreas do painel" onKeyDown={onTabKey} className="no-scrollbar mt-6 flex gap-1 overflow-x-auto border-b border-gray-200">
           {tabs.map(([id, label]) => (
             <button
               key={id}
@@ -242,7 +242,7 @@ function Panel({ kpis, guard, refreshKpis, leave }) {
               aria-selected={tab === id}
               aria-controls="admin-panel"
               onClick={() => setTab(id)}
-              className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-bold transition ${tab === id ? "border-azul-vibrante text-azul-vibrante" : "border-transparent hover:text-azul-marinho"}`}
+              className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-bold transition ${tab === id ? "border-azul-vibrante text-azul-vibrante" : "border-transparent hover:text-azul-marinho"}`}
             >
               {label}
             </button>

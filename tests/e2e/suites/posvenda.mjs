@@ -121,6 +121,10 @@ export default async function run({ base, check, newPage, adminToken, shots }) {
   check("link de avaliação vale uma única vez", true);
 
   await page.goto(`/produto/${product.slug}`);
+  await page.waitFor("!!document.querySelector('[data-reviews-root]')", { label: "bloco de avaliações na página" });
+  const lazyCalls = page.apiCalls().filter((call) => /\/api\/products\/\d+\/reviews/.test(call)).length;
+  check("página do produto não pede avaliações antes de o bloco delas entrar na tela", lazyCalls === 0, page.apiCalls().filter((call) => /reviews/.test(call)).join(", "));
+  await page.evaluate("document.querySelector('[data-reviews-root]').scrollIntoView({ block: 'center' })");
   await page.waitFor(`document.querySelector('[data-reviews]')?.dataset.reviewCount === '1'`, { label: "avaliação na página do produto" });
   const ld = await page.evaluate(`[...document.querySelectorAll('script[type="application/ld+json"]')].map((el) => el.textContent).join('')`);
   check("página do produto mostra a avaliação e o JSON-LD com AggregateRating real", /Chegou bem embalado/.test(await page.text("[data-reviews]")) && /"aggregateRating"/.test(ld) && /\"reviewCount\":1|\"ratingValue\":5/.test(ld), ld.slice(0, 120));

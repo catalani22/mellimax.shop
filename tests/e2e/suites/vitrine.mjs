@@ -12,7 +12,7 @@ const oldPix = (price) => Math.round(cents(price) * 0.95) / 100;
 const BR_STRIP = "Entrega em todo Brasil de 4 a 8 dias úteis";
 const CN_STRIP = (product) => `Importação • Entrega em ${String(product.delivery_days).replace("-", " a ")}`;
 
-const readCards = `(() => [...document.querySelectorAll('a[href^="/produto/"]')].slice(0, 12).map((card) => {
+const readCards = `(() => [...document.querySelectorAll('a[href^="/produto/"]:not([data-slide] a)')].slice(0, 12).map((card) => {
   const strip = card.querySelector('span.absolute.inset-x-0');
   const box = strip.getBoundingClientRect();
   const style = getComputedStyle(strip);
