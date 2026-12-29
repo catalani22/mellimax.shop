@@ -12,7 +12,7 @@ const active = (row, now) => row && row.sent_at && !row.used_at && stampOf(row.e
 export const onRequestGet = handle(async ({ env, params }) => {
   const row = await findReviewRequest(env.DB, env.AUTH_SECRET, params.token);
   if (!active(row, new Date())) throw new ApiError(404, "Este link de avaliação não existe mais. Se você comprou este produto, procure o e-mail de avaliação ou fale com a gente.");
-  if (!row.opened_at) await env.DB.prepare("UPDATE review_requests SET opened_at = datetime('now') WHERE id = ? AND opened_at IS NULL").bind(row.id).run();
+  await env.DB.prepare("UPDATE review_requests SET opened_at = datetime('now') WHERE id = ?").bind(row.id).run();
   const [items, user, fresh] = await Promise.all([
     orderProducts(env.DB, row.order_id),
     env.DB.prepare("SELECT name FROM users WHERE id = (SELECT user_id FROM orders WHERE id = ?)").bind(row.order_id).first(),

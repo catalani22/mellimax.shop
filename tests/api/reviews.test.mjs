@@ -344,3 +344,23 @@ test("avaliacoes: regras de spam sao deterministicas", () => {
   assert.equal(spamProblem(Array(7).fill("produto excelente").join(" ")), "");
   assert.equal(spamProblem("🙂🙂🙂🙂🙂"), "O comentário tem emojis demais.");
 });
+
+test("avaliacoes: quem volta depois de 30 minutos abre a pagina de novo e consegue enviar", async () => {
+  const { env } = world();
+  await product(env, 1);
+  await signup(env);
+  await order(env, { items: [1] });
+  await sendReviewRequest({}, env, 1, null);
+  const token = await tokenOf(env);
+  await env.DB.prepare("UPDATE review_requests SET opened_at = datetime('now', '-2 hours')").run();
+  const stale = await call(tokenRoute.onRequestPost, env, token, { name: "Ana Souza", reviews: [{ productId: 1, rating: 5 }] });
+  assert.equal(stale.status, 400);
+  assert.equal(await count(env), 0);
+  const page = await tokenRoute.onRequestGet({ request: get(`/api/reviews/${token}`), env, params: { token } });
+  assert.equal(page.status, 200);
+  assert.ok(Date.now() - Date.parse(`${(await requestRow(env)).opened_at.replace(" ", "T")}Z`) < 60000, "abrir a pagina de novo renova opened_at");
+  await env.DB.prepare("UPDATE review_requests SET opened_at = datetime('now', '-1 minute')").run();
+  const accepted = await call(tokenRoute.onRequestPost, env, token, { name: "Ana Souza", reviews: [{ productId: 1, rating: 5, comment: "Gostei muito do produto." }] });
+  assert.equal(accepted.status, 201);
+  assert.equal(await count(env), 1);
+});
