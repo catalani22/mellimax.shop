@@ -17,6 +17,8 @@ const SEED_FILE = path.join(ROOT, "db", "seed_products.sql");
 const SYNC_FILE = path.join(ROOT, "db", "sync_products.sql");
 const OVERRIDES_FILE = path.join(ROOT, "db", "content_overrides.json");
 const FACTS_FILE = path.join(ROOT, "db", "content_facts.json");
+const IMAGE_OVERRIDES_FILE = path.join(ROOT, "db", "image_overrides.json");
+const MEDIA_IMAGE = /^https:\/\/mellimax\.shop\/media\/products\/[a-z0-9][a-z0-9_-]{0,80}\.jpg$/;
 const ENRICHMENT_FILE = process.env.CATALOG_ENRICHMENT_FILE ?? "/home/netuno/melimax/backend/data/fornecedor_datahub_enrichment.json";
 const MAX_CATALOG_BYTES = 8 * 1024 * 1024;
 const MAX_SHARD_BYTES = 2 * 1024 * 1024;
@@ -136,6 +138,27 @@ const loadOverrides = (file) => {
   return { itens: data && typeof data.itens === "object" && data.itens ? data.itens : {} };
 };
 const stripSizeSuffix = (u) => u.replace(/_\d+x\d+\.[a-z]+$/i, "");
+export const loadImageOverrides = (file = IMAGE_OVERRIDES_FILE) => {
+  try {
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  } catch {
+    return {};
+  }
+};
+export function applyImageOverride(product, override) {
+  const urls = (list) => (Array.isArray(list) ? list.filter((url) => typeof url === "string" && isHttpUrl(url)) : []);
+  if (!override || typeof override !== "object") return {};
+  const known = new Set(product.images);
+  const valid = (url) => known.has(url) || MEDIA_IMAGE.test(url);
+  const images = urls(override.images);
+  const feedImages = urls(override.feedImages);
+  return {
+    ...(images.length && images.every(valid) ? { images } : {}),
+    ...(feedImages.length && feedImages.every(valid) ? { feedImages } : {}),
+  };
+}
+
 const slugify = (s) =>
   s
     .normalize("NFD")
@@ -168,6 +191,7 @@ const syncFields = (p) =>
     ["pix_price_brl", p.pix_price_brl.toFixed(2)],
     ["title", sqlStr(p.title)],
     ["description", sqlStr(p.description)],
+    ["images_json", sqlStr(p.images_json)],
     ...contentFields(p),
   ];
 const syncAssignments = (p) => syncFields(p).map(([name, value]) => `${name} = ${value}`).join(", ");
@@ -524,7 +548,7 @@ const isBR = (country) => /^(brasil|brazil|br)$/.test(country);
 const BASE_COSTS = (cost) => ({ unit_cost_brl: round2(cost), shipping_cost_brl: 0, import_tax_brl: 0, total_landed_cost_brl: round2(cost) });
 const BASE_METRICS = { ordersCount: 0, productRating: 0, supplierRating: 0, freeShippingVerified: false, variantSku: "" };
 
-export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejectedSkus = [], overrides = {} }) {
+export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejectedSkus = [], overrides = {}, imageOverrides = {} }) {
   const byKey = new Map();
   let droppedInvalid = 0;
   for (const p of baseItems) {
@@ -587,6 +611,8 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
     const model = isGenericModel(p.model) ? "" : text(p.model);
     const video = isHttpUrl(p.video) ? p.video : "";
     const excludedBy = feedExclusion(p.title);
+    const image = applyImageOverride(p, imageOverrides[p.sku]);
+    if (image.images) p.images = image.images;
     const gallery = p.images.slice(0, fullGallery ? MAX_CHINA_IMAGES : MAX_CATALOG_IMAGES);
     products.push({
       id: products.length + 1,
@@ -595,7 +621,7 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
       slug,
       title: p.title,
       description: descriptionText(details),
-      details: { ...details, images: gallery, ...(brand && { brand }), ...(model && { model }), ...(p.variants && { variants: p.variants }) },
+      details: { ...details, images: gallery, ...(image.feedImages ? { feedImages: image.feedImages } : {}), ...(brand && { brand }), ...(model && { model }), ...(p.variants && { variants: p.variants }) },
       detailsSource: cleaned ? "fonte" : "genérica",
       brand,
       model,
@@ -790,7 +816,8 @@ function main() {
   }
 
   const baseItems = [...mainItems, ...storeItems];
-  const { products, stats } = buildCatalog({ baseItems, cnItems, chinaItems, rejectedSkus, overrides: overrides.itens });
+  const { products, stats } = buildCatalog({ baseItems, cnItems, chinaItems, rejectedSkus, overrides: overrides.itens, imageOverrides: loadImageOverrides() });
+  console.log(`imagens saneadas (sobreposição promocional do Merchant): ${products.filter((p) => p.details.feedImages).length} capas trocadas ou recortadas`);
   const candidates = baseItems.length + cnItems.length + chinaItems.length;
 
   const sourceVideos = new Map(mainItems.filter((p) => isHttpUrl(p.video)).map((p) => [p.itemId, p.video]));

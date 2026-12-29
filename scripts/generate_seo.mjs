@@ -95,6 +95,7 @@ export function buildFeed(products, details, { exclusions = {} } = {}) {
     const full = productDescription(details, p.slug);
     const description = truncate(full || title, MAX_DESCRIPTION);
     if (full) described++;
+    const gallery = Array.isArray(entry.feedImages) && entry.feedImages.length ? entry.feedImages : Array.isArray(entry.images) ? entry.images : [];
     const categoryId = googleProductCategory(p.category, p.title);
     if (categoryId) categorized++;
     const fields = feedFields(p, entry);
@@ -111,7 +112,7 @@ export function buildFeed(products, details, { exclusions = {} } = {}) {
       `      <g:description>${escapeXml(description)}</g:description>`,
       `      <g:link>${escapeXml(`${STORE.url}/produto/${p.slug}`)}</g:link>`,
       `      <g:image_link>${escapeXml(productImage(p.images[0], 960))}</g:image_link>`,
-      ...(entry.images ?? []).slice(1, MAX_ADDITIONAL_IMAGES + 1).map((image) => `      <g:additional_image_link>${escapeXml(productImage(image, 960))}</g:additional_image_link>`),
+      ...gallery.slice(1, MAX_ADDITIONAL_IMAGES + 1).map((image) => `      <g:additional_image_link>${escapeXml(productImage(image, 960))}</g:additional_image_link>`),
       "      <g:availability>in_stock</g:availability>",
       `      <g:price>${p.price_brl.toFixed(2)} BRL</g:price>`,
       "      <g:condition>new</g:condition>",
