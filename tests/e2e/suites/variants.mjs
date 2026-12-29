@@ -1,4 +1,4 @@
-import { fixtureProducts, kitProduct, variantProduct } from "./fixtureProducts.mjs";
+import { choiceProduct, fixtureProducts, kitProduct, variantProduct } from "./fixtureProducts.mjs";
 
 export const title = "Variações reais no produto";
 
@@ -107,6 +107,43 @@ export default async function run({ base, newPage, check, adminToken, shots }) {
   check("sem variação mapeada: a observação opcional vai junto do item", note === "Obs.: Prefiro na cor azul", note);
   await page.evaluate("document.querySelector('#cart-drawer [data-cart-item]:last-child [data-action=remove]').click(); true");
   await page.waitFor("document.querySelectorAll('#cart-drawer [data-cart-item]').length === 1", { label: "observação removida" });
+
+  const choice = choiceProduct();
+  if (!choice) check("observação obrigatória: o catálogo publica produto sem seletor que exige cor ou modelo", false, "nenhum produto marcado");
+  else {
+    await page.goto(`/produto/${choice.slug}`);
+    await page.waitFor("!!document.querySelector('#product-note') && !document.querySelector('#variant-picker')", { label: "observação obrigatória" });
+    const asked = await page.evaluate("(() => ({ label: document.querySelector('label[for=product-note] span')?.textContent.trim() ?? '', hint: document.querySelector('#product-note-hint')?.textContent.trim() ?? '', required: document.querySelector('#product-note')?.required, quick: document.querySelector('#product-note-random')?.textContent.trim() ?? '' }))()");
+    check("observação obrigatória: produto sem seletor com várias cores ou modelos pede a cor e/ou modelo e oferece o atalho", asked.label.includes("(obrigatório)") && asked.hint === "Escreva a cor e/ou modelo desejado" && asked.required === true && asked.quick === "Sem preferência / enviar aleatório", JSON.stringify(asked));
+    const beforeCount = await page.text("#cart-count");
+    await page.click("#add-to-cart");
+    await page.waitFor("!!document.querySelector('#variant-error')", { label: "aviso da observação" });
+    const blockedNote = await page.evaluate("(() => ({ error: document.querySelector('#variant-error')?.textContent.trim() ?? '', drawer: !!document.querySelector('#cart-drawer'), count: document.querySelector('#cart-count')?.textContent.trim() ?? '0', focused: document.activeElement?.id }))()");
+    check("observação obrigatória: sem a cor não entra no carrinho e o campo recebe o foco", blockedNote.error === "Escreva a cor e/ou modelo desejado, ou toque em Sem preferência / enviar aleatório." && !blockedNote.drawer && blockedNote.count === beforeCount && blockedNote.focused === "product-note", JSON.stringify(blockedNote));
+    await page.click("#product-note-random");
+    await page.waitFor(`document.querySelector('#product-note')?.value === "Sem preferência / enviar aleatório" && !document.querySelector('#variant-error')`, { label: "atalho preenche" });
+    check("observação obrigatória: 1 clique em Sem preferência preenche e limpa o aviso", true);
+    await page.click("#add-to-cart");
+    await page.waitFor("!!document.querySelector('#cart-drawer [data-cart-variant]')", { label: "observação no carrinho" });
+    const randomLine = await page.evaluate("(() => { const line = [...document.querySelectorAll('#cart-drawer [data-cart-item]')].find((el) => el.dataset.cartVariant === 'Obs.: Sem preferência / enviar aleatório'); return !!line; })()");
+    check("observação obrigatória: o atalho leva a escolha para o carrinho sem travar a compra", randomLine);
+    await page.evaluate("document.querySelector('#cart-drawer [data-cart-variant^=\"Obs.: Sem preferência\"] [data-action=remove]')?.click(); true");
+    await page.waitFor("!document.querySelector('#cart-drawer [data-cart-variant^=\"Obs.: Sem preferência\"]')", { label: "item do atalho removido" });
+    await page.click('[aria-label="Fechar carrinho"]');
+    await page.waitFor("!document.querySelector('#cart-drawer')", { label: "carrinho fechado após atalho" });
+    const credentialsRandom = { name: "Carlos Lima", email: "aleatorio@example.com", cpf: cpfFrom(931), password: "senha-forte-123" };
+    const registeredRandom = await api(base, "POST", "/api/auth/register", credentialsRandom);
+    const loginRandom = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: base },
+      body: JSON.stringify({ email: credentialsRandom.email, password: credentialsRandom.password }),
+    });
+    const cookieRandom = loginRandom.headers.getSetCookie().find((item) => item.startsWith("mm_session="))?.split(";")[0] ?? "";
+    const orderRandom = await api(base, "POST", "/api/orders", { items: [{ productId: choice.id, qty: 1, variantLabel: "Obs.: Sem preferência / enviar aleatório", variantSku: "" }], paymentMethod: "pix_cora", shipping: shipping() }, { Cookie: cookieRandom });
+    const adminRandom = await api(base, "GET", "/api/admin/orders", undefined, { Authorization: `Bearer ${adminToken}` });
+    const detailRandom = await api(base, "GET", `/api/orders/${orderRandom.data?.orderId}`, undefined, { Cookie: cookieRandom });
+    check("observação obrigatória: a escolha fica gravada no pedido e chega ao painel", registeredRandom.status === 201 && orderRandom.status === 201 && detailRandom.data?.order?.items?.[0]?.variantLabel === "Obs.: Sem preferência / enviar aleatório" && JSON.stringify(adminRandom.data).includes("Obs.: Sem preferência / enviar aleatório"), `${orderRandom.status} ${JSON.stringify(orderRandom.data).slice(0, 100)}`);
+  }
 
   const credentials = { name: "Carlos Lima", email: "variacoes@example.com", cpf: cpfFrom(930), password: "senha-forte-123" };
   const registered = await api(base, "POST", "/api/auth/register", credentials);

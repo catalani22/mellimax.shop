@@ -20,8 +20,14 @@ export function variantProduct() {
 
 export function fixtureProducts() {
   const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
-  const [first, second, third] = catalog.filter((product) => product.origin_badge === "BR" && !product.variant_groups).slice(0, 3);
+  const [first, second, third] = catalog.filter((product) => product.origin_badge === "BR" && !product.variant_groups && !product.needs_choice).slice(0, 3);
   return [first, second, third];
+}
+
+// Primeiro produto sem seletor em que a observação de cor/modelo é obrigatória.
+export function choiceProduct() {
+  const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
+  return catalog.find((product) => product.needs_choice && !product.variant_groups && product.origin_badge === "BR") ?? null;
 }
 
 // Primeiro produto com kit multi-quantidade e preço próprio (ex.: "Quantidade: 2 unidades").

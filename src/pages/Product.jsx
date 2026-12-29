@@ -5,7 +5,6 @@ import ProductCard from "../components/ProductCard";
 import ProductImage from "../components/ProductImage";
 import VariantPicker from "../components/VariantPicker";
 import { formatBRL } from "../lib/format";
-import { INPUT } from "../lib/formStyles";
 import { pixPrice } from "../lib/geniusRules";
 import { productImage } from "../lib/images";
 import { useAuth } from "../lib/auth";
@@ -13,6 +12,7 @@ import { originFor } from "../lib/origin";
 import { trackReferralClick } from "../lib/referral";
 import { STORE } from "../lib/store";
 import { useCatalog } from "../lib/useCatalog";
+import ProductNote, { CHOICE_REQUIRED_MESSAGE } from "../components/ProductNote";
 import ProductReviews from "../components/ProductReviews";
 import { productJsonLd, WARRANTY_DAYS } from "../lib/structuredData";
 import { useDocumentMeta } from "../lib/useDocumentMeta";
@@ -238,6 +238,11 @@ export default function Product() {
       }
       return { label: chosen.label, sku: chosen.sku, ...(chosen.price && { price: chosen.price }) };
     }
+    if (product?.needs_choice && !note.trim()) {
+      setVariantError(CHOICE_REQUIRED_MESSAGE);
+      document.querySelector("#product-note")?.focus();
+      return undefined;
+    }
     return noteVariant(note);
   };
 
@@ -394,19 +399,15 @@ export default function Product() {
               }} />
             </div>
           ) : (
-            <label className="mt-5 block" htmlFor="product-note">
-              <span className="text-xs font-semibold text-azul-logo">Observação sobre o produto (opcional)</span>
-              <input
-                id="product-note"
-                name="productNote"
-                maxLength={80}
-                autoComplete="off"
-                placeholder="Cor, tamanho ou preferência"
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                className={`${INPUT} mt-1`}
-              />
-            </label>
+            <ProductNote
+              value={note}
+              onChange={(value) => {
+                setNote(value);
+                if (variantError === CHOICE_REQUIRED_MESSAGE) setVariantError("");
+              }}
+              required={Boolean(product?.needs_choice)}
+              invalid={variantError === CHOICE_REQUIRED_MESSAGE}
+            />
           )}
           {variantError && (
             <p role="alert" id="variant-error" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-selo-vermelho ring-1 ring-red-100">

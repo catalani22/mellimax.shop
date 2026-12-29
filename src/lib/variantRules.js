@@ -158,3 +158,14 @@ export function priceVariants(variants, { price, origin }, stats) {
   });
   return { ...variants, options };
 }
+
+// Produtos sem seletor em que o comprador escolhe cor ou modelo na hora de comprar.
+const TYPICAL_CHOICE = /\b(rel[oó]gio|smartwatch|smartwatches|pulseira|pulseiras|fone|fones|earphone|headset|mochila|mochilas|bolsa|bolsas|necessaire|carteira|carteiras|bon[eé]|camiseta|jaqueta|[oó]culos de sol|garrafa|caneca|mouse ?pad|cinto|chap[eé]u|meias?|t[eê]nis|almofada)\b/i;
+const ASSORTED = /\b(sortid[oa]|aleat[oó]ri[oa]|random|variad[oa]|diversas cores|v[aá]rias cores|multic?olou?r|envio aleat[oó]rio|surpresa|mix de|v[aá]rios modelos|diversos modelos|\d+ modelos|\d+ estilos|a escolha)\b/i;
+export function needsChoice({ title, description, hasPicker }) {
+  if (hasPicker) return false;
+  const heading = String(title ?? "");
+  const text = `${heading} ${description ?? ""}`;
+  const colors = new Set([...text.matchAll(new RegExp(COLOR.source, "gi"))].map((match) => match[0].toLowerCase()));
+  return colors.size >= 2 && ASSORTED.test(text) ? true : !COLOR.test(heading) && TYPICAL_CHOICE.test(heading);
+}

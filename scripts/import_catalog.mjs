@@ -6,7 +6,7 @@ import { variantGroups } from "../src/lib/variants.js";
 import { googleProductCategory } from "../src/lib/googleCategory.js";
 import { pixPrice } from "../src/lib/geniusRules.js";
 import { PRICE_RULES, cnListPrice, multiplierFor, priceBand, priceOf } from "../src/lib/pricing.js";
-import { normalizeVariants, priceVariants } from "../src/lib/variantRules.js";
+import { needsChoice, normalizeVariants, priceVariants } from "../src/lib/variantRules.js";
 import { SHARD_COUNT, shardFile, shardOf } from "../src/lib/shards.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -487,7 +487,7 @@ const genericDescription = (title, origin, item) => ({
 });
 
 export function finalizeContent(products, overrides = {}) {
-  const applied = { ai: 0, rejected: 0, renamed: 0, fallback: 0 };
+  const applied = { ai: 0, rejected: 0, renamed: 0, fallback: 0, choice: 0 };
   for (const p of products) {
     p.sourceTitle = p.title;
     p.title = normalizeTitle(p.title, { brand: p.brand, model: p.model });
@@ -519,6 +519,8 @@ export function finalizeContent(products, overrides = {}) {
     p.contentSource ??= p.detailsSource === "fonte" ? "fonte" : "regras";
     if (p.contentSource === "regras") applied.fallback++;
     p.description = descriptionText(p.details);
+    p.needsChoice = needsChoice({ title: p.title, description: p.description, hasPicker: variantGroups(p.variants) > 0 });
+    if (p.needsChoice) applied.choice++;
   }
   applied.renamed = dedupeTitles(products);
   for (const p of products) {
@@ -857,6 +859,7 @@ function main() {
     images: p.images.slice(0, 1),
     image_count: p.images.length,
     ...(variantGroups(p.variants) && { variant_groups: variantGroups(p.variants) }),
+    ...(p.needsChoice && { needs_choice: true }),
     ...(p.video_url && { video_url: p.video_url }),
     active: p.active,
     merchant_eligible: p.merchant_eligible,
@@ -926,7 +929,7 @@ function main() {
   console.log(`imagens: 0=${count((p) => !p.images.length)} 1=${count((p) => p.images.length === 1)} 2-4=${count((p) => p.images.length >= 2 && p.images.length <= 4)} >4=${count((p) => p.images.length > 4)}`);
   console.log(`categorias: ${categories.length} | top5: ${categories.slice(0, 5).map((c) => `${c.name} (${c.count})`).join("; ")}`);
   console.log(`conteúdo: títulos normalizados=${active.length} | renomeados por título repetido=${content.renamed} | descrição por IA=${content.ai} recusada pela validação=${content.rejected} | descrição pela regra determinística=${content.fallback}`);
-  console.log(`variações reais: ${count((p) => p.variants)} produtos com variantes (com combinações sku=${count((p) => p.variants?.options.length)}) | rótulo corrigido=${stats.variants.renamed} valores deduplicados=${stats.variants.deduped} opções fundidas=${stats.variants.merged} sem variação real removidas=${stats.variants.dropped} kit por quantidade com preço próprio=${stats.variants.packPriced} opção com custo próprio=${stats.variants.costPriced} | marca real=${count((p) => p.brand)} | gtin=${count((p) => p.gtin)} mpn=${count((p) => p.mpn)}`);
+  console.log(`observação obrigatória (cor ou modelo) em ${content.choice} produtos sem seletor | variações reais: ${count((p) => p.variants)} produtos com variantes (com combinações sku=${count((p) => p.variants?.options.length)}) | rótulo corrigido=${stats.variants.renamed} valores deduplicados=${stats.variants.deduped} opções fundidas=${stats.variants.merged} sem variação real removidas=${stats.variants.dropped} kit por quantidade com preço próprio=${stats.variants.packPriced} opção com custo próprio=${stats.variants.costPriced} | marca real=${count((p) => p.brand)} | gtin=${count((p) => p.gtin)} mpn=${count((p) => p.mpn)}`);
   console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos, só a capa: ${Math.round(Buffer.byteLength(catalogJson) / catalog.length)} bytes por produto, teto de ${kb(MAX_CATALOG_BYTES)} comporta cerca de ${Math.floor((MAX_CATALOG_BYTES * 0.9) / (Buffer.byteLength(catalogJson) / catalog.length))} produtos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)} | sync_products.sql=${kb(fs.statSync(SYNC_FILE).size)} | content_facts.json=${kb(fs.statSync(FACTS_FILE).size)}`);
 
   const allLines = active.flatMap((p) => [...p.details.intro, ...p.details.sections.flatMap((s) => [s.heading, ...s.items])]);
