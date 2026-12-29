@@ -1,6 +1,6 @@
 # FATIA 18 — Checklist: o que ficou real e o que resta
 
-Estado em 29/12/2026, produção `mellimax.shop` no commit `46cb5bc` (branch `fatia-17` = `main`).
+Estado em 29/12/2026, produção `mellimax.shop` no commit `cebdb15` (branch `fatia-17` = `main`). Relatório consolidado: `audit_out/final/audit_report.json`.
 
 ## O que ficou real (em produção e testado)
 
@@ -18,7 +18,7 @@ Estado em 29/12/2026, produção `mellimax.shop` no commit `46cb5bc` (branch `fa
 | C8 | avaliações de quem comprou: e-mail com link pessoal depois da entrega, filtro antispam, publicação automática, kill-switch, nota no produto e no JSON-LD só quando existe avaliação real | aba Avaliações, `/avaliar/<token>` |
 | C9 | Merchant: descrição do feed = ficha do produto (antes era só o título em 100% dos itens), atributos de vestuário quando a fonte informa, exclusão explícita do item de arma, **256 capas trocadas ou recortadas** (203 trocadas por imagem limpa do mesmo produto, 53 recortadas e hospedadas em `/media/products/`), feed só com imagens limpas | `scripts/audit_feed.mjs`, `db/image_overrides.json`, `scripts/image_hygiene.py` |
 
-Validação local: 327 testes unitários/de API passando, build do frontend ok, suítes E2E `posvenda` (39) e `seo` (45) verdes.
+Validação: 328 testes unitários/de API, build do frontend ok e **E2E completo 583/583 nas 14 suítes**. Em 29/12 rodou um teste de ponta a ponta em produção com usuário de teste (removido ao final): pedido criado nos três meios de pagamento, cancelamento, confirmação de pagamento, envio, entrega, e-mail e link de avaliação, publicação, nota no HTML cru e ocultação no painel — tudo passou. Você deve ter recebido em `suporte@mellimax.shop` cerca de 10 e-mails desse teste (assuntos "Recebemos seu pedido", "Pagamento confirmado", "Pedido enviado", "Como foi seu pedido", "Pedido cancelado" e o de boas-vindas); a entrega em si só dá para confirmar na caixa de entrada.
 
 ## Merchant Center — o que esperar
 
@@ -38,12 +38,11 @@ Validação local: 327 testes unitários/de API passando, build do frontend ok, 
 
 ## Pendências técnicas conhecidas (próxima fatia)
 
-- Teste de ponta a ponta completo em produção (pedido real por meio de pagamento, depois cancelado/apagado) e limpeza dos usuários `smoke.*`.
 - Cadastro feito pelo Google não recebe e-mail de boas-vindas.
+- O pagamento de um pedido real (Pix pago de fato, cartão aprovado, cripto confirmada e os webhooks correspondentes) não é testável por automação; fazer uma compra pequena real na abertura e estornar em seguida.
 - Recortes de imagem são heurísticos (sem modelo de visão): revisar visualmente os 53 recortes e os itens de maior venda.
 - `scripts/image_hygiene.py` depende de Pillow e numpy na máquina local; rodar de novo a cada novo export de problemas do Merchant (`--issues <csv>`).
 - GA4, Google Ads e consent mode: fora de escopo por decisão do dono (opcionais).
-- As suítes E2E completas (14) não rodam desde antes do C7; rodar ao menos uma vez antes de abrir para o público.
 
 ## Mapa rápido
 

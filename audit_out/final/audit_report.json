@@ -1,0 +1,159 @@
+{
+ "gerado_em": "2026-12-29 14:54 UTC",
+ "commit": "cebdb15",
+ "origem": "https://mellimax.shop/merchant-feed.xml (identico ao public/merchant-feed.xml)",
+ "resumo": {
+  "catalogo": {
+   "antes": 4743,
+   "depois": 4759,
+   "reducao": 0
+  },
+  "titulos_a_corrigir": {
+   "antes": 807,
+   "depois": 0,
+   "antes_detalhe": {
+    "pt_en": 20,
+    "stuffing": 686,
+    ">150": 20,
+    "traducao_quebrada": 99,
+    "promocional": 8
+   },
+   "depois_detalhe": {}
+  },
+  "titulos_duplicados": {
+   "antes": 66,
+   "depois": 0
+  },
+  "descricao_igual_ao_titulo": {
+   "antes_28_12": 4759,
+   "depois": 0,
+   "mediana_de_caracteres": 419
+  },
+  "identificador_gtin_ou_mpn": {
+   "itens_sem_gtin_mpn": 4759,
+   "identifier_exists_falso_no_feed": 0
+  },
+  "atributos_vestuario": {
+   "itens": 488,
+   "sem_cor": 327,
+   "sem_genero": 0,
+   "sem_faixa_etaria": 0,
+   "sem_tamanho": 105
+  },
+  "imagens_adicionais_no_feed": 15034,
+  "excluidos_do_google": 1
+ },
+ "merchant_center": {
+  "conta": "5936654785",
+  "deturpacao": "resolvida em 23/12/2026",
+  "export_24_12_2026": {
+   "sobreposicao_promocional_na_imagem": 1091,
+   "cor_genero_ou_idade_ausentes": 103,
+   "tamanho_ausente": 20,
+   "armas_e_pecas": 1
+  },
+  "export_28_12_2026": {
+   "itens_em_estoque": 4759,
+   "identifier_exists": "nao",
+   "cliques": 0,
+   "qualidade_da_loja": "sem indice (falta politica de devolucao no Merchant Center)"
+  },
+  "correcoes": {
+   "descricao_do_feed": "era so o titulo em 100% dos itens; agora e a ficha do produto",
+   "atributos": "genero e faixa etaria em todos os 488 itens de vestuario; cor e tamanho quando a fonte informa",
+   "exclusao": "1 item de arma excluido de todos os destinos do Google",
+   "armas_e_pecas_resolvido": 1
+  }
+ },
+ "imagens": {
+  "analisadas": 1091,
+  "acoes": {
+   "skip": 835,
+   "pick": 203,
+   "crop": 53
+  },
+  "motivos_de_manter": {
+   "fundo escuro ou colorido": 416,
+   "texto ou selo no produto": 163,
+   "texto interno": 105,
+   "texto interno ou colado": 97,
+   "candidata limpa de outra cor": 28,
+   "selo na lateral": 23,
+   "texto ou faixa interna": 3
+  },
+  "capas_trocadas_por_imagem_limpa_do_mesmo_produto": 203,
+  "capas_recortadas_e_hospedadas_em_/media/products/": 53,
+  "sem_alternativa_na_fonte": 835,
+  "arquivo": "db/image_overrides.json"
+ },
+ "fluxos_em_producao": {
+  "quando": "29/12/2026, 13:21 a 14:10 UTC, com usuario de teste removido ao final",
+  "saude": "GET /api/health 200",
+  "meios_configurados": {
+   "pix_cora": true,
+   "infinitepay": true,
+   "crypto_nowpayments": true
+  },
+  "pedido_criado": {
+   "pix_cora": "201 com txid e brCode",
+   "infinitepay": "201 com link de checkout",
+   "crypto_nowpayments": "201 com link de fatura"
+  },
+  "painel": {
+   "cancelar": 200,
+   "confirmar_pagamento": 200,
+   "salvar_envio": 200,
+   "marcar_entregue": 200
+  },
+  "avaliacoes": {
+   "pagina_noindex": true,
+   "link_unica_vez": true,
+   "comentario_com_link_recusado": true,
+   "armadilha_ignorada": true,
+   "publicacao": true,
+   "aggregateRating_no_html_cru": true,
+   "ocultar_pelo_painel": true
+  },
+  "e_mails_gerados_pelo_fluxo": [
+   "boas-vindas",
+   "pedido recebido (cliente + interno) x3",
+   "pagamento confirmado (cliente + interno)",
+   "pedido enviado",
+   "pedido de avaliacao",
+   "pedido cancelado x2"
+  ],
+  "entrega_dos_e_mails": "nao verificavel por automacao: confirmar na caixa de suporte@mellimax.shop",
+  "dns": {
+   "mx": "Cloudflare Email Routing",
+   "dkim_resend": "publicado",
+   "spf": "so Cloudflare (sem include da Resend; DKIM ja cobre)",
+   "dmarc": "ausente"
+  }
+ },
+ "testes": {
+  "unitarios_e_api": "328/328",
+  "e2e": "583/583",
+  "build": "ok"
+ },
+ "audit_do_feed": {
+  "total": 4759,
+  "description_equals_title": 0,
+  "description_short_under_120": 0,
+  "description_median_length": 419,
+  "apparel_items": 488,
+  "apparel_without_color": 327,
+  "apparel_without_gender": 0,
+  "apparel_without_age_group": 0,
+  "apparel_without_size": 105,
+  "additional_images": 15034,
+  "excluded_from_google": 1,
+  "title_fix": 0,
+  "title_issues": {},
+  "gtin_gap": 4759,
+  "brand_fix": 0,
+  "duplicates": 0,
+  "duplicate_items": 0,
+  "missing_fields": {},
+  "without_identifier_flag": 0
+ }
+}
