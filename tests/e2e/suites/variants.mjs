@@ -1,4 +1,4 @@
-import { fixtureProducts, variantProduct } from "./fixtureProducts.mjs";
+import { fixtureProducts, kitProduct, variantProduct } from "./fixtureProducts.mjs";
 
 export const title = "Variações reais no produto";
 
@@ -74,6 +74,28 @@ export default async function run({ base, newPage, check, adminToken, shots }) {
   await shots(page, "8-variacao-carrinho-desktop");
   await page.click('[aria-label="Fechar carrinho"]');
   await page.waitFor("!document.querySelector('#cart-drawer')", { label: "carrinho fechado" });
+
+  const kit = kitProduct();
+  if (!kit) check("variações: o catálogo publica um kit multi-quantidade com preço próprio", false, "nenhum kit com preço nos shards");
+  else {
+    const brl = (value) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value).replace(/\s/g, " ");
+    const money = brl(kit.option.price);
+    const base = brl(kit.product.price_brl);
+    await page.goto(`/produto/${kit.product.slug}`);
+    await page.waitFor(`!!document.querySelector('#variant-picker [data-variant-value="${kit.value}"]')`, { label: "kit com preço" });
+    check("variações: kit multi-quantidade abre com o preço de 1 unidade", clean(await page.text("[data-price]")) === base, `${await page.text("[data-price]")} x ${base}`);
+    await page.evaluate(`document.querySelector('#variant-picker [data-variant-value="${kit.value}"]').click(); true`);
+    await page.waitFor(`document.querySelector('#variant-picker [data-variant-value="${kit.value}"]')?.getAttribute('aria-checked') === 'true'`, { label: "quantidade marcada" });
+    check("variações: escolher 2 unidades muda o preço, o Pix de 5% e a parcela na hora", clean(await page.text("[data-price]")) === money && clean(await page.text("main span.text-2xl.text-selo-verde")) !== base, `${await page.text("[data-price]")} x ${money}`);
+    await page.click("#add-to-cart");
+    await page.waitFor("!!document.querySelector('#cart-drawer [data-cart-variant]')", { label: "kit no carrinho" });
+    const kitLine = await page.evaluate("(() => { const line = [...document.querySelectorAll('#cart-drawer [data-cart-item]')].find((el) => el.dataset.cartVariant === 'Quantidade: ' + " + JSON.stringify(kit.value) + "); return line ? { total: line.querySelector('p.text-sm.font-bold.tabular-nums')?.textContent.trim() ?? '', label: line.dataset.cartVariant } : null; })()");
+    check("variações: o carrinho leva o preço do kit e o rótulo Quantidade", kitLine && clean(kitLine.total) === money && kitLine.label === `Quantidade: ${kit.value}`, JSON.stringify(kitLine));
+    await page.evaluate(`document.querySelector('#cart-drawer [data-cart-variant^="Quantidade:"] [data-action=remove]').click(); true`);
+    await page.waitFor(`!document.querySelector('#cart-drawer [data-cart-variant^="Quantidade:"]')`, { label: "kit removido" });
+    await page.click('[aria-label="Fechar carrinho"]');
+    await page.waitFor("!document.querySelector('#cart-drawer')", { label: "carrinho fechado de novo" });
+  }
 
   const simple = fixtureProducts()[0];
   await page.goto(`/produto/${simple.slug}`);

@@ -23,3 +23,21 @@ export function fixtureProducts() {
   const [first, second, third] = catalog.filter((product) => product.origin_badge === "BR" && !product.variant_groups).slice(0, 3);
   return [first, second, third];
 }
+
+// Primeiro produto com kit multi-quantidade e preço próprio (ex.: "Quantidade: 2 unidades").
+export function kitProduct() {
+  const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
+  const bySlug = new Map(catalog.map((product) => [product.slug, product]));
+  const dir = path.join(ROOT, "public/data/details");
+  for (const file of fs.readdirSync(dir).sort()) {
+    const shard = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
+    for (const [slug, entry] of Object.entries(shard)) {
+      const product = bySlug.get(slug);
+      const options = (entry.variants?.options ?? []).filter((option) => Number(option.price) > 0 && option.options?.Quantidade);
+      if (!product || !options.length) continue;
+      const option = options.sort((a, b) => a.price - b.price)[0];
+      return { product, option, value: option.options.Quantidade };
+    }
+  }
+  return null;
+}

@@ -260,7 +260,7 @@ test("orders: preco diferente do mostrado ao cliente devolve 409 com os valores 
   const body = await response.json();
   assert.equal(body.priceChanged, true);
   assert.equal(body.subtotal, 200);
-  assert.deepEqual(body.items, [{ productId: 1, unitPrice: 100 }]);
+  assert.deepEqual(body.items, [{ productId: 1, unitPrice: 100, variantSku: "", variantLabel: "" }]);
   assert.equal(await count(env, "orders"), 0);
   const ok = await place(env, user, payload([{ productId: 1, qty: 2 }], { expectedSubtotal: 200 }));
   assert.equal(ok.status, 201, await ok.clone().text());

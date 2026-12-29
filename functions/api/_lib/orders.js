@@ -7,6 +7,7 @@ import { cancelPendingOrder, confirmOrderPaid, PAYMENT_METHODS, paymentAvailabil
 import { buildPixBrCode, pixTxid } from "./pix.js";
 import { isAttributionSource } from "../../../src/lib/attribution.js";
 import { priceBreakdown } from "../../../src/lib/geniusRules.js";
+import { variantPrice } from "../../../src/lib/variants.js";
 
 export { cancelPendingOrder, confirmOrderPaid, PAYMENT_METHODS };
 
@@ -23,6 +24,15 @@ const MAX_VARIANT_LABEL = 80;
 const VARIANT_SKU = /^[A-Za-z0-9._#-]{1,40}$/;
 export const cleanVariantLabel = (value) => (typeof value === "string" ? value.replace(/<[^>]*>/g, " ").replace(/[\u0000-\u001f<>"]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_VARIANT_LABEL) : "");
 export const cleanVariantSku = (value) => (typeof value === "string" && VARIANT_SKU.test(value.trim()) ? value.trim() : "");
+
+const parseVariants = (value) => {
+  try {
+    const parsed = JSON.parse(value || "null");
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+};
 
 export function normalizeItems(input) {
   if (!Array.isArray(input) || !input.length) throw new ApiError(400, "Seu carrinho está vazio.");
@@ -45,7 +55,7 @@ export function normalizeItems(input) {
 
 export async function priceItems(db, items) {
   const rows = await db
-    .prepare(`SELECT id, sku, title, price_brl, supplier_url, active FROM products WHERE id IN (${items.map(() => "?").join(", ")})`)
+    .prepare(`SELECT id, sku, title, price_brl, supplier_url, active, variants_json FROM products WHERE id IN (${items.map(() => "?").join(", ")})`)
     .bind(...items.map((item) => item.productId))
     .all();
   const found = new Map((rows.results ?? []).map((row) => [number(row.id), row]));
@@ -53,7 +63,7 @@ export async function priceItems(db, items) {
   if (unavailable.length) throw new ApiError(409, "Alguns produtos do carrinho não estão mais disponíveis.", undefined, { unavailable });
   return items.map(({ productId, qty, variantSku = "", variantLabel = "" }) => {
     const row = found.get(productId);
-    const unitPriceCents = Math.round(number(row.price_brl) * 100);
+    const unitPriceCents = Math.round((variantPrice(parseVariants(row.variants_json), { sku: variantSku, label: variantLabel }) || number(row.price_brl)) * 100);
     return { productId, qty, sku: row.sku, title: row.title, supplierUrl: row.supplier_url ?? "", unitPriceCents, unitPrice: unitPriceCents / 100, variantSku, variantLabel };
   });
 }
@@ -153,7 +163,7 @@ export async function createOrder(db, user, payload, env = {}, request = null) {
     throw new ApiError(409, "O preço de um produto do carrinho mudou. Confira os novos valores e confirme o pedido.", undefined, {
       priceChanged: true,
       subtotal: subtotalCents / 100,
-      items: lines.map(({ productId, unitPrice }) => ({ productId, unitPrice })),
+      items: lines.map(({ productId, unitPrice, variantSku, variantLabel }) => ({ productId, unitPrice, variantSku, variantLabel })),
     });
   }
 

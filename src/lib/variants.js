@@ -26,15 +26,34 @@ export function availableValues(variants, selection = {}) {
   );
 }
 
+export const optionLabel = (variants, option) =>
+  variantAttributes(variants)
+    .map(([name]) => (option?.options?.[name] === undefined ? "" : `${name}: ${option.options[name]}`))
+    .filter(Boolean)
+    .join("; ")
+    .slice(0, MAX_VARIANT_LABEL);
+
+export const optionPrice = (option) => (Number.isFinite(Number(option?.price)) && Number(option.price) > 0 ? Number(option.price) : 0);
+
+// Preço de tabela de uma opção escolhida (0 quando a opção custa o mesmo que o produto).
+export function variantPrice(variants, { sku = "", label = "" } = {}) {
+  const options = Array.isArray(variants?.options) ? variants.options : [];
+  const key = String(label ?? "").trim();
+  const match = options.find((option) => sku && String(option.sku ?? "") === String(sku)) ?? options.find((option) => key && optionLabel(variants, option) === key);
+  return optionPrice(match);
+}
+
 export function resolveVariant(variants, selection = {}) {
   const attributes = variantAttributes(variants);
   if (!attributes.length || !selectionComplete(variants, selection)) return null;
   const match = (variants?.options ?? []).find((option) => attributes.every(([name]) => option.options?.[name] === selection[name]));
+  const price = optionPrice(match);
   return {
     label: attributes.map(([name]) => `${name}: ${selection[name]}`).join("; ").slice(0, MAX_VARIANT_LABEL),
     sku: String(match?.sku ?? "").slice(0, 40),
     image: String(match?.image ?? ""),
     stock: Number(match?.stock) || 0,
+    ...(price && { price }),
   };
 }
 

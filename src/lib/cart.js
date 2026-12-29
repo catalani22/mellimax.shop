@@ -33,16 +33,18 @@ export function writeCart(items, storage = globalThis.localStorage) {
 
 export const cartLineKey = (item) => (item.variant ? `${item.id}:${item.variant.sku || item.variant.label}` : String(item.id));
 
+const variantPriceOf = (variant) => (Number.isFinite(Number(variant?.price)) && Number(variant.price) > 0 ? Math.round(Number(variant.price) * 100) / 100 : 0);
+
 const cleanVariant = (variant) =>
   variant && typeof variant.label === "string" && variant.label.trim()
-    ? { label: variant.label.replace(/\s+/g, " ").trim().slice(0, 80), sku: String(variant.sku ?? "").trim().slice(0, 40) }
+    ? { label: variant.label.replace(/\s+/g, " ").trim().slice(0, 80), sku: String(variant.sku ?? "").trim().slice(0, 40), ...(variantPriceOf(variant) && { price: variantPriceOf(variant) }) }
     : null;
 
 export const toCartItem = (product, qty = 1, variant = null) => ({
   id: product.id,
   slug: product.slug,
   title: product.title,
-  price: product.price_brl,
+  price: variantPriceOf(variant) || product.price_brl,
   image: product.images?.[0] ?? "",
   origin: product.origin_badge,
   ...(product.delivery_days && { deliveryDays: product.delivery_days }),
@@ -56,7 +58,7 @@ export function withCatalog(item, product) {
     ...item,
     slug: product.slug ?? item.slug,
     title: product.title ?? item.title,
-    price: Number.isFinite(product.price_brl) ? product.price_brl : item.price,
+    price: variantPriceOf(item.variant) || (Number.isFinite(product.price_brl) ? product.price_brl : item.price),
     image: product.images?.[0] ?? item.image,
     origin: product.origin_badge ?? item.origin,
     ...((product.delivery_days ?? item.deliveryDays) && { deliveryDays: product.delivery_days ?? item.deliveryDays }),
@@ -85,8 +87,14 @@ export const cartCount = (items) => items.reduce((total, item) => total + item.q
 export const cartSubtotal = (items) => items.reduce((total, item) => total + Math.round(item.price * 100) * item.qty, 0) / 100;
 
 export function updateCartPrices(items, lines = []) {
-  const prices = new Map((Array.isArray(lines) ? lines : []).map((line) => [line?.productId, Number(line?.unitPrice)]).filter(([, price]) => Number.isFinite(price) && price > 0));
-  return items.map((item) => (prices.has(item.id) ? { ...item, price: prices.get(item.id) } : item));
+  const key = (line) => (line?.variantLabel || line?.variantSku ? `${line.productId}:${String(line.variantSku ?? "") || line.variantLabel}` : String(line?.productId));
+  const prices = new Map(
+    (Array.isArray(lines) ? lines : []).map((line) => [key(line), Number(line?.unitPrice)]).filter(([, price]) => Number.isFinite(price) && price > 0),
+  );
+  return items.map((item) => {
+    const price = prices.get(cartLineKey(item)) ?? (item.variant?.label ? undefined : prices.get(String(item.id)));
+    return price ? { ...item, price, ...(item.variant?.price ? { variant: { ...item.variant, price } } : {}) } : item;
+  });
 }
 
 export function deliveryWindow(items) {

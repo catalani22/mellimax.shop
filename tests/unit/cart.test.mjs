@@ -92,3 +92,24 @@ test("cart: catálogo atualiza o retrato do item", () => {
   assert.deepEqual(withCatalog(item, product(1, 89.9, "CN")), { ...item, price: 89.9, origin: "CN" });
   assert.deepEqual(withCatalog(item, { id: 1 }), item);
 });
+
+test("cart: item com variação de preço próprio (kit multi-quantidade) guarda o preço da opção e sobrevive à atualização pelo catálogo", () => {
+  const base = addToCart([], product(7, 79.9));
+  const two = addToCart(base, product(7, 79.9), 1, { label: "Quantidade: 2 unidades", sku: "", price: 107.9 });
+  const three = addToCart(two, product(7, 79.9), 2, { label: "Quantidade: 3 unidades", sku: "", price: 135.9 });
+  assert.deepEqual(three.map((item) => [item.variant?.label ?? "", item.price, item.qty]), [["", 79.9, 1], ["Quantidade: 2 unidades", 107.9, 1], ["Quantidade: 3 unidades", 135.9, 2]]);
+  assert.equal(cartSubtotal(three), 459.6);
+  assert.equal(addToCart(three, product(7, 80.9), 1, { label: "Quantidade: 2 unidades", sku: "" })[1].qty, 2, "mesma variação junta no mesmo item");
+  assert.equal(addToCart(three, product(7, 80.9), 1, { label: "Quantidade: 2 unidades", sku: "" })[1].price, 107.9, "o preço da opção prevalece sobre o preço novo do produto");
+  const refreshed = three.map((item) => withCatalog(item, product(7, 80.9)));
+  assert.deepEqual(refreshed.map((item) => item.price), [80.9, 107.9, 135.9]);
+  assert.deepEqual(three.map((item) => withCatalog(item, undefined).price), [79.9, 107.9, 135.9]);
+  const repriced = updateCartPrices(three, [
+    { productId: 7, unitPrice: 81.9, variantSku: "", variantLabel: "" },
+    { productId: 7, unitPrice: 109.9, variantSku: "", variantLabel: "Quantidade: 2 unidades" },
+  ]);
+  assert.deepEqual(repriced.map((item) => [item.price, item.variant?.price ?? null]), [[81.9, null], [109.9, 109.9], [135.9, 135.9]], "o 409 do servidor reprecisa cada linha pela variação");
+  assert.deepEqual(updateCartPrices(three, [{ productId: 7, unitPrice: 90 }]).map((item) => item.price), [90, 107.9, 135.9], "linha sem variação no aviso não mexe nas opções com preço próprio");
+  assert.equal(addToCart([], product(8, 100), 1, { label: "Cor: Azul", sku: "A", price: "caro" })[0].price, 100, "preço inválido da opção cai fora");
+  assert.equal(readCart({ ...storage(), getItem: () => JSON.stringify([{ id: 7, slug: "p", title: "P", price: 107.9, qty: 1, variant: { label: "Quantidade: 2 unidades", sku: "", price: 107.9 } }]) })[0].variant.price, 107.9);
+});

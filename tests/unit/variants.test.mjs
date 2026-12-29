@@ -137,13 +137,13 @@ test("catálogo real: as variações publicadas nos shards têm atributos e opç
       assert.doesNotMatch(JSON.stringify(entry.variants), /\bcusto\b|cost_brl|preco_custo|price_brl|unit_cost|total_landed/i, slug);
     }
   }
-  assert.equal(withVariants, 3467, "produtos ativos com variações reais");
-  assert.equal(withOptions, 2960, "produtos com combinações de variação mapeadas");
+  assert.equal(withVariants, 3049, "produtos ativos com variações reais (sem as que tinham só uma opção ou só SKU sintético)");
+  assert.equal(withOptions, 2919, "produtos com combinações de variação mapeadas");
 
   const catalog = JSON.parse(fs.readFileSync(new URL("../../public/data/catalog.json", import.meta.url), "utf8"));
   assert.equal(catalog.length, 4759, "nenhum produto sai do catálogo público");
   for (const product of catalog) assert.equal(product.variant_groups ?? 0, expectedGroups.get(product.slug) ?? 0, `${product.slug}: o catálogo precisa saber quantos grupos de variação reservar antes do shard chegar`);
-  assert.equal(catalog.filter((product) => product.variant_groups > 0).length, 3066, "produtos com seletor de variações");
+  assert.equal(catalog.filter((product) => product.variant_groups > 0).length, 3049, "produtos com seletor de variações");
   assert.equal(new Set(catalog.map((product) => product.id)).size, catalog.length);
 });
 

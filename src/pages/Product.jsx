@@ -209,6 +209,7 @@ export default function Product() {
   const [note, setNote] = useState("");
   const [variantError, setVariantError] = useState("");
   const chosen = useMemo(() => resolveVariant(variants, selection), [variants, selection]);
+  const listPrice = chosen?.price ?? product?.price_brl;
 
   useEffect(() => {
     setSelection(initialSelection(variants));
@@ -235,7 +236,7 @@ export default function Product() {
         document.querySelector("#variant-picker [role='radio']:not([disabled])")?.focus();
         return undefined;
       }
-      return { label: chosen.label, sku: chosen.sku };
+      return { label: chosen.label, sku: chosen.sku, ...(chosen.price && { price: chosen.price }) };
     }
     return noteVariant(note);
   };
@@ -372,12 +373,12 @@ export default function Product() {
           </p>
 
           <div className="mt-6 rounded-xl bg-white p-5 ring-1 ring-black/5">
-            <p className="text-4xl font-black text-azul-marinho">{formatBRL(product.price_brl)}</p>
+            <p data-price className="text-4xl font-black text-azul-marinho">{formatBRL(listPrice)}</p>
             <p className="mt-1 text-sm text-azul-logo">
-              no cartão de crédito em até {INSTALLMENTS}x de {formatBRL(product.price_brl / INSTALLMENTS)} (simulação; as condições ficam no checkout da InfinitePay)
+              no cartão de crédito em até {INSTALLMENTS}x de {formatBRL(listPrice / INSTALLMENTS)} (simulação; as condições ficam no checkout da InfinitePay)
             </p>
             <p className="mt-3 inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-selo-verde/10 px-3 py-2">
-              <span className="text-2xl font-extrabold text-selo-verde">{formatBRL(pixPrice(product.price_brl))}</span>
+              <span className="text-2xl font-extrabold text-selo-verde">{formatBRL(pixPrice(listPrice))}</span>
               <span className="text-sm font-semibold text-selo-verde">no Pix ou Cripto (5% OFF)</span>
             </p>
             <p className="mt-3 text-xs leading-relaxed text-azul-logo">

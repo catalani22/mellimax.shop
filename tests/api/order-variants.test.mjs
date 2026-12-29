@@ -102,3 +102,63 @@ test("variação no pedido: o carrinho manda a variação, ela é sanitizada, se
   );
   assert.equal(/<|>/.test(JSON.stringify(data.order.items)), false, "nenhuma tag chega ao cliente");
 });
+
+test("preço por variação: o servidor usa o preço da opção gravada no produto, cobra o subtotal certo e o 409 traz o preço de cada linha", async () => {
+  const env = setup({ ...PAY_ENV });
+  await product(env, 2);
+  const variants = {
+    attributes: { Quantidade: ["1 unidade", "2 unidades", "3 unidades"] },
+    options: [
+      { sku: "", options: { Quantidade: "1 unidade" }, image: "", stock: 3 },
+      { sku: "", options: { Quantidade: "2 unidades" }, image: "", stock: 3, price: 107.9 },
+      { sku: "", options: { Quantidade: "3 unidades" }, image: "", stock: 3, price: 135.9 },
+    ],
+  };
+  await env.DB.prepare("UPDATE products SET variants_json = ? WHERE id = 2").bind(JSON.stringify(variants)).run();
+  const response = await registerRoute({
+    request: post("/api/auth/register", { name: "Cliente Kit", email: "kit@example.com", cpf: cpfFrom(91), password: "senha-forte-123" }),
+    env,
+  });
+  const cookie = sessionOf(response);
+  const items = [
+    { productId: 2, qty: 1, variantLabel: "Quantidade: 1 unidade", variantSku: "" },
+    { productId: 2, qty: 1, variantLabel: "Quantidade: 2 unidades", variantSku: "" },
+    { productId: 2, qty: 2, variantLabel: "Quantidade: 3 unidades", variantSku: "" },
+    { productId: 2, qty: 1 },
+  ];
+  const stale = await ordersRoute.onRequestPost({
+    request: post("/api/orders", { items, paymentMethod: "pix_cora", shipping: shipping(), expectedSubtotal: 500 }, { cookie }),
+    env,
+  });
+  assert.equal(stale.status, 409);
+  const warning = await stale.json();
+  assert.equal(warning.priceChanged, true);
+  assert.equal(warning.subtotal, 579.7);
+  assert.deepEqual(warning.items, [
+    { productId: 2, unitPrice: 100, variantSku: "", variantLabel: "Quantidade: 1 unidade" },
+    { productId: 2, unitPrice: 107.9, variantSku: "", variantLabel: "Quantidade: 2 unidades" },
+    { productId: 2, unitPrice: 135.9, variantSku: "", variantLabel: "Quantidade: 3 unidades" },
+    { productId: 2, unitPrice: 100, variantSku: "", variantLabel: "" },
+  ]);
+  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS total FROM orders").first()).total, 0, "409 não deixa pedido para trás");
+  const created = await ordersRoute.onRequestPost({
+    request: post("/api/orders", { items, paymentMethod: "pix_cora", shipping: shipping(), expectedSubtotal: 579.7 }, { cookie }),
+    env,
+  });
+  assert.equal(created.status, 201);
+  const order = await created.json();
+  assert.equal(order.subtotal, 579.7);
+  const rows = (await env.DB.prepare("SELECT qty, unit_price_brl, variant_label FROM order_items WHERE order_id = ? ORDER BY id").bind(order.orderId).all()).results;
+  assert.deepEqual(rows.map((row) => [row.qty, row.unit_price_brl, row.variant_label]), [
+    [1, 100, "Quantidade: 1 unidade"],
+    [1, 107.9, "Quantidade: 2 unidades"],
+    [2, 135.9, "Quantidade: 3 unidades"],
+    [1, 100, ""],
+  ]);
+  const forged = await ordersRoute.onRequestPost({
+    request: post("/api/orders", { items: [{ productId: 2, qty: 1, variantLabel: "Quantidade: 3 unidades; Cor: dourada", variantSku: "" }], paymentMethod: "pix_cora", shipping: shipping(), expectedSubtotal: 135.9 }, { cookie }),
+    env,
+  });
+  assert.equal(forged.status, 409, "rótulo que não existe no produto não derruba o preço: o cliente que acha que paga o kit recebe o preço base e o 409");
+  assert.deepEqual((await forged.json()).items, [{ productId: 2, unitPrice: 100, variantSku: "", variantLabel: "Quantidade: 3 unidades; Cor: dourada" }]);
+});

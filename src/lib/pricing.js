@@ -51,6 +51,11 @@ export const cnListPrice = (costs) => {
 
 export const priceOf = (origin, costs) => (origin === "BR" ? brListPrice(costs) : cnListPrice(costs));
 
+// Kit multi-quantidade (sem custo real por SKU na fonte): a 2ª unidade soma 35% e cada unidade seguinte mais 35%.
+export const PACK_STEP = 0.35;
+export const packFactor = (units) => 1 + PACK_STEP * Math.max(0, Math.trunc(Number(units) || 1) - 1);
+export const packPrice = (basePrice, units) => listPrice(Math.round(positive(basePrice) * packFactor(units) * 1000));
+
 const LABELS = Object.freeze(["até R$ 250,00", "de R$ 250,01 a R$ 350,00", "acima de R$ 350,00"]);
 export const priceBand = (origin, totalCost) => {
   const index = PRICE_RULES.BANDS.indexOf(bandOf(totalCost));

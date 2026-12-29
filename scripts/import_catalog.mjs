@@ -6,6 +6,7 @@ import { variantGroups } from "../src/lib/variants.js";
 import { googleProductCategory } from "../src/lib/googleCategory.js";
 import { pixPrice } from "../src/lib/geniusRules.js";
 import { PRICE_RULES, cnListPrice, multiplierFor, priceBand, priceOf } from "../src/lib/pricing.js";
+import { normalizeVariants, priceVariants } from "../src/lib/variantRules.js";
 import { SHARD_COUNT, shardFile, shardOf } from "../src/lib/shards.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -113,7 +114,7 @@ export const brVariants = (list) => {
       const options = optionsOf({ Cor: entry?.cor, Tamanho: entry?.tamanho, Voltagem: entry?.voltagem });
       const model = text(entry?.modelo_opcao);
       if (model && !Object.values(options).includes(model)) options.Modelo = model;
-      return { sku: text(entry?.sku_id), options, image: isHttpUrl(text(entry?.imagem)) ? text(entry.imagem) : "", stock: Math.floor(Number(entry?.estoque) || 0) };
+      return { sku: text(entry?.sku_id), options, image: isHttpUrl(text(entry?.imagem)) ? text(entry.imagem) : "", stock: Math.floor(Number(entry?.estoque) || 0), cost: round2(positive(entry?.preco_custo_brl)) };
     })
     .filter((entry) => Object.keys(entry.options).length);
   return options.length > 1 ? { attributes: attributesOf(options), options } : null;
@@ -493,12 +494,15 @@ export function finalizeContent(products, overrides = {}) {
     const override = overrides[p.sku];
     if (override) {
       const facts = factsOf(p);
+      // Conteúdo gerado antes da normalização das variações continua valendo: a validação usa os fatos de quando ele foi escrito.
+      const sourceFacts = p.sourceAttributes && JSON.stringify(p.sourceAttributes) !== JSON.stringify(facts.attributes) ? { ...facts, attributes: p.sourceAttributes } : null;
       const candidate = {
         title: typeof override.titulo === "string" ? override.titulo.trim() : "",
         paragraphs: Array.isArray(override.paragrafos) ? override.paragrafos.filter((item) => typeof item === "string") : [],
         bullets: Array.isArray(override.bullets) ? override.bullets.filter((item) => typeof item === "string") : [],
       };
-      if (override.fatos === factsHash(facts) && validateContent(candidate, facts).ok) {
+      const basis = override.fatos === factsHash(facts) ? facts : sourceFacts && override.fatos === factsHash(sourceFacts) ? sourceFacts : null;
+      if (basis && validateContent(candidate, basis).ok) {
         p.title = candidate.title;
         p.details = {
           ...p.details,
@@ -509,6 +513,7 @@ export function finalizeContent(products, overrides = {}) {
         applied.ai++;
       } else {
         applied.rejected++;
+        if (process.env.CONTENT_DEBUG) console.error(`conteúdo recusado ${p.sku}: hash=${Boolean(basis)} ${JSON.stringify(validateContent(candidate, basis ?? facts))} atributos=${JSON.stringify(facts.attributes).slice(0, 160)}`);
       }
     }
     p.contentSource ??= p.detailsSource === "fonte" ? "fonte" : "regras";
@@ -591,6 +596,15 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
   const products = [];
   const usedSlugs = new Set();
   const usedSkus = new Set();
+  const variantStats = {
+    deduped: 0,
+    merged: 0,
+    renamed: 0,
+    dropped: 0,
+    packPriced: 0,
+    costPriced: 0,
+  };
+  const variantCounters = { deduped: () => variantStats.deduped++, merged: () => variantStats.merged++, renamed: () => variantStats.renamed++, dropped: () => variantStats.dropped++, packPriced: () => variantStats.packPriced++, costPriced: () => variantStats.costPriced++ };
   const addProduct = (p, { origin, cost, price, costs, metrics, multiplier, deliveryDays, fullGallery }) => {
     let slug = slugify(p.title);
     if (slug.length > 80) slug = slug.slice(0, 80).replace(/-[^-]*$/, "");
@@ -601,7 +615,9 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
     if (usedSkus.has(sku)) sku = `${sku}-${p.itemId}`;
     usedSkus.add(sku);
     const cleaned = cleanDescription(p.description, p.title, origin);
-    const attributes = p.variants?.attributes ?? {};
+    const sourceAttributes = p.variants?.attributes ?? {};
+    const variants = priceVariants(normalizeVariants(p.variants, variantCounters), { price, origin }, variantCounters);
+    const attributes = variants?.attributes ?? {};
     const details = cleaned ?? genericDescription(p.title, origin, { brand: p.brand, model: p.model, attributes, dimensions: p.dimensions });
     const brand = realBrand(p.brand);
     const model = isGenericModel(p.model) ? "" : text(p.model);
@@ -617,14 +633,15 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
       slug,
       title: p.title,
       description: descriptionText(details),
-      details: { ...details, images: gallery, ...(image.feedImages ? { feedImages: image.feedImages } : {}), ...(brand && { brand }), ...(model && { model }), ...(p.variants && { variants: p.variants }) },
+      details: { ...details, images: gallery, ...(image.feedImages ? { feedImages: image.feedImages } : {}), ...(brand && { brand }), ...(model && { model }), ...(variants && { variants }) },
       detailsSource: cleaned ? "fonte" : "genérica",
       brand,
       model,
       mpn: text(p.mpn),
       gtin: text(p.gtin),
       attributes,
-      variants: p.variants ?? null,
+      sourceAttributes,
+      variants: variants ?? null,
       sourceDescription: text(p.sourceDescription),
       dimensions: p.dimensions ?? null,
       category: p.category,
@@ -728,7 +745,7 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
 
   return {
     products,
-    stats: { droppedInvalid, droppedByTitle, droppedUnpriceable, titleCollisions: titleCollisions.size, collisionsKeptMain, videosRecovered, cn, china, rejectedDropped, content },
+    stats: { droppedInvalid, droppedByTitle, droppedUnpriceable, titleCollisions: titleCollisions.size, collisionsKeptMain, videosRecovered, cn, china, rejectedDropped, content, variants: variantStats },
   };
 }
 
@@ -909,7 +926,7 @@ function main() {
   console.log(`imagens: 0=${count((p) => !p.images.length)} 1=${count((p) => p.images.length === 1)} 2-4=${count((p) => p.images.length >= 2 && p.images.length <= 4)} >4=${count((p) => p.images.length > 4)}`);
   console.log(`categorias: ${categories.length} | top5: ${categories.slice(0, 5).map((c) => `${c.name} (${c.count})`).join("; ")}`);
   console.log(`conteúdo: títulos normalizados=${active.length} | renomeados por título repetido=${content.renamed} | descrição por IA=${content.ai} recusada pela validação=${content.rejected} | descrição pela regra determinística=${content.fallback}`);
-  console.log(`variações reais: ${count((p) => p.variants)} produtos com variantes (com combinações sku=${count((p) => p.variants?.options.length)}) | marca real=${count((p) => p.brand)} | gtin=${count((p) => p.gtin)} mpn=${count((p) => p.mpn)}`);
+  console.log(`variações reais: ${count((p) => p.variants)} produtos com variantes (com combinações sku=${count((p) => p.variants?.options.length)}) | rótulo corrigido=${stats.variants.renamed} valores deduplicados=${stats.variants.deduped} opções fundidas=${stats.variants.merged} sem variação real removidas=${stats.variants.dropped} kit por quantidade com preço próprio=${stats.variants.packPriced} opção com custo próprio=${stats.variants.costPriced} | marca real=${count((p) => p.brand)} | gtin=${count((p) => p.gtin)} mpn=${count((p) => p.mpn)}`);
   console.log(`arquivos: catalog.json=${kb(Buffer.byteLength(catalogJson))} (${catalog.length} itens ativos, só a capa: ${Math.round(Buffer.byteLength(catalogJson) / catalog.length)} bytes por produto, teto de ${kb(MAX_CATALOG_BYTES)} comporta cerca de ${Math.floor((MAX_CATALOG_BYTES * 0.9) / (Buffer.byteLength(catalogJson) / catalog.length))} produtos) | categories.json=${kb(fs.statSync(path.join(DATA_DIR, "categories.json")).size)} | seed_products.sql=${kb(fs.statSync(SEED_FILE).size)} | sync_products.sql=${kb(fs.statSync(SYNC_FILE).size)} | content_facts.json=${kb(fs.statSync(FACTS_FILE).size)}`);
 
   const allLines = active.flatMap((p) => [...p.details.intro, ...p.details.sections.flatMap((s) => [s.heading, ...s.items])]);
