@@ -59,7 +59,7 @@ test("image overrides publicadas: toda capa nova é recorte da loja ou imagem do
 });
 
 test("avaliar: a página do link de avaliação vai com noindex e sem cache", async () => {
-  const { onRequest } = await import("../../functions/avaliar/[[path]].js");
+  const { onRequest } = await import("../../functions/avaliar/[token].js");
   const body = "<!doctype html><html><body>app</body></html>";
   const requested = [];
   const response = await onRequest({ request: new Request("https://mellimax.shop/avaliar/abc.def"), env: { ASSETS: { fetch: async (req) => { requested.push([req.url, req.headers.get("Accept")]); return new Response(body, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=0" } }); } } } });
