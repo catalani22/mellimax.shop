@@ -68,4 +68,6 @@ test("avaliar: a página do link de avaliação vai com noindex e sem cache", as
   assert.equal(response.headers.get("X-Robots-Tag"), "noindex, follow");
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(requested, [["https://mellimax.shop/index.html", "text/html"]]);
+  const routes = JSON.parse(read("public/_routes.json"));
+  assert.ok(routes.include.includes("/avaliar/*") && routes.include.includes("/painel-mx") && !routes.exclude.includes("/avaliar/*"), JSON.stringify(routes));
 });

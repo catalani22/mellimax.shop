@@ -15,6 +15,7 @@
     "/api/*",
     "/sitemap.xml",
     "/media/*",
+    "/avaliar/*",
     "/painel-mx"
   ],
   "exclude": []
