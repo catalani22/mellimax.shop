@@ -32,7 +32,8 @@ test("pix: catalogo estatico inteiro segue a mesma formula e a diferenca de 1 ce
   assert.equal(mismatched.length, 0);
   const brazil = catalog.filter((product) => product.origin_badge === "BR");
   const differed = brazil.filter((product) => oldPix(product.price_brl) !== product.pix_price_brl);
-  assert.ok(differed.length > 500 && differed.length < brazil.length / 2, String(differed.length));
+  assert.ok(differed.length > 500, String(differed.length));
+  assert.ok(catalog.every((product) => Math.round(product.price_brl * 100) % 100 === 90 && product.price_brl >= 79.9), "todo preço termina em ,90 e nenhum fica abaixo do piso");
   assert.equal(pixPrice(79.9), 75.9);
   assert.notEqual(oldPix(79.9), pixPrice(79.9));
   assert.ok(catalog.every((product) => product.pix_price_brl > 0 && product.pix_price_brl <= product.price_brl));

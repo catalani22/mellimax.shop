@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CN_RULES, buildCatalog, cnPrice, cnVerdict, fromCn, fromMain } from "../../scripts/import_catalog.mjs";
+import { multiplierFor, priceOf } from "../../src/lib/pricing.js";
 import { pixPrice } from "../../src/lib/geniusRules.js";
 
 const IMAGE = "https://ae01.alicdn.com/kf/H123abc.jpg/200x200.jpg";
@@ -35,12 +36,14 @@ const main = (extra = {}) =>
   });
 const run = (cnItems, baseItems = [main()]) => buildCatalog({ baseItems, cnItems });
 
-test("catalogo 2.0: item CN aprovado custa a soma decomposta e recebe 3x com piso de 79,90 e Pix da regra", () => {
-  assert.deepEqual(cnVerdict(cn()), { landedCost: 50, price: 150 });
-  assert.equal(cnPrice(50), 150);
-  assert.equal(cnPrice(10), 79.9);
-  assert.equal(cnPrice(26.6333), 79.9);
-  assert.equal(cnPrice(33.33), 99.99);
+test("catalogo 2.0: item CN aprovado custa a soma decomposta e recebe 3x sobre o produto com frete e imposto em 1x, piso de 79,90 e Pix da regra", () => {
+  assert.deepEqual(cnVerdict(cn()), { landedCost: 50, price: 130.9, band: 0 });
+  assert.equal(cnPrice({ unit_cost_brl: 50 }), 150.9);
+  assert.equal(cnPrice({ unit_cost_brl: 10 }), 79.9);
+  assert.equal(cnPrice({ unit_cost_brl: 26.6333 }), 79.9);
+  assert.equal(cnPrice({ unit_cost_brl: 26.34 }), 79.9);
+  assert.equal(cnPrice({ unit_cost_brl: 26.66 }), 79.9);
+  assert.equal(cnPrice({ unit_cost_brl: 26.67 }), 80.9);
   const { products, stats } = run([cn()]);
   const [base, item] = products;
   assert.equal(stats.cn.approved, 1);
@@ -52,8 +55,9 @@ test("catalogo 2.0: item CN aprovado custa a soma decomposta e recebe 3x com pis
   assert.equal(item.active, 1);
   assert.equal(item.merchant_eligible, 1);
   assert.equal(item.cost_brl, 50);
-  assert.equal(item.price_brl, 150);
-  assert.equal(item.pix_price_brl, pixPrice(150));
+  assert.equal(item.price_brl, 130.9);
+  assert.equal(item.pix_price_brl, pixPrice(130.9));
+  assert.equal(item.multiplier, 3);
   assert.deepEqual(
     { unit: item.unit_cost_brl, shipping: item.shipping_cost_brl, tax: item.import_tax_brl, landed: item.total_landed_cost_brl },
     { unit: 40, shipping: 8.5, tax: 1.5, landed: 50 },
@@ -69,13 +73,15 @@ test("catalogo 2.0: portões de pedidos, nota e custo landed de até R$ 350,00",
   assert.equal(CN_RULES.MIN_ORDERS, 500);
   assert.equal(CN_RULES.MIN_RATING, 4.7);
   assert.equal(CN_RULES.MAX_LANDED_COST, 350);
-  assert.equal(CN_RULES.MULTIPLIER, 3);
+  assert.equal(multiplierFor("CN", 50), 3);
+  assert.equal(multiplierFor("CN", 300), 2);
+  assert.equal(multiplierFor("CN", 351), 1.8);
   assert.deepEqual(cnVerdict(cn({ orders_count: 499 })), { reason: "pedidos < 500" });
-  assert.deepEqual(cnVerdict(cn({ orders_count: 500, product_rating: 4.7 })), { landedCost: 50, price: 150 });
+  assert.deepEqual(cnVerdict(cn({ orders_count: 500, product_rating: 4.7 })), { landedCost: 50, price: 130.9, band: 0 });
   assert.deepEqual(cnVerdict(cn({ product_rating: 4.69 })), { reason: "nota < 4.7" });
   assert.deepEqual(cnVerdict(cn({ orders_count: 0 })), { reason: "pedidos < 500" });
   assert.deepEqual(cnVerdict(cn({ unit_cost_brl: 300, shipping_cost_brl: 40, import_tax_brl: 12, total_landed_cost_brl: 352 })), { reason: "custo > 350.00" });
-  assert.deepEqual(cnVerdict(cn({ unit_cost_brl: 300, shipping_cost_brl: 39, import_tax_brl: 11, total_landed_cost_brl: 350 })), { landedCost: 350, price: 1050 });
+  assert.deepEqual(cnVerdict(cn({ unit_cost_brl: 300, shipping_cost_brl: 39, import_tax_brl: 11, total_landed_cost_brl: 350 })), { landedCost: 350, price: 650.9, band: 1 });
   assert.deepEqual(cnVerdict(cn({ unit_cost_brl: 0, total_landed_cost_brl: 10 })), { reason: "sem custo unitário" });
   assert.deepEqual(cnVerdict(cn({ total_landed_cost_brl: 45 })), { reason: "custo inconsistente" });
   assert.deepEqual(cnVerdict(cn({ images: [] })), { reason: "sem imagem" });
@@ -112,7 +118,7 @@ test("catalogo 2.0: deduplicação por item_id e por título normalizado contra 
   assert.equal(new Set(products.map((product) => product.slug)).size, 2);
 });
 
-test("catalogo 2.0: a base atual segue intacta, com imposto zero e custo landed igual ao custo", () => {
+test("catalogo 2.0: a base atual segue intacta, com imposto zero, custo landed igual ao custo e preço da tabela progressiva do Brasil", () => {
   const { products } = run([cn()], [main(), main({ sku: "AE-2002", aliexpress_item_id: "2002", titulo_ml: "Cafeteira Elétrica Programável 12 Xícaras", custo_produto_brl: 20 })]);
   const base = products.filter((product) => product.origin_badge === "BR");
   assert.deepEqual(
@@ -120,7 +126,7 @@ test("catalogo 2.0: a base atual segue intacta, com imposto zero e custo landed 
     [1, 2],
   );
   for (const product of base) {
-    assert.equal(product.price_brl, Math.max(79.9, Math.round(product.cost_brl * 2.8 * 100) / 100));
+    assert.equal(product.price_brl, priceOf("BR", { total_landed_cost_brl: product.cost_brl }));
     assert.equal(product.import_tax_brl, 0);
     assert.equal(product.shipping_cost_brl, 0);
     assert.equal(product.unit_cost_brl, product.cost_brl);

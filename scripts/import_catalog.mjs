@@ -5,6 +5,7 @@ import { dedupeTitles, detailsText, factsHash, factsOf, fallbackDescription, isG
 import { variantGroups } from "../src/lib/variants.js";
 import { googleProductCategory } from "../src/lib/googleCategory.js";
 import { pixPrice } from "../src/lib/geniusRules.js";
+import { PRICE_RULES, cnListPrice, multiplierFor, priceBand, priceOf } from "../src/lib/pricing.js";
 import { SHARD_COUNT, shardFile, shardOf } from "../src/lib/shards.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,8 +25,7 @@ const MAX_CATALOG_BYTES = 8 * 1024 * 1024;
 const MAX_SHARD_BYTES = 2 * 1024 * 1024;
 const STORE_NAME = "MeLLi Max Shop";
 
-const MULTIPLIER = 2.8;
-const MIN_PRICE = 79.9;
+const MIN_PRICE = PRICE_RULES.FLOOR;
 const MAX_CATALOG_IMAGES = 4;
 const DELIVERY = { BR: "4 a 8 dias úteis", CN: "12 a 22 dias úteis" };
 const SOURCE_NOISE = /^(?:origem|consulta\s+aliexpress|categoria\s+aliexpress\s+id|fonte|atualizado\s+em|sku|id\s+do\s+produto|pa[íi]s\s+de\s+origem)\s*[:]/i;
@@ -68,7 +68,7 @@ const STORE_FILES = [
   ["cssv_store_catalog.json", "CSSV SHOP Store"],
   ["dropfacil_store_catalog.json", "Dropfacil Store"],
 ];
-export const CN_RULES = Object.freeze({ MIN_ORDERS: 500, MIN_RATING: 4.7, MAX_LANDED_COST: 350, MULTIPLIER: 3, MIN_PRICE: 79.9 });
+export const CN_RULES = Object.freeze({ MIN_ORDERS: 500, MIN_RATING: 4.7, MAX_LANDED_COST: 350 });
 
 const readJson = (file) => {
   const full = path.join(SRC_DIR, file);
@@ -312,18 +312,14 @@ export function fromCn(r) {
   };
 }
 
-export const cnPrice = (landedCost) => Math.max(CN_RULES.MIN_PRICE, round2(landedCost * CN_RULES.MULTIPLIER));
-export const CHINA_PRICING = Object.freeze({ MULTIPLIER: 3, TAX_TIMES: 1, SPLIT_COST: 120, MIN_PRICE: 79.9, TAIL: 0.9 });
-export const chinaListPrice = (costs) => {
-  const total = Number(costs?.total_landed_cost_brl);
-  if (!(total > 0)) return 0;
-  const item = Number(costs.unit_cost_brl ?? total) + Number(costs.shipping_cost_brl ?? 0);
-  const tax = Number(costs.import_tax_brl ?? 0);
-  const whole = total <= CHINA_PRICING.SPLIT_COST ? Math.floor(total * CHINA_PRICING.MULTIPLIER) : Math.floor(item * CHINA_PRICING.MULTIPLIER + tax * CHINA_PRICING.TAX_TIMES);
-  return round2(whole + CHINA_PRICING.TAIL);
+export const CHINA_PRICING = PRICE_RULES;
+export const chinaListPrice = cnListPrice;
+export const chinaPrice = cnListPrice;
+export const cnPrice = chinaPrice;
+export const chinaPriceBand = (totalCost) => {
+  const band = priceBand("CN", totalCost);
+  return `${band.label} (${String(band.multiplier).replace(".", ",")}x sobre o produto)`;
 };
-export const chinaPrice = (costs) => (Number(costs?.total_landed_cost_brl) > 0 ? Math.max(CHINA_PRICING.MIN_PRICE, chinaListPrice(costs)) : CHINA_PRICING.MIN_PRICE);
-export const chinaPriceBand = (totalCost) => (Number(totalCost) > CHINA_PRICING.SPLIT_COST ? "custo alto (imposto em 1x)" : "padrão (3x sobre o custo fechado)");
 
 export function parseCsv(content) {
   const rows = [];
@@ -436,7 +432,7 @@ export function cnVerdict(item) {
   if (item.productRating < CN_RULES.MIN_RATING) return { reason: `nota < ${CN_RULES.MIN_RATING}` };
   if (landedCost > CN_RULES.MAX_LANDED_COST) return { reason: `custo > ${CN_RULES.MAX_LANDED_COST.toFixed(2)}` };
   if (item.quarantine || RESTRICTED.test(item.title)) return { reason: "quarentena" };
-  return { landedCost, price: cnPrice(landedCost) };
+  return { landedCost, price: cnPrice(costs), band: priceBand("CN", landedCost).index };
 }
 
 const titleKey = (s) =>
@@ -659,7 +655,8 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
   let droppedUnpriceable = 0;
   for (const p of byTitle) {
     if (!p.cost || !p.title) { droppedUnpriceable++; continue; }
-    addProduct(p, { origin: isBR(p.country) ? "BR" : "CN", cost: p.cost, price: Math.max(MIN_PRICE, round2(p.cost * MULTIPLIER)), costs: BASE_COSTS(p.cost), metrics: BASE_METRICS, multiplier: MULTIPLIER });
+    const origin = isBR(p.country) ? "BR" : "CN";
+    addProduct(p, { origin, cost: p.cost, price: priceOf(origin, BASE_COSTS(p.cost)), costs: BASE_COSTS(p.cost), metrics: BASE_METRICS, multiplier: multiplierFor(origin, p.cost) });
   }
 
   const cn = { total: cnItems.length, approved: 0, rejected: {}, landedMin: 0, landedMax: 0 };
@@ -692,11 +689,11 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
       price: verdict.price,
       costs: { unit_cost_brl: p.costs.unit_cost_brl, shipping_cost_brl: p.costs.shipping_cost_brl, import_tax_brl: p.costs.import_tax_brl, total_landed_cost_brl: verdict.landedCost },
       metrics: { ordersCount: p.ordersCount, productRating: p.productRating, supplierRating: p.supplierRating, freeShippingVerified: p.freeShippingVerified, variantSku: p.variantSku },
-      multiplier: CN_RULES.MULTIPLIER,
+      multiplier: multiplierFor("CN", verdict.landedCost),
     });
   }
 
-  const china = { total: chinaItems.length, imported: 0, duplicated: 0, floor: 0, repriced: 0, shielded: 0, highCost: 0, rejected: {}, listed: [], current: [], previous: [] };
+  const china = { total: chinaItems.length, imported: 0, duplicated: 0, floor: 0, repriced: 0, shielded: 0, highCost: 0, bands: {}, rejected: {}, listed: [], current: [] };
   const chinaReject = (reason) => {
     china.rejected[reason] = (china.rejected[reason] ?? 0) + 1;
   };
@@ -706,12 +703,13 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
     if (byKey.has(p.itemId) || seenKeys.has(p.itemId)) { china.duplicated++; continue; }
     seenKeys.add(p.itemId);
     const price = chinaPrice(p.costs);
-    if (price !== chinaListPrice(p.costs)) china.floor++;
-    if (p.costs.total_landed_cost_brl > CHINA_PRICING.SPLIT_COST) china.highCost++;
+    if (p.costs.total_landed_cost_brl < PRICE_RULES.FLOOR) china.floor++;
+    const band = priceBand("CN", p.costs.total_landed_cost_brl).index;
+    if (band > 0) china.highCost++;
+    china.bands[band] = (china.bands[band] ?? 0) + 1;
     if (price !== p.listedPrice) china.repriced++;
     china.imported++;
     china.listed.push(p.listedPrice);
-    china.previous.push(round2(Math.max(CHINA_PRICING.MIN_PRICE, Math.floor(p.costs.total_landed_cost_brl * CHINA_PRICING.MULTIPLIER) + CHINA_PRICING.TAIL)));
     china.current.push(price);
     if (p.quarantine || RESTRICTED.test(p.title) || feedExclusion(p.title)) china.shielded++;
     addProduct(p, {
@@ -870,6 +868,9 @@ function main() {
   }
   fs.writeFileSync(SEED_FILE, lines.join("\n") + "\n");
   fs.writeFileSync(SYNC_FILE, products.map((p) => `UPDATE products SET ${syncAssignments(p)}, updated_at = datetime('now') WHERE id = ${p.id} AND sku = ${sqlStr(p.sku)};`).join("\n") + "\n");
+  if (process.env.CATALOG_PRICE_AUDIT) {
+    fs.writeFileSync(path.resolve(process.env.CATALOG_PRICE_AUDIT), JSON.stringify(products.map((p) => ({ sku: p.sku, origin: p.origin_badge, cost: p.cost_brl, unit: p.unit_cost_brl, tax: p.import_tax_brl, band: priceBand(p.origin_badge, p.cost_brl).index, multiplier: p.multiplier, price: p.price_brl }))));
+  }
 
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
   const count = (fn) => products.filter(fn).length;
@@ -882,7 +883,7 @@ function main() {
     process.exit(1);
   }
   console.log(
-    `china: importados=${china.imported} | item id já na base=${china.duplicated} | preço recalculado=${china.repriced} | custo fechado acima de ${CHINA_PRICING.SPLIT_COST} com imposto em ${CHINA_PRICING.TAX_TIMES}x=${china.highCost} | no piso ${MIN_PRICE.toFixed(2)}=${china.floor} | título sem o prefixo AliExpress=${statsTitles}${Object.keys(china.rejected).length ? ` | recusados: ${Object.entries(china.rejected).sort((a, b) => b[1] - a[1]).map(([reason, total]) => `${reason}=${total}`).join("; ")}` : ""}`,
+    `china: importados=${china.imported} | item id já na base=${china.duplicated} | preço recalculado=${china.repriced} | custo total acima de R$ 250,00 (faixas de 2x e 1,8x)=${china.highCost} | no piso ${MIN_PRICE.toFixed(2)}=${china.floor} | título sem o prefixo AliExpress=${statsTitles}${Object.keys(china.rejected).length ? ` | recusados: ${Object.entries(china.rejected).sort((a, b) => b[1] - a[1]).map(([reason, total]) => `${reason}=${total}`).join("; ")}` : ""}`,
   );
   console.log(`total único: ${products.length} (descartados sem sku/id=${stats.droppedInvalid}, título duplicado=${stats.droppedByTitle}, sem custo/título=${stats.droppedUnpriceable})`);
   console.log(`deduplicação por título: ${stats.titleCollisions} grupos, fonte principal mantida em ${stats.collisionsKeptMain} | vídeo: ${active.filter((p) => p.video_url).length} ativos com video_url`);
@@ -903,10 +904,7 @@ function main() {
     };
     console.log(`preço da China antes (price_brl do CSV): ${spread(china.listed)}`);
     const aboveFloor = china.current.filter((price) => price !== MIN_PRICE);
-    console.log(`preço da China depois (3x + 0,90 até custo de ${CHINA_PRICING.SPLIT_COST}; acima disso 3x sobre item + frete e imposto em 1x; piso ${MIN_PRICE.toFixed(2)}): ${spread(china.current)} | acima do piso terminando em ,90=${aboveFloor.filter((price) => Math.round(price * 100) % 100 === 90).length}/${aboveFloor.length}`);
-    console.log(`preço da China na regra anterior da fatia 9/10 (3x sobre o custo fechado): ${spread(china.previous)}`);
-    const lowered = china.previous.filter((price, index) => china.current[index] < price).length;
-    console.log(`preço da China que muda em relação à fatia 9/10: ${lowered} itens (todos para baixo) | somatório antes=R$ ${china.previous.reduce((sum, price) => sum + price, 0).toFixed(2)} depois=R$ ${china.current.reduce((sum, price) => sum + price, 0).toFixed(2)}`);
+    console.log(`preço da China depois (3x até custo total de R$ 250,00; 2x até R$ 350,00; 1,8x acima; frete e imposto em 1x; final ,90; piso ${MIN_PRICE.toFixed(2)}): faixas=${JSON.stringify(china.bands)} | ${spread(china.current)} | acima do piso terminando em ,90=${aboveFloor.filter((price) => Math.round(price * 100) % 100 === 90).length}/${aboveFloor.length}`);
   }
   console.log(`imagens: 0=${count((p) => !p.images.length)} 1=${count((p) => p.images.length === 1)} 2-4=${count((p) => p.images.length >= 2 && p.images.length <= 4)} >4=${count((p) => p.images.length > 4)}`);
   console.log(`categorias: ${categories.length} | top5: ${categories.slice(0, 5).map((c) => `${c.name} (${c.count})`).join("; ")}`);

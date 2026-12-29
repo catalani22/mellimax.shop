@@ -58,7 +58,7 @@ const noPanelLinks = "[...document.querySelectorAll('a[href*=\"painel-mx\"]')].l
 export default async function run({ base, newPage, check, shots }) {
   const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/data/catalog.json"), "utf8"));
   const differs = catalog.find((product) => oldPix(product.price_brl) !== pix(product.price_brl));
-  const same = catalog.find((product) => oldPix(product.price_brl) === pix(product.price_brl));
+  const same = catalog.find((product) => product.origin_badge === "BR" && product.price_brl > 100 && !product.variant_groups) ?? differs;
 
   const robots = await fetch(`${base}/robots.txt`).then((response) => response.text());
   const sitemap = await fetch(`${base}/sitemap.xml`).then((response) => response.text());
@@ -103,7 +103,7 @@ export default async function run({ base, newPage, check, shots }) {
   const pdp = await page.evaluate(readPdp);
   check("PDP: preço do cartão e preço Pix batem com o card", pdp.price === money(differs.price_brl) && pdp.pix === money(pix(differs.price_brl)), JSON.stringify(pdp));
   check("PDP: tarja verde com o texto novo e o prazo", pdp.badge === `${BR_STRIP} • Frete Grátis` && /4 a 8 dias úteis/.test(pdp.delivery) && !/Envio Brasil/.test(pdp.badge), `${pdp.badge} | ${pdp.delivery}`);
-  check("PDP: Pix de produto que não mudou continua igual", money(pix(same.price_brl)) === money(oldPix(same.price_brl)));
+  check("PDP: Pix nunca passa do desconto de 5% com o arredondamento antigo (todo preço termina em ,90)", money(pix(same.price_brl)) <= money(oldPix(same.price_brl)) && Math.round(same.price_brl * 100) % 100 === 90);
 
   await page.click("#add-to-cart");
   await page.waitFor("!!document.querySelector('#cart-pix')", { label: "drawer do carrinho" });

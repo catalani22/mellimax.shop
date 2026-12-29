@@ -1,47 +1,4 @@
 {
-  "antiga": [],
-  "caro_origem": [],
-  "outro": [
-    {
-      "id": 2641,
-      "slug": "57-em-1-kits-de-ferramentas-eletricas-recarregavel-precisao-chave-de-fenda",
-      "atual": 669.9,
-      "nova": 668.9,
-      "antiga": 842.9,
-      "landed": 280.7
-    },
-    {
-      "id": 3156,
-      "slug": "caneta-de-polimento-eletrica-xiaomi-mijia-com-motor-sem-escovas-22000r-min-mini",
-      "atual": 721.9,
-      "nova": 720.9,
-      "antiga": 907.9,
-      "landed": 302.52
-    },
-    {
-      "id": 3926,
-      "slug": "ulanzi-mt85-tripe-automatico-para-telefone-smartphone-selfie-stick-suporte-1-5m",
-      "atual": 665.9,
-      "nova": 664.9,
-      "antiga": 837.9,
-      "landed": 279.02
-    },
-    {
-      "id": 4245,
-      "slug": "luminaria-de-parede-para-exteriores-ip65-luminaria-de-parede-retangular-a-prova",
-      "atual": 665.9,
-      "nova": 664.9,
-      "antiga": 837.9,
-      "landed": 279.02
-    },
-    {
-      "id": 4462,
-      "slug": "hk-classico-negocios-mochila-para-homens-casual-15-6-polegada-bolsa-para",
-      "atual": 665.9,
-      "nova": 664.9,
-      "antiga": 837.9,
-      "landed": 279.02
-    }
-  ],
-  "ok": 3271
+  "ok": 3276,
+  "fora_da_regra": []
 }

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { CHINA_PRICING, buildCatalog, chinaListPrice, chinaPrice, fromChina, fromMain, fromStore, parseCsv, readChinaCsv, chinaPriceBand } from "../../scripts/import_catalog.mjs";
+import { PRICE_RULES, brListPrice, priceBand, priceOf } from "../../src/lib/pricing.js";
+assert.equal(CHINA_PRICING, PRICE_RULES);
 import { pixPrice, priceBreakdown } from "../../src/lib/geniusRules.js";
 import { GOOGLE_CATEGORY_IDS, SOURCED_CATEGORIES, googleProductCategory } from "../../src/lib/googleCategory.js";
 import { DEPARTMENTS, buildDepartments, departmentById, departmentOf, departmentParam } from "../../src/lib/departments.js";
@@ -107,44 +109,77 @@ test("import: cada linha da China vira um item com SKU CN-<item id>, galeria de 
 
 const chinaCosts = (unit, tax = 0, shipping = 0) => ({ unit_cost_brl: unit, shipping_cost_brl: shipping, import_tax_brl: tax, total_landed_cost_brl: Math.round((unit + tax + shipping) * 100) / 100 });
 
-test("preço da China: 3x sobre o custo fechado até R$ 120; acima disso 3x sobre item + frete e imposto em 1x; final ,90 e piso de 79,90; o Pix segue a regra da loja", () => {
-  assert.deepEqual(CHINA_PRICING, { MULTIPLIER: 3, TAX_TIMES: 1, SPLIT_COST: 120, MIN_PRICE: 79.9, TAIL: 0.9 });
+test("preço da China: 3x até custo total de R$ 250, 2x até R$ 350 e 1,8x acima, sempre só sobre o produto; frete e imposto em 1x; final ,90 e piso de 79,90; o Pix segue a regra da loja", () => {
+  assert.equal(PRICE_RULES.FLOOR, 79.9);
+  assert.deepEqual(PRICE_RULES.BANDS.map((band) => [band.upTo, band.BR, band.CN]), [[250, 2.8, 3], [350, 2, 2], [Infinity, 1.8, 1.8]]);
   assert.equal(chinaListPrice(chinaCosts(39)), 117.9);
   assert.equal(chinaListPrice(chinaCosts(39.15)), 117.9);
   assert.equal(chinaListPrice(chinaCosts(74.485)), 223.9);
   assert.equal(chinaListPrice(chinaCosts(120)), 360.9);
   assert.equal(chinaListPrice(chinaCosts(100, 44.6)), 344.9);
   assert.equal(chinaListPrice(chinaCosts(120.01, 53.4)), 413.9);
-  assert.equal(chinaListPrice(chinaCosts(275.7, 121.88)), 948.9);
+  assert.equal(chinaListPrice(chinaCosts(250)), 750.9);
+  assert.equal(chinaListPrice(chinaCosts(250.01)), 500.9);
+  assert.equal(chinaListPrice(chinaCosts(350)), 700.9);
+  assert.equal(chinaListPrice(chinaCosts(350.01)), 630.9);
+  assert.equal(chinaListPrice(chinaCosts(275.7, 121.88)), 618.9);
+  assert.equal(chinaListPrice(chinaCosts(200, 30, 40)), 470.9);
+  assert.equal(chinaListPrice(chinaCosts(200, 0, 60)), 460.9);
   assert.equal(chinaPrice(chinaCosts(8.08)), 79.9);
   assert.equal(chinaPrice(chinaCosts(26.33)), 79.9);
   assert.equal(chinaPrice(chinaCosts(26.34)), 79.9);
   assert.equal(chinaPrice({ total_landed_cost_brl: 0 }), 79.9);
   assert.equal(chinaPrice("abc"), 79.9);
   assert.equal(chinaPrice(undefined), 79.9);
-  assert.equal(chinaPriceBand(120), "padrão (3x sobre o custo fechado)");
-  assert.equal(chinaPriceBand(120.01), "custo alto (imposto em 1x)");
-  for (let cents = 1; cents <= 60000; cents += 1) {
+  assert.equal(chinaPrice({ unit_cost_brl: 20.35, import_tax_brl: 10.15, total_landed_cost_brl: 30.5 }), 79.9);
+  assert.equal(chinaPriceBand(250), "até R$ 250,00 (3x sobre o produto)");
+  assert.equal(chinaPriceBand(250.01), "de R$ 250,01 a R$ 350,00 (2x sobre o produto)");
+  assert.equal(chinaPriceBand(350.01), "acima de R$ 350,00 (1,8x sobre o produto)");
+  for (let cents = 1; cents <= 120000; cents += 1) {
     const cost = cents / 100;
-    const exact = Math.max(7990, Math.floor((cents * 3) / 100) * 100 + 90) / 100;
+    const times = cents <= 25000 ? 300 : cents <= 35000 ? 200 : 180;
+    const exact = Math.max(7990, Math.floor((cents * times) / 10000) * 100 + 90) / 100;
     const price = chinaPrice(chinaCosts(cost));
     assert.equal(price, exact, String(cost));
     assert.equal(Math.round(price * 100) % 100, 90, String(cost));
-    assert.ok(price >= 79.9 && (price === 79.9 || Math.abs(price - 3 * cost) <= 0.9 + 1e-9), String(cost));
+    assert.ok(price === 79.9 || price <= Math.floor((cents * 300) / 10000) * 100 / 100 + 0.9 + 1e-9, `nunca acima de 3x sobre o custo fechado: ${cost}`);
     assert.equal(pixPrice(price), priceBreakdown(price, { method: "pix_cora" }).total, String(cost));
     assert.equal(pixPrice(price), priceBreakdown(price, { method: "crypto_nowpayments" }).total, String(cost));
   }
-  for (let cents = 12001; cents <= 40000; cents += 7) {
+  for (let cents = 1; cents <= 80000; cents += 7) {
     const unit = cents / 100;
     const tax = Math.round(unit * 44.52) / 100;
+    const total = unit + tax;
+    const times = total <= 250 ? 3 : total <= 350 ? 2 : 1.8;
     const price = chinaPrice(chinaCosts(unit, tax));
-    assert.equal(price, Math.floor(unit * 3 + tax) + 0.9, String(unit));
-    assert.ok(price <= Math.floor((unit + tax) * 3) + 0.9 + 1e-9, `preço da faixa alta não pode passar de 3x sobre o custo fechado: ${unit}`);
+    const tenths = Math.round(unit * 100) * Math.round(times * 10) + Math.round(tax * 100) * 10;
+    assert.equal(price, Math.max(7990, Math.floor(tenths / 1000) * 100 + 90) / 100, String(unit));
+    assert.ok(price === 79.9 || price <= Math.floor(total * 3) + 0.9 + 1e-9, `nunca acima de 3x sobre o custo fechado: ${unit}`);
     assert.equal(Math.round(price * 100) % 100, 90, String(unit));
   }
 });
 
-test("import: lote da China entra depois da base, sem repetir item id, com preço recalculado pelo custo fechado, prazo e galeria completos", () => {
+test("preço do Brasil (Selo Verde): 2,8x até R$ 250, 2x até R$ 350 e 1,8x acima; final ,90 e piso de 79,90", () => {
+  assert.equal(brListPrice(10), 79.9);
+  assert.equal(brListPrice(28.54), 79.9);
+  assert.equal(brListPrice(28.56), 79.9);
+  assert.equal(brListPrice(28.57), 79.9);
+  assert.equal(brListPrice(28.58), 80.9);
+  assert.equal(brListPrice(100), 280.9);
+  assert.equal(brListPrice(250), 700.9);
+  assert.equal(brListPrice(250.01), 500.9);
+  assert.equal(brListPrice(350), 700.9);
+  assert.equal(brListPrice(350.01), 630.9);
+  assert.equal(brListPrice(555.88), 1000.9);
+  assert.equal(brListPrice(1000), 1800.9);
+  assert.equal(priceBand("BR", 100).label, "até R$ 250,00");
+  assert.equal(priceBand("BR", 555.88).multiplier, 1.8);
+  assert.equal(priceOf("BR", { unit_cost_brl: 100, total_landed_cost_brl: 100 }), 280.9);
+  assert.equal(priceOf("CN", { unit_cost_brl: 100, total_landed_cost_brl: 100 }), 300.9);
+  assert.equal(pixPrice(brListPrice(1000)), priceBreakdown(brListPrice(1000), { method: "pix_cora" }).total);
+});
+
+test("import: lote da China entra depois da base, sem repetir item id, com preço recalculado pela tabela progressiva, prazo e galeria completos", () => {
   const base = mainItem("AE-1001-1005000000000001", "1005000000000001", "Produto da base", 20);
   const rows = [
     chinaRow({ aliexpress_item_id: "1005000000000001", sku: "CN-1" }),
@@ -162,15 +197,17 @@ test("import: lote da China entra depois da base, sem repetir item id, com preç
   assert.equal(stats.china.total, 7);
   assert.equal(stats.china.imported, 3);
   assert.equal(stats.china.duplicated, 2);
-  assert.equal(stats.china.floor, 1);
+  assert.equal(stats.china.floor, 3);
+  assert.deepEqual(stats.china.bands, { 0: 3 });
+  assert.equal(stats.china.highCost, 0);
   assert.equal(stats.china.repriced, 3);
   assert.deepEqual(stats.china.rejected, { "sem id, título, custo ou imagem": 2 });
   assert.deepEqual(stats.china.listed, [76.76, 150, 300]);
-  assert.deepEqual(stats.china.current, [91.9, 135.9, 79.9]);
+  assert.deepEqual(stats.china.current, [79.9, 79.9, 79.9]);
   const [lantern, camera, holder] = products.slice(1);
   assert.equal(lantern.sku, "CN-1005006860874836");
-  assert.equal(lantern.price_brl, 91.9);
-  assert.equal(lantern.pix_price_brl, pixPrice(91.9));
+  assert.equal(lantern.price_brl, 79.9);
+  assert.equal(lantern.pix_price_brl, pixPrice(79.9));
   assert.equal(lantern.delivery_days, "10-16 dias úteis");
   assert.equal(lantern.active, 1);
   assert.equal(lantern.merchant_eligible, 1);
@@ -189,9 +226,9 @@ test("import: lote da China entra depois da base, sem repetir item id, com preç
   assert.equal(lantern.product_rating, 4.9);
   assert.equal(lantern.orders_count, 1200);
   assert.equal(lantern.free_shipping_verified, 1);
-  assert.equal(lantern.multiplier, 3.01);
-  assert.equal(camera.price_brl, 135.9);
-  assert.equal(camera.pix_price_brl, pixPrice(135.9));
+  assert.equal(lantern.multiplier, 2.62);
+  assert.equal(camera.price_brl, 79.9);
+  assert.equal(camera.pix_price_brl, pixPrice(79.9));
   assert.equal(camera.delivery_days, "12-22 dias úteis");
   assert.equal(camera.sku, "CN-1005009999999999");
   assert.equal(holder.price_brl, 79.9);
@@ -303,15 +340,20 @@ test("catálogo publicado: 1.483 BR sem nenhum reprovado e o lote da China intei
       ]),
     );
     const off = cn.filter((p) => p.price_brl !== chinaPrice(costs.get(p.sku)));
-    assert.deepEqual(off.map((p) => p.sku), [], "preço da China fora da regra da fatia 17");
+    assert.deepEqual(off.map((p) => p.sku), [], "preço da China fora da tabela progressiva da fatia 18");
     const prices = cn.map((p) => p.price_brl).sort((a, b) => a - b);
     assert.deepEqual(prices, cn.map((p) => chinaPrice(costs.get(p.sku))).sort((a, b) => a - b));
     assert.equal(prices[0], 79.9);
-    assert.equal(prices[prices.length - 1], 947.9);
-    assert.equal(cn.filter((p) => p.price_brl === 79.9).length, 403);
-    const high = cn.filter((p) => costs.get(p.sku).total_landed_cost_brl > 120);
-    assert.equal(high.length, 1151);
-    assert.ok(high.every((p) => p.price_brl <= Math.floor(costs.get(p.sku).total_landed_cost_brl * 3) + 0.9 + 1e-9), "custo alto não pode sair mais caro que 3x sobre o custo fechado");
+    assert.equal(prices[prices.length - 1], 617.9);
+    assert.equal(cn.filter((p) => p.price_brl === 79.9).length, 824);
+    const high = cn.filter((p) => costs.get(p.sku).total_landed_cost_brl > 250);
+    assert.equal(high.length, 370);
+    assert.ok(cn.every((p) => p.price_brl === 79.9 || p.price_brl <= Math.floor(costs.get(p.sku).total_landed_cost_brl * 3) + 0.9 + 1e-9), "nenhum item acima do piso sai mais caro que 3x sobre o custo fechado");
+    const minimum = (p) => {
+      const { unit_cost_brl: unit, import_tax_brl: tax, shipping_cost_brl: shipping } = costs.get(p.sku);
+      return Math.max(7990, Math.floor((Math.round(unit * 100) * 18 + (Math.round(tax * 100) + Math.round(shipping * 100)) * 10) / 1000) * 100 + 90) / 100;
+    };
+    assert.ok(cn.every((p) => p.price_brl >= minimum(p)), "nenhum item sai abaixo de 1,8x o produto mais frete e imposto em 1x");
   }
   assert.equal(cn.filter((p) => p.images.length > 1).length, 0);
   assert.equal(/cost|margem|lucro|multiplic|roi|fornecedor|supplier/i.test(Object.keys(cn[0]).join(",")), false);
