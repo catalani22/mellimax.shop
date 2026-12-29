@@ -386,6 +386,7 @@ export default async function run({ base, newPage, check, shots, adminToken }) {
   await mobile.evaluate("document.documentElement.dataset.mellimaxDispatch = '1'; true");
   await signIn(mobile, adminToken);
   await idle(mobile, 3);
+  await mobile.waitFor("!!document.querySelector('#dispatch-card') && !!document.querySelector('[data-order-row]')", { label: "card de despacho e fila no celular" });
   const mobileLayout = await mobile.evaluate(`(() => {
     const card = document.querySelector('#dispatch-card').getBoundingClientRect();
     const queue = document.querySelector('[data-order-row]').getBoundingClientRect();

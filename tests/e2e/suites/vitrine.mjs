@@ -118,7 +118,7 @@ export default async function run({ base, newPage, check, shots }) {
   check("checkout: total no Pix idêntico ao do carrinho e da PDP", clean(await page.text("#checkout-total")) === money(pix(differs.price_brl * 2)), `${await page.text("#checkout-total")} x ${money(pix(differs.price_brl * 2))}`);
   const summary = clean(await page.text('aside[aria-labelledby="summary-title"]'));
   check("checkout: prazo com o texto novo", summary.includes(`Entrega em todo Brasil de 4 a 8 dias úteis.`), summary.slice(-160));
-  check("checkout anônimo: nenhuma chamada além de /api/auth/config", page.apiCalls().every((call) => call === "GET /api/auth/config"), page.apiCalls().join(","));
+  check("checkout anônimo: nenhuma chamada além de /api/auth/config (e a do blog já visitado)", page.apiCalls().every((call) => call === "GET /api/auth/config" || call === "GET /api/blog/posts"), page.apiCalls().join(","));
   await shots(page, "11-checkout-desktop");
 
   const fast = catalog.find((product) => product.origin_badge === "CN" && product.delivery_days === "10-16 dias úteis" && product.image_count === 6);

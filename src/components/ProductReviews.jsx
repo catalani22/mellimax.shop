@@ -18,9 +18,10 @@ export function Stars({ value, size = "text-lg", label = "" }) {
   );
 }
 
-const LOOKAHEAD = "120px";
+const LOOKAHEAD = 120;
 
-// A página só pede as avaliações quando o bloco delas entra na tela (ou perto dela), nunca no carregamento.
+// A página só pede as avaliações quando o visitante rola a tela (rodinha, dedo ou teclas de rolagem) e o bloco delas está perto de aparecer, nunca no carregamento nem num clique.
+const SCROLL_KEYS = /^(Arrow(Up|Down)|Page(Up|Down)|Home|End| $)$/;
 export default function ProductReviews({ productId, onData }) {
   const [state, setState] = useState({ status: "idle", data: EMPTY_REVIEWS });
   const [shown, setShown] = useState(PAGE);
@@ -28,7 +29,7 @@ export default function ProductReviews({ productId, onData }) {
 
   useEffect(() => {
     let alive = true;
-    let observer = null;
+    let onMove = null;
     setState({ status: "idle", data: EMPTY_REVIEWS });
     const load = () => {
       setState({ status: "loading", data: EMPTY_REVIEWS });
@@ -43,22 +44,25 @@ export default function ProductReviews({ productId, onData }) {
           if (alive) setState({ status: "error", data: EMPTY_REVIEWS });
         });
     };
-    if (!root.current || typeof IntersectionObserver !== "function") load();
+    const stop = () => {
+      if (!onMove) return;
+      for (const event of ["wheel", "touchmove", "keydown"]) window.removeEventListener(event, onMove);
+      onMove = null;
+    };
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") load();
     else {
-      observer = new IntersectionObserver(
-        (entries) => {
-          if (!entries.some((entry) => entry.isIntersecting)) return;
-          observer?.disconnect();
-          observer = null;
-          load();
-        },
-        { rootMargin: LOOKAHEAD },
-      );
-      observer.observe(root.current);
+      onMove = (event) => {
+        if (event?.type === "keydown" && !SCROLL_KEYS.test(event.key)) return;
+        const box = root.current?.getBoundingClientRect();
+        if (!box || box.top > window.innerHeight + LOOKAHEAD || box.bottom < -LOOKAHEAD) return;
+        stop();
+        load();
+      };
+      for (const event of ["wheel", "touchmove", "keydown"]) window.addEventListener(event, onMove, { passive: true });
     }
     return () => {
       alive = false;
-      observer?.disconnect();
+      stop();
     };
   }, [productId, onData]);
 
