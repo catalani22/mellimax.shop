@@ -81,6 +81,10 @@ Quando você marca um pedido como entregue (aba Pedidos › card do pedido), o c
 - Aba **Avaliações** do painel: total, média, publicadas e aguardando. **Pausar coleta** é o botão de emergência: para de enviar e-mails e segura o que chegar até você publicar.
 - A nota que aparece no produto e no Google (JSON-LD) sai só de avaliações reais; sem avaliação, nenhuma nota é exibida.
 
+## 5.2 Privacidade e medição
+
+A loja não vende dados e não usa cookies de propaganda. Desde 23/12 a página inicial carrega o Google Tag Manager (com um código de GA4) para medição de visitas. A página `/privacidade` ainda precisa citar essa medição, ou o trecho deve ser removido do `index.html` — decisão registrada em `docs/FATIA_18_CHECKLIST.md`.
+
 ## 6. Rotina de despacho
 
 1. Aba **Pedidos** › fila **Para enviar**.

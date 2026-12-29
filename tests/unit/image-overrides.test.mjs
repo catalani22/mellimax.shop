@@ -57,3 +57,15 @@ test("image overrides publicadas: toda capa nova é recorte da loja ou imagem do
   fs.writeFileSync(path.join(dir, "lista.json"), "[]");
   assert.deepEqual(loadImageOverrides(path.join(dir, "lista.json")), {});
 });
+
+test("avaliar: a página do link de avaliação vai com noindex e sem cache", async () => {
+  const { onRequest } = await import("../../functions/avaliar/[[path]].js");
+  const body = "<!doctype html><html><body>app</body></html>";
+  const requested = [];
+  const response = await onRequest({ request: new Request("https://mellimax.shop/avaliar/abc.def"), env: { ASSETS: { fetch: async (req) => { requested.push([req.url, req.headers.get("Accept")]); return new Response(body, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=0" } }); } } } });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), body);
+  assert.equal(response.headers.get("X-Robots-Tag"), "noindex, follow");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(requested, [["https://mellimax.shop/index.html", "text/html"]]);
+});
