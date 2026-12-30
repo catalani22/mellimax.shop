@@ -85,7 +85,7 @@ export default async function run({ base, newPage, check, shots }) {
   await page.waitFor("document.querySelectorAll('h2.text-white').length === 2", { label: "selos de envio" });
   const envios = await page.evaluate(`[...document.querySelectorAll('h2.text-white')].map((el) => el.textContent.trim())`);
   check("/envios mostra a tarja verde com o texto novo", envios[0] === `${BR_STRIP} • Frete Grátis` && envios[1] === "Importação • Entrega em 12 a 22 dias úteis • Tributos inclusos • Frete Grátis", envios.join(" | "));
-  check("/envios: descrição da página com o prazo novo", /entrega em todo Brasil de 4 a 8 dias úteis/i.test(await page.evaluate("document.querySelector('meta[name=\"description\"]')?.content ?? ''")), "");
+  check("/envios: título e descrição com prazo e transportadora", /entrega em 4 a 8 dias úteis pela J&T Express/i.test(await page.evaluate("document.querySelector('meta[name=\"description\"]')?.content ?? ''")) && /10 a 16 dias úteis \(12 a 22 dias úteis/.test(await page.evaluate("document.querySelector('meta[name=\"description\"]')?.content ?? ''")) && (await page.evaluate("document.querySelector('h1')?.textContent.trim()")) === "Política de Frete e Envios", await page.evaluate("document.querySelector('h1')?.textContent.trim()"));
 
   await page.type('input[role="combobox"]', differs.title.slice(0, 14));
   await page.waitFor("document.querySelectorAll('#search-suggestions [role=\"option\"]').length >= 1", { label: "sugestões de busca" });

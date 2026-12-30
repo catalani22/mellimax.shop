@@ -1,10 +1,11 @@
 import { AI_INFO } from "./aiInfo.js";
 import { COMPANY, formatWhatsapp, socialLinks } from "./company.js";
-import { ORIGIN } from "./origin.js";
+import { BR_CARRIER, CN_CARRIER, CN_EXTENDED, CN_STANDARD, ORIGIN } from "./origin.js";
 import { organizationJsonLd } from "./structuredData.js";
 import { STORE } from "./store.js";
 
-export const LEGAL_UPDATED = Object.freeze({ iso: "2026-12-22", label: "22 de dezembro de 2026" });
+export const LEGAL_UPDATED = Object.freeze({ iso: "2026-12-30", label: "30 de dezembro de 2026" });
+export const ANALYTICS_IDS = Object.freeze({ gtm: "GTM-N3MPZJGZ", ga4: "G-G9PB7N7TJ6" });
 
 const owner = `${COMPANY.legalName}, inscrita no CNPJ sob o nº ${COMPANY.cnpj}`;
 const email = COMPANY.supportEmail;
@@ -33,7 +34,7 @@ export const PRIVACIDADE = Object.freeze({
         "Pagamentos: forma de pagamento, provedor, identificador e situação da transação. Os dados de cartão são informados diretamente ao provedor de pagamento, na página dele; a loja não recebe nem guarda número, validade ou código de segurança.",
         "Programa Genius: compartilhamentos, cliques, indicações, cupons e compras aprovadas, usados para calcular os seus descontos.",
         "Atendimento: mensagens trocadas por e-mail ou WhatsApp e as informações que você enviar.",
-        "Navegação: cookies necessários para manter o login e o armazenamento local do navegador, usado para lembrar o carrinho, o identificador do aparelho e os compartilhamentos do programa Genius. A infraestrutura de hospedagem registra dados técnicos (endereço IP, navegador, data e hora) para entregar o site e manter a segurança.",
+        "Navegação: cookies necessários para manter o login e o armazenamento local do navegador, usado para lembrar o carrinho, o identificador do aparelho e os compartilhamentos do programa Genius. A infraestrutura de hospedagem registra dados técnicos (endereço IP, navegador, data e hora) para entregar o site e manter a segurança. A medição de uso é feita pelo Google Analytics 4, por meio do Google Tag Manager, só com dados de navegação, como descrito em “Cookies e medição”.",
       ],
     },
     {
@@ -55,9 +56,9 @@ export const PRIVACIDADE = Object.freeze({
       heading: "Com quem compartilhamos",
       list: [
         "Provedores de pagamento, apenas com os dados necessários a cada cobrança: Pix (Cora), cartão de crédito (InfinitePay) e criptomoedas (NOWPayments).",
-        "Empresas de transporte, com nome, endereço e telefone do destinatário para realizar a entrega.",
+        `Empresas de transporte (${BR_CARRIER} e ${CN_CARRIER}), com nome, endereço e telefone do destinatário para realizar a entrega.`,
         "Provedores de infraestrutura: hospedagem, banco de dados e e-mail transacional (Cloudflare e Resend).",
-        "Google, quando você opta por entrar com a conta Google.",
+        "Google: quando você opta por entrar com a conta Google, e também na medição de uso (Google Tag Manager e Google Analytics 4), que recebe apenas os dados de navegação descritos em “Cookies e medição”, sem nome, e-mail, CPF, endereço ou telefone.",
         "Autoridades públicas, quando exigido por lei ou por ordem judicial.",
       ],
       paragraphs: ["Não vendemos, alugamos nem negociamos dados pessoais com terceiros para fins de publicidade."],
@@ -98,7 +99,10 @@ export const PRIVACIDADE = Object.freeze({
     {
       heading: "Cookies e medição",
       paragraphs: [
-        "O site usa apenas cookies e armazenamento local necessários para o login, o carrinho e o programa Genius. Não utiliza cookies de publicidade nem ferramentas de medição de terceiros, como Google Analytics, Google Ads ou gerenciadores de tags.",
+        "O site usa cookies e armazenamento local necessários para o login, o carrinho e o programa Genius. Eles não dependem de consentimento porque, sem eles, a loja não funciona.",
+        `A medição de uso é feita com o Google Tag Manager (conta ${ANALYTICS_IDS.gtm}) e o Google Analytics 4 (propriedade ${ANALYTICS_IDS.ga4}). Essas ferramentas recebem apenas: as páginas e os produtos vistos; os eventos do funil de compra (adicionar ao carrinho, iniciar o pagamento e compra concluída, com o número do pedido e o valor); o navegador, o sistema operacional e o tamanho da tela; a origem do acesso; e a cidade e a região aproximadas, deduzidas do endereço IP, que não é armazenado.`,
+        "Nenhum dado pessoal — nome, e-mail, CPF, endereço, telefone ou dado de pagamento — é enviado a essas ferramentas. A loja não usa cookies de publicidade, remarketing nem Google Ads.",
+        "A base legal é o interesse legítimo (art. 7º, IX, da LGPD) em entender, de forma agregada, como a loja é usada e melhorá-la. Para não ser medido, use a opção de desativar o Google Analytics oferecida pelo Google ou um bloqueador de scripts: a loja funciona normalmente.",
       ],
     },
     {
@@ -163,8 +167,8 @@ export const TERMOS = Object.freeze({
     {
       heading: "Entrega",
       list: [
-        `Selo Verde: produto em estoque no Brasil, com entrega em todo o Brasil de ${ORIGIN.BR.days}.`,
-        `Selo Vermelho: importação direta, com entrega em ${ORIGIN.CN.days} conforme o produto e tributos já inclusos no preço.`,
+        `Selo Verde: produto em estoque no Brasil, com entrega em todo o Brasil de ${ORIGIN.BR.days} pela ${BR_CARRIER}.`,
+        `Selo Vermelho: importação direta, com entrega em ${CN_STANDARD} (ou ${CN_EXTENDED} nos itens que exibem esse prazo), por ${CN_CARRIER}, com tributos já inclusos no preço.`,
         "Os prazos contam a partir da confirmação do pagamento e podem variar conforme o CEP de destino.",
         "A entrega é feita no endereço cadastrado no pedido, sem retirada em agência.",
         "O código de rastreio é enviado por e-mail quando o pedido é despachado.",
@@ -265,7 +269,7 @@ export const CONTATO = Object.freeze({
     },
     {
       heading: "Páginas de ajuda",
-      list: ["Perguntas frequentes", "Envios e prazos", "Trocas e Devoluções", "Política de Privacidade", "Termos de Uso e de Compra"],
+      list: ["Perguntas frequentes", "Política de Frete e Envios", "Trocas e Devoluções", "Política de Privacidade", "Termos de Uso e de Compra"],
       hrefs: ["/faq", "/envios", "/trocas", PRIVACIDADE.path, TERMOS.path],
     },
   ],

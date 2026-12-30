@@ -117,7 +117,7 @@ export function productBodyHtml(product, intro, sections) {
     `<h2>Descrição</h2>${description || '<p>A descrição detalhada deste produto não está disponível no momento.</p>'}`,
     `<h2>Entrega, pagamento e garantia</h2><ul><li>Frete grátis para todo o Brasil, sem valor mínimo de compra, entregue no endereço do pedido.</li><li>5% de desconto pagando no Pix ou em criptomoeda; cartão de crédito em até ${INSTALLMENTS}x.</li><li>Garantia de ${WARRANTY_DAYS} dias contra defeitos de fabricação e 7 dias após o recebimento para desistir da compra.</li><li>Código de rastreio enviado por e-mail quando o pedido é despachado.</li></ul>`,
     image,
-    `<p><a href="/envios">Envios e prazos</a> · <a href="/trocas">Trocas e devoluções</a> · <a href="/faq">Perguntas frequentes</a></p>`,
+    `<p><a href="/envios">Política de Frete e Envios</a> · <a href="/trocas">Trocas e devoluções</a> · <a href="/faq">Perguntas frequentes</a></p>`,
     "</section>",
   ].join("");
 }

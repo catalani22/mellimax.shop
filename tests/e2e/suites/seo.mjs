@@ -175,7 +175,7 @@ export default async function ({ base, check, newPage }) {
         legal.root.includes(`<h2>${lastSection}</h2>`) &&
         legal.root.includes("NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA") &&
         legal.root.includes("70.543.694/0001-99") &&
-        legal.root.includes("Última atualização: 22 de dezembro de 2026") &&
+        legal.root.includes("Última atualização: 30 de dezembro de 2026") &&
         !/mercado\s*(livre|pago|envios)|aliexpress|shopee|amazon|a definir|em cadastro/i.test(legal.root) &&
         !/\b(TODO|TBD|FIXME)\b/.test(legal.root),
       `${legal.status} | ${legal.title} | ${legal.canonical.join(",")} | ${legal.jsonLd.map((node) => node["@graph"]?.map((n) => n["@type"]).join()).join(";")}`,
@@ -296,7 +296,7 @@ export default async function ({ base, check, newPage }) {
       privacy.ssr === 0 &&
       privacyText.includes("NETUNO BZ COMERCIO SERVICOS & SOLUCOES LTDA") &&
       privacyText.includes("70.543.694/0001-99") &&
-      privacyText.includes("Última atualização: 22 de dezembro de 2026") &&
+      privacyText.includes("Última atualização: 30 de dezembro de 2026") &&
       JSON.stringify(footerLegal) === JSON.stringify(["Contato", "Política de Privacidade", "Termos de Uso"]),
     JSON.stringify({ title: privacy.title, canonical: privacy.canonical, ld: privacy.jsonLd.map((node) => node["@type"] ?? node["@graph"]?.map((n) => n["@type"]).join()), ssr: privacy.ssr, footerLegal }),
   );

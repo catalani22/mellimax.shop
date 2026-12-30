@@ -224,7 +224,7 @@ test("infoContent: ficha da loja com canonical, grafo JSON-LD e sem razão socia
   assert.deepEqual(content.jsonLd, aiInfoJsonLd());
   assert.deepEqual(content.jsonLd["@graph"].map((node) => node["@type"]), ["WebPage", "Organization", "FAQPage"]);
   assert.equal(content.jsonLd["@graph"][2].mainEntity.length, AI_INFO.questions.length);
-  assert.ok(body.includes('<li><a href="/envios">Envios e prazos</a></li>'));
+  assert.ok(body.includes('<li><a href="/envios">Política de Frete e Envios</a></li>'));
   assert.ok(body.includes("<h2>Departamentos</h2><ul><li>Iluminação</li>"));
   assert.ok(body.includes("<p>O frete é grátis para todo o Brasil em todos os produtos, sem valor mínimo de compra.</p>"));
   assert.match(body, /suporte@mellimax\.shop/);

@@ -5,6 +5,7 @@ export const ORIGIN = {
     full: "Entrega em todo Brasil de 4 a 8 dias úteis • Frete Grátis",
     days: "4 a 8 dias úteis",
     daysRange: [4, 8],
+    carrier: "J&T Express",
     from: "estoque no Brasil",
     className: "bg-selo-verde",
   },
@@ -14,12 +15,18 @@ export const ORIGIN = {
     full: "Importação • Entrega em 12 a 22 dias úteis • Tributos inclusos • Frete Grátis",
     days: "12 a 22 dias úteis",
     daysRange: [12, 22],
+    carrier: "Correios ou transportadora parceira",
     from: "fornecedor no exterior",
     className: "bg-selo-vermelho",
   },
 };
 
 export const originOf = (badge) => ORIGIN[badge] ?? ORIGIN.CN;
+// Prazos e transportadoras declarados na política de frete e envios, nas perguntas frequentes e nas páginas de IA.
+export const BR_CARRIER = ORIGIN.BR.carrier;
+export const CN_CARRIER = ORIGIN.CN.carrier;
+export const CN_STANDARD = "10 a 16 dias úteis";
+export const CN_EXTENDED = "12 a 22 dias úteis";
 export const CN_WINDOW = "10 a 22 dias úteis";
 
 export const deliveryRange = (days) => {

@@ -1,15 +1,15 @@
 import { Link } from "react-router-dom";
 import JsonLd from "../components/JsonLd";
 import InstitutionalPage from "../components/InstitutionalPage";
-import { CN_WINDOW, ORIGIN } from "../lib/origin";
+import { BR_CARRIER, CN_CARRIER, CN_EXTENDED, CN_STANDARD, ORIGIN } from "../lib/origin";
 import { COMPANY } from "../lib/company.js";
 
 const FAQ = [
   {
     q: "Quais são os prazos de entrega?",
     a: [
-      `Selo Verde (${ORIGIN.BR.days}): o produto já está no nosso estoque no Brasil e sai de São Paulo/SP.`,
-      `Selo Vermelho (${CN_WINDOW}, conforme o produto): importação direta, com todos os tributos já inclusos no preço.`,
+      `Selo Verde (${ORIGIN.BR.days}): o produto já está no nosso estoque no Brasil, sai de São Paulo/SP e é entregue pela ${BR_CARRIER}.`,
+      `Selo Vermelho (${CN_STANDARD}; ${CN_EXTENDED} nos itens que exibem esse prazo): importação direta, com envio por ${CN_CARRIER} e todos os tributos já inclusos no preço.`,
       "Os prazos contam a partir da confirmação do pagamento e podem variar conforme o CEP de destino.",
     ],
   },
@@ -111,7 +111,7 @@ export default function Faq() {
         </a>
         . Veja também{" "}
         <Link to="/envios" className="font-semibold text-azul-vibrante hover:underline">
-          envios e prazos
+          política de frete e envios
         </Link>{" "}
         e a{" "}
         <Link to="/trocas" className="font-semibold text-azul-vibrante hover:underline">

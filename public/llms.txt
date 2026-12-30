@@ -30,8 +30,8 @@ Ficha oficial da loja em linguagem simples, para mecanismos de busca e assistent
 - Jardim & Camping
 
 ## Entrega e prazo
-- Selo Verde: produto em estoque no Brasil, com entrega em todo o Brasil de 4 a 8 dias úteis.
-- Selo Vermelho: importação direta, com entrega em 10 a 22 dias úteis conforme o produto.
+- Selo Verde: produto em estoque no Brasil, com entrega em todo o Brasil de 4 a 8 dias úteis pela J&T Express.
+- Selo Vermelho: importação direta, com entrega em 10 a 16 dias úteis (ou 12 a 22 dias úteis nos itens que exibem esse prazo), por Correios ou transportadora parceira.
 - Os prazos contam a partir da confirmação do pagamento e podem variar conforme o CEP de destino.
 - A entrega é feita no endereço cadastrado no pedido, sem retirada em agência.
 - O código de rastreio é enviado por e-mail quando o pedido é despachado.
@@ -54,7 +54,7 @@ Ficha oficial da loja em linguagem simples, para mecanismos de busca e assistent
 - [Página inicial](https://mellimax.shop/)
 - [Blog](https://mellimax.shop/blog)
 - [Perguntas frequentes](https://mellimax.shop/faq)
-- [Envios e prazos](https://mellimax.shop/envios)
+- [Política de Frete e Envios](https://mellimax.shop/envios)
 - [Trocas e devoluções](https://mellimax.shop/trocas)
 - [Contato](https://mellimax.shop/contato)
 - [Política de Privacidade](https://mellimax.shop/privacidade)
@@ -64,7 +64,7 @@ Ficha oficial da loja em linguagem simples, para mecanismos de busca e assistent
 - [Página inicial](https://mellimax.shop/)
 - [Informações sobre a loja](https://mellimax.shop/ai-info)
 - [Perguntas frequentes](https://mellimax.shop/faq)
-- [Envios e prazos](https://mellimax.shop/envios)
+- [Política de Frete e Envios](https://mellimax.shop/envios)
 - [Trocas e devoluções](https://mellimax.shop/trocas)
 - [Blog](https://mellimax.shop/blog)
 - [Política de Privacidade](https://mellimax.shop/privacidade)

@@ -1,6 +1,6 @@
 import { COMPANY, formatWhatsapp } from "./company.js";
 import { DEPARTMENTS } from "./departments.js";
-import { CN_WINDOW, ORIGIN } from "./origin.js";
+import { BR_CARRIER, CN_CARRIER, CN_EXTENDED, CN_STANDARD, ORIGIN } from "./origin.js";
 import { organizationJsonLd } from "./structuredData.js";
 import { STORE } from "./store.js";
 
@@ -24,8 +24,8 @@ export const AI_INFO = Object.freeze({
     {
       heading: "Entrega e prazo",
       list: [
-        `Selo Verde: produto em estoque no Brasil, com entrega em todo o Brasil de ${ORIGIN.BR.days}.`,
-        `Selo Vermelho: importação direta, com entrega em ${CN_WINDOW} conforme o produto.`,
+        `Selo Verde: produto em estoque no Brasil, com entrega em todo o Brasil de ${ORIGIN.BR.days} pela ${BR_CARRIER}.`,
+        `Selo Vermelho: importação direta, com entrega em ${CN_STANDARD} (ou ${CN_EXTENDED} nos itens que exibem esse prazo), por ${CN_CARRIER}.`,
         "Os prazos contam a partir da confirmação do pagamento e podem variar conforme o CEP de destino.",
         "A entrega é feita no endereço cadastrado no pedido, sem retirada em agência.",
         "O código de rastreio é enviado por e-mail quando o pedido é despachado.",
@@ -57,7 +57,7 @@ export const AI_INFO = Object.freeze({
         "Página inicial",
         "Blog",
         "Perguntas frequentes",
-        "Envios e prazos",
+        "Política de Frete e Envios",
         "Trocas e devoluções",
         "Contato",
         "Política de Privacidade",
@@ -68,7 +68,7 @@ export const AI_INFO = Object.freeze({
   ],
   questions: [
     { q: "A MeLLi Max Shop cobra frete?", a: "Não. O frete é grátis para todo o Brasil em todos os produtos, sem valor mínimo de compra." },
-    { q: "Quais são os prazos de entrega da MeLLi Max Shop?", a: `Selo Verde: ${ORIGIN.BR.days}, com o produto em estoque no Brasil. Selo Vermelho: ${CN_WINDOW}, por importação direta.` },
+    { q: "Quais são os prazos de entrega da MeLLi Max Shop?", a: `Selo Verde: ${ORIGIN.BR.days}, com o produto em estoque no Brasil, pela ${BR_CARRIER}. Selo Vermelho: ${CN_STANDARD}, ou ${CN_EXTENDED} nos itens que exibem esse prazo, por importação direta via ${CN_CARRIER}.` },
     { q: "Quais formas de pagamento a MeLLi Max Shop aceita?", a: "Pix e criptomoedas com 5% de desconto e cartão de crédito em até 12x." },
     { q: "Qual é a garantia dos produtos da MeLLi Max Shop?", a: "30 dias de garantia contra defeitos de fabricação e 7 dias após o recebimento para desistir da compra." },
     { q: "Como falar com a MeLLi Max Shop?", a: `Pelo e-mail ${COMPANY.supportEmail} ou pelo WhatsApp ${formatWhatsapp(COMPANY.supportWhatsapp)}.` },

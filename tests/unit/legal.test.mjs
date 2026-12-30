@@ -4,7 +4,7 @@ import { infoContent } from "../../functions/_lib/seo.js";
 import { AI_INFO } from "../../src/lib/aiInfo.js";
 import { COMPANY, formatWhatsapp, socialLinks } from "../../src/lib/company.js";
 import { CONTATO, LEGAL_PAGES, LEGAL_UPDATED, PRIVACIDADE, SITE_PAGES, TERMOS, infoJsonLd, sitePage, sitePageUrl } from "../../src/lib/legal.js";
-import { ORIGIN } from "../../src/lib/origin.js";
+import { BR_CARRIER, CN_CARRIER, CN_EXTENDED, CN_STANDARD, ORIGIN } from "../../src/lib/origin.js";
 import { STORE } from "../../src/lib/store.js";
 import { WARRANTY_DAYS } from "../../src/lib/structuredData.js";
 
@@ -55,7 +55,11 @@ test("fatos consistentes com o resto da loja: prazos, descontos, garantia e cana
   for (const fact of [ORIGIN.BR.days, ORIGIN.CN.days, "5% de desconto", "até 12x", "7 dias corridos", `${WARRANTY_DAYS} dias de garantia`, "frete é grátis para todo o Brasil"]) assert.ok(termos.includes(fact), fact);
   const privacidade = textOf(PRIVACIDADE);
   assert.ok(privacidade.includes(COMPANY.supportEmail));
-  assert.match(privacidade, /Não utiliza cookies de publicidade nem ferramentas de medição de terceiros/);
+  assert.match(privacidade, /Google Tag Manager \(conta GTM-N3MPZJGZ\)/);
+  assert.match(privacidade, /Google Analytics 4 \(propriedade G-G9PB7N7TJ6\)/);
+  assert.match(privacidade, /Nenhum dado pessoal — nome, e-mail, CPF, endereço, telefone ou dado de pagamento — é enviado/);
+  assert.match(privacidade, /não usa cookies de publicidade, remarketing nem Google Ads/);
+  for (const fact of [BR_CARRIER, CN_CARRIER, CN_STANDARD, CN_EXTENDED]) assert.ok(termos.includes(fact), fact);
   assert.match(privacidade, /art\. 7º, V, da LGPD/);
   const contato = textOf(CONTATO);
   assert.ok(contato.includes(COMPANY.supportEmail) && contato.includes(formatWhatsapp(COMPANY.supportWhatsapp)));

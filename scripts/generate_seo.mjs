@@ -209,7 +209,7 @@ export function buildLlms() {
     `- [Página inicial](${STORE.url}/)`,
     `- [Informações sobre a loja](${AI_INFO_URL})`,
     `- [Perguntas frequentes](${STORE.url}/faq)`,
-    `- [Envios e prazos](${STORE.url}/envios)`,
+    `- [Política de Frete e Envios](${STORE.url}/envios)`,
     `- [Trocas e devoluções](${STORE.url}/trocas)`,
     `- [Blog](${STORE.url}/blog)`,
     ...LEGAL_PAGES.map((page) => `- [${page.title}](${STORE.url}${page.path})`),
