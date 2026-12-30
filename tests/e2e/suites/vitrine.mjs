@@ -158,8 +158,8 @@ export default async function run({ base, newPage, check, shots }) {
   const watchCards = await page.evaluate(readCards);
   const watchProducts = watchCards.map((card) => bySlug.get(card.slug));
   check(
-    "vitrine China: tarja vermelha com o prazo de cada produto, sem estourar",
-    watchProducts.length >= 8 && watchProducts.every((product, index) => product?.origin_badge === "CN" && watchCards[index].strip === CN_STRIP(product)) && watchCards.every((card) => !card.over && card.inside && card.textH <= 32 && card.pix.startsWith(`${money(pix(bySlug.get(card.slug).price_brl))} no Pix`)),
+    "vitrine mista: tarja vermelha da China com o prazo de cada produto e tarja verde do Brasil, sem estourar",
+    watchProducts.length >= 8 && watchProducts.every((product, index) => product && watchCards[index].strip === (product.origin_badge === "CN" ? CN_STRIP(product) : BR_STRIP)) && watchCards.every((card) => !card.over && card.inside && card.textH <= 32 && card.pix.startsWith(`${money(pix(bySlug.get(card.slug).price_brl))} no Pix`)),
     JSON.stringify(watchCards.map((card, index) => `${card.strip} h=${card.textH}`)),
   );
 

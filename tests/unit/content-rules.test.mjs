@@ -57,7 +57,7 @@ test("títulos repetidos ganham um sufixo real e saem de 150 caracteres", () => 
   assert.equal(dedupeTitles(products), 3);
   assert.deepEqual(
     products.map((product) => product.title),
-    ["Fone de Ouvido Bluetooth", "Fone de Ouvido Bluetooth (P47)", "Fone de Ouvido Bluetooth (Cor: Preto)", "Fone de Ouvido Bluetooth (Ref. 4)", "Caneca de Porcelana"],
+    ["Fone de Ouvido Bluetooth", "Fone de Ouvido Bluetooth (P47)", "Fone de Ouvido Bluetooth (Cor: Preto)", "Fone de Ouvido Bluetooth (Opção 4)", "Caneca de Porcelana"],
   );
   assert.equal(dedupeTitles(products), 0, "rodar de novo não renomeia nada");
   const [first, ...rest] = products;

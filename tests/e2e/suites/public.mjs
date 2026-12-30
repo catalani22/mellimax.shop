@@ -144,8 +144,8 @@ export default async function run({ newPage, check, shots }) {
   check("departamento: clique filtra a vitrine e marca a barra", /Casa & Cozinha/.test(selected), selected);
   await page.click('a[data-department-card="relogios"]');
   await page.waitFor("location.search.includes('departamento=relogios') && (document.querySelector('ul[aria-label=\"Filtros ativos\"]')?.textContent ?? '').includes('Relógios & Smartwatches')", { label: "departamento novo filtrado" });
-  const watches = await page.evaluate(`({ cards: document.querySelectorAll('a[href^="/produto/"]').length, allChina: [...document.querySelectorAll('a[href^="/produto/"]:not([data-slide] a)')].every((card) => card.querySelector('span')?.textContent.includes('Importação')), chip: document.querySelector('ul[aria-label="Filtros ativos"]')?.textContent ?? '' })`);
-  check("departamento novo: Relógios & Smartwatches abre com produtos da China e o chip do filtro", watches.cards >= 1 && watches.allChina && /Relógios & Smartwatches/.test(watches.chip), JSON.stringify(watches));
+  const watches = await page.evaluate(`({ cards: document.querySelectorAll('a[href^="/produto/"]').length, china: [...document.querySelectorAll('a[href^="/produto/"]:not([data-slide] a)')].some((card) => card.querySelector('span')?.textContent.includes('Importação')), stripsOk: [...document.querySelectorAll('a[href^="/produto/"]:not([data-slide] a)')].every((card) => /Importação|Entrega em todo Brasil/.test(card.querySelector('span')?.textContent ?? '')), chip: document.querySelector('ul[aria-label="Filtros ativos"]')?.textContent ?? '' })`);
+  check("departamento novo: Relógios & Smartwatches abre com produtos da China e do Brasil, cada um com a sua tarja, e o chip do filtro", watches.cards >= 1 && watches.china && watches.stripsOk && /Relógios & Smartwatches/.test(watches.chip), JSON.stringify(watches));
 
   const product = catalog.find((item) => item.image_count >= 3);
   await page.goto(`/produto/${product.slug}`);

@@ -100,7 +100,11 @@ const overrideCandidate = (override) => ({
   bullets: Array.isArray(override?.bullets) ? override.bullets.filter((item) => typeof item === "string") : [],
 });
 
-export const storedOverrideValid = (override, facts) => Boolean(override) && override.fatos === factsHash(facts) && validateContent(overrideCandidate(override), facts).ok;
+// Um conteúdo já gravado continua valendo quando foi escrito sobre os fatos de antes da normalização das variações
+// ou da correção de categoria (o import valida nesses fatos e grava os hashes antigos em fatosLegacy).
+export const storedOverrideValid = (override, facts) =>
+  Boolean(override) &&
+  (override.fatos === factsHash(facts) ? validateContent(overrideCandidate(override), facts).ok : Array.isArray(facts?.fatosLegacy) && facts.fatosLegacy.includes(override.fatos));
 
 const pendingProducts = (factsList, overrides, retryRejected) => {
   const rejected = retryRejected ? {} : overrides.recusados ?? {};

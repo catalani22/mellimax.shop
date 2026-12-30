@@ -1,3 +1,5 @@
+import { attributeLabel } from "./variantRules.js";
+import { titleDebris } from "./titleRules.js";
 const GENERIC_BRANDS = new Set(["", "-", "n/a", "na", "none", "null", "other", "outros", "sem marca", "genérica", "generica", "generic", "generics", "oem china", "oem", "sem marca/genérica", "marca própria", "marca generica"]);
 const GENERIC_MODELS = new Set(["", "-", "padrão", "padrao", "genérico", "generico", "genérica", "generica", "geral", "n/a", "na", "null", "outros", "sem modelo"]);
 const PROMOTION =
@@ -129,12 +131,22 @@ export function normalizeTitle(raw, { brand = "", model = "" } = {}) {
   return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : String(raw ?? "").trim();
 }
 
-const suffixFor = (product, used) => {
+// Sufixo que diferencia um título repetido: modelo real, atributo que o comprador escolhe ou a ordem entre os iguais.
+// Nunca o código interno do anúncio do fornecedor.
+const GENERIC_ATTRIBUTES = /^(origem|marca|pa[íi]s|departamento|categoria|tipo de anúncio|unidades vendidas|avalia[çc][ãa]o|sku|c[óo]digo|modelo do item|nome do item|id)$/i;
+const suffixFor = (product, used, order) => {
+  const digits = String(product.model ?? "").replace(/\D/g, "");
+  const code = String(product.itemId ?? product.id ?? product.sku ?? "").replace(/\D/g, "");
   const model = isGenericModel(product.model) ? "" : String(product.model).trim();
-  if (model && !used.has(model)) return model;
-  const attributes = Object.entries(product.attributes ?? {}).find(([, values]) => Array.isArray(values) && values.length);
-  if (attributes && !used.has(attributes[1][0])) return `${attributes[0]}: ${attributes[1][0]}`;
-  return `Ref. ${product.itemId || product.sku}`;
+  // O "modelo" de muitos anúncios é o número interno do item: não diferencia nada para o comprador.
+  const internal = /^ae-?\d{4,9}$/i.test(model) || (digits.length >= 5 && code.includes(digits));
+  if (model && !used.has(model) && !internal) return model;
+  const attributes = Object.entries(product.attributes ?? {})
+    .filter(([name, values]) => Array.isArray(values) && values.length && !GENERIC_ATTRIBUTES.test(name.trim()) && !titleDebris(String(values[0])) && !/\s(?:e|ou|,)\s/.test(String(values[0])))
+    .map(([name, values]) => `${attributeLabel(name, values)}: ${String(values[0]).trim()}`)
+    .find((suffix) => !used.has(suffix));
+  if (attributes) return attributes;
+  return `Opção ${order}`;
 };
 
 export function dedupeTitles(products) {
@@ -146,8 +158,8 @@ export function dedupeTitles(products) {
   let renamed = 0;
   for (const members of groups.values()) {
     const used = new Set();
-    for (const product of members.slice(1)) {
-      let suffix = suffixFor(product, used);
+    members.slice(1).forEach((product, index) => {
+      let suffix = suffixFor(product, used, index + 2);
       for (let attempt = 2; used.has(suffix); attempt++) suffix = `${suffixFor(product, used)} ${attempt}`;
       used.add(suffix);
       const title = `${capTitle(product.title, MAX_TITLE - suffix.length - 3)} (${suffix})`;
@@ -155,7 +167,7 @@ export function dedupeTitles(products) {
         product.title = title;
         renamed++;
       }
-    }
+    });
   }
   return renamed;
 }

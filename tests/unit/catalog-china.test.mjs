@@ -364,8 +364,8 @@ test("catálogo publicado: 1.483 BR sem nenhum reprovado e o lote da China intei
   assert.deepEqual(departments.slice(12).map((d) => d.name), ADDED);
   assert.ok(departments.every((d) => d.count >= 100), departments.map((d) => `${d.id}=${d.count}`).join(" "));
   assert.equal(departments.reduce((total, d) => total + d.count, 0), catalog.length);
-  assert.equal(departments.find((d) => d.id === "relogios").count, 180);
-  assert.equal(departments.find((d) => d.id === "casa-cozinha").count, 753);
+  assert.equal(departments.find((d) => d.id === "relogios").count, 196);
+  assert.equal(departments.find((d) => d.id === "casa-cozinha").count, 624);
 });
 
 test("prazo: cada produto mostra o próprio prazo e o Selo Vermelho de 10 a 16 dias aparece no lugar do padrão", () => {

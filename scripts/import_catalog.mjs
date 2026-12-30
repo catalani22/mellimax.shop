@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { dedupeTitles, detailsText, factsHash, factsOf, fallbackDescription, isGenericModel, isValidGtin, normalizeTitle, realBrand, validateContent } from "../src/lib/contentRules.js";
+import { dedupeTitles, detailsText, factsHash, factsOf, fallbackDescription, isGenericModel, isValidGtin, normalizeTitle, realBrand, titleIssues, validateContent } from "../src/lib/contentRules.js";
 import { variantGroups } from "../src/lib/variants.js";
 import { googleProductCategory } from "../src/lib/googleCategory.js";
 import { pixPrice } from "../src/lib/geniusRules.js";
 import { PRICE_RULES, cnListPrice, multiplierFor, priceBand, priceOf } from "../src/lib/pricing.js";
 import { needsChoice, normalizeVariants, priceVariants } from "../src/lib/variantRules.js";
+import { cleanTitle } from "../src/lib/titleRules.js";
 import { SHARD_COUNT, shardFile, shardOf } from "../src/lib/shards.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -20,6 +21,7 @@ const SYNC_FILE = path.join(ROOT, "db", "sync_products.sql");
 const OVERRIDES_FILE = path.join(ROOT, "db", "content_overrides.json");
 const FACTS_FILE = path.join(ROOT, "db", "content_facts.json");
 const IMAGE_OVERRIDES_FILE = path.join(ROOT, "db", "image_overrides.json");
+const CATEGORY_OVERRIDES_FILE = path.join(ROOT, "db", "category_overrides.json");
 const MEDIA_IMAGE = /^https:\/\/mellimax\.shop\/media\/products\/[a-z0-9][a-z0-9_-]{0,80}\.jpg$/;
 const ENRICHMENT_FILE = process.env.CATALOG_ENRICHMENT_FILE ?? "/home/netuno/melimax/backend/data/fornecedor_datahub_enrichment.json";
 const MAX_CATALOG_BYTES = 8 * 1024 * 1024;
@@ -139,7 +141,7 @@ const loadOverrides = (file) => {
   return { itens: data && typeof data.itens === "object" && data.itens ? data.itens : {} };
 };
 const stripSizeSuffix = (u) => u.replace(/_\d+x\d+\.[a-z]+$/i, "");
-export const loadImageOverrides = (file = IMAGE_OVERRIDES_FILE) => {
+export const loadJsonFile = (file) => {
   try {
     const data = JSON.parse(fs.readFileSync(file, "utf8"));
     return data && typeof data === "object" && !Array.isArray(data) ? data : {};
@@ -147,6 +149,7 @@ export const loadImageOverrides = (file = IMAGE_OVERRIDES_FILE) => {
     return {};
   }
 };
+export const loadImageOverrides = (file = IMAGE_OVERRIDES_FILE) => loadJsonFile(file);
 export function applyImageOverride(product, override) {
   const urls = (list) => (Array.isArray(list) ? list.filter((url) => typeof url === "string" && isHttpUrl(url)) : []);
   if (!override || typeof override !== "object") return {};
@@ -192,6 +195,7 @@ const syncFields = (p) =>
     ["pix_price_brl", p.pix_price_brl.toFixed(2)],
     ["title", sqlStr(p.title)],
     ["description", sqlStr(p.description)],
+    ["category", sqlStr(p.category)],
     ["images_json", sqlStr(p.images_json)],
     ...contentFields(p),
   ];
@@ -486,8 +490,17 @@ const genericDescription = (title, origin, item) => ({
   sections: fallbackDescription({ rawTitle: title, brand: item.brand, model: item.model, attributes: item.attributes, dimensions: item.dimensions }).sections,
 });
 
-export function finalizeContent(products, overrides = {}) {
-  const applied = { ai: 0, rejected: 0, renamed: 0, fallback: 0, choice: 0 };
+// Fatos de quando um conteúdo por IA foi escrito, antes da normalização das variações e das correções de categoria.
+export const legacyFacts = (p, facts) => {
+  const attributes = p.sourceAttributes && JSON.stringify(p.sourceAttributes) !== JSON.stringify(facts.attributes) ? p.sourceAttributes : null;
+  const category = p.sourceCategory && p.sourceCategory !== facts.category ? p.sourceCategory : null;
+  return [[attributes, null], [null, category], [attributes, category]]
+    .filter(([a, c]) => a || c)
+    .map(([a, c]) => ({ ...facts, ...(a ? { attributes: a } : {}), ...(c ? { category: c } : {}) }));
+};
+
+export function finalizeContent(products, overrides = {}, categoryOverrides = {}) {
+  const applied = { ai: 0, rejected: 0, renamed: 0, fallback: 0, choice: 0, cleaned: 0, recategorized: 0 };
   for (const p of products) {
     p.sourceTitle = p.title;
     p.title = normalizeTitle(p.title, { brand: p.brand, model: p.model });
@@ -495,13 +508,13 @@ export function finalizeContent(products, overrides = {}) {
     if (override) {
       const facts = factsOf(p);
       // Conteúdo gerado antes da normalização das variações continua valendo: a validação usa os fatos de quando ele foi escrito.
-      const sourceFacts = p.sourceAttributes && JSON.stringify(p.sourceAttributes) !== JSON.stringify(facts.attributes) ? { ...facts, attributes: p.sourceAttributes } : null;
+      const legacy = legacyFacts(p, facts);
       const candidate = {
         title: typeof override.titulo === "string" ? override.titulo.trim() : "",
         paragraphs: Array.isArray(override.paragrafos) ? override.paragrafos.filter((item) => typeof item === "string") : [],
         bullets: Array.isArray(override.bullets) ? override.bullets.filter((item) => typeof item === "string") : [],
       };
-      const basis = override.fatos === factsHash(facts) ? facts : sourceFacts && override.fatos === factsHash(sourceFacts) ? sourceFacts : null;
+      const basis = legacy.find((candidate) => override.fatos === factsHash(candidate)) ?? (override.fatos === factsHash(facts) ? facts : null);
       if (basis && validateContent(candidate, basis).ok) {
         p.title = candidate.title;
         p.details = {
@@ -516,9 +529,23 @@ export function finalizeContent(products, overrides = {}) {
         if (process.env.CONTENT_DEBUG) console.error(`conteúdo recusado ${p.sku}: hash=${Boolean(basis)} ${JSON.stringify(validateContent(candidate, basis ?? facts))} atributos=${JSON.stringify(facts.attributes).slice(0, 160)}`);
       }
     }
+    // Depois de tirar a lista de cores ou o código, o que sobra pode ficar curto demais: nesse caso vale o título da fonte, limpo.
+    const acceptable = (value) => value && value.includes(" ") && !titleIssues(value).length;
+    let cleaned = cleanTitle(p.title);
+    if (cleaned !== p.title && !acceptable(cleaned)) cleaned = acceptable(cleanTitle(normalizeTitle(p.sourceTitle, { brand: p.brand, model: p.model }))) ? cleanTitle(normalizeTitle(p.sourceTitle, { brand: p.brand, model: p.model })) : p.title;
+    if (cleaned !== p.title) {
+      p.title = cleaned;
+      applied.cleaned++;
+    }
     p.contentSource ??= p.detailsSource === "fonte" ? "fonte" : "regras";
     if (p.contentSource === "regras") applied.fallback++;
     p.description = descriptionText(p.details);
+    const categoryFix = categoryOverrides[p.sku];
+    if (categoryFix?.category) {
+      p.sourceCategory = p.category;
+      p.category = categoryFix.category;
+      applied.recategorized++;
+    }
     p.needsChoice = needsChoice({ title: p.title, description: p.description, hasPicker: variantGroups(p.variants) > 0 });
     if (p.needsChoice) applied.choice++;
   }
@@ -551,7 +578,7 @@ const isBR = (country) => /^(brasil|brazil|br)$/.test(country);
 const BASE_COSTS = (cost) => ({ unit_cost_brl: round2(cost), shipping_cost_brl: 0, import_tax_brl: 0, total_landed_cost_brl: round2(cost) });
 const BASE_METRICS = { ordersCount: 0, productRating: 0, supplierRating: 0, freeShippingVerified: false, variantSku: "" };
 
-export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejectedSkus = [], overrides = {}, imageOverrides = {} }) {
+export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejectedSkus = [], overrides = {}, imageOverrides = {}, categoryOverrides = {} }) {
   const byKey = new Map();
   let droppedInvalid = 0;
   for (const p of baseItems) {
@@ -743,7 +770,7 @@ export function buildCatalog({ baseItems, cnItems = [], chinaItems = [], rejecte
     });
   }
 
-  const content = finalizeContent(products, overrides);
+  const content = finalizeContent(products, overrides, categoryOverrides);
 
   return {
     products,
@@ -833,7 +860,8 @@ function main() {
   }
 
   const baseItems = [...mainItems, ...storeItems];
-  const { products, stats } = buildCatalog({ baseItems, cnItems, chinaItems, rejectedSkus, overrides: overrides.itens, imageOverrides: loadImageOverrides() });
+  const { products, stats } = buildCatalog({ baseItems, cnItems, chinaItems, rejectedSkus, overrides: overrides.itens, imageOverrides: loadImageOverrides(), categoryOverrides: loadJsonFile(CATEGORY_OVERRIDES_FILE) });
+  console.log(`categorias corrigidas (regra + Groq): ${stats.content.recategorized} em ${Object.keys(loadJsonFile(CATEGORY_OVERRIDES_FILE)).length} registrados`);
   console.log(`imagens saneadas (sobreposição promocional do Merchant): ${products.filter((p) => p.details.feedImages).length} capas trocadas ou recortadas`);
   const candidates = baseItems.length + cnItems.length + chinaItems.length;
 
@@ -873,7 +901,7 @@ function main() {
 
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.mkdirSync(path.dirname(FACTS_FILE), { recursive: true });
-  fs.writeFileSync(FACTS_FILE, JSON.stringify(active.map((p) => ({ ...p.facts, fatos: p.factsHash, atual: { titulo: p.title, descricao: p.description } }))));
+  fs.writeFileSync(FACTS_FILE, JSON.stringify(active.map((p) => ({ ...p.facts, fatos: p.factsHash, fatosLegacy: legacyFacts(p, p.facts).map(factsHash), atual: { titulo: p.title, descricao: p.description } }))));
   const shards = writeShards(active);
   const catalogJson = JSON.stringify(catalog);
   fs.writeFileSync(path.join(DATA_DIR, "catalog.json"), catalogJson);

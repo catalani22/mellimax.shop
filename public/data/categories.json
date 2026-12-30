@@ -1,103 +1,103 @@
 [
   {
-    "name": "Casa, Móveis e Decoração > Utilidades Domésticas",
-    "count": 255
-  },
-  {
-    "name": "Fitness & Ciclismo",
-    "count": 255
+    "name": "LED & Luminárias",
+    "count": 289
   },
   {
     "name": "Desenho & Organização",
-    "count": 212
+    "count": 254
   },
   {
-    "name": "Educativos & Maternidade",
-    "count": 201
-  },
-  {
-    "name": "Óculos & Carteiras",
-    "count": 200
-  },
-  {
-    "name": "Mochilas & Bagagem",
-    "count": 199
-  },
-  {
-    "name": "Periféricos Gamer",
-    "count": 199
-  },
-  {
-    "name": "Casa, Móveis e Decoração > Utilidades e Acessórios",
-    "count": 193
-  },
-  {
-    "name": "Automação Tuya & Zigbee",
-    "count": 192
-  },
-  {
-    "name": "Camping & Jardim",
-    "count": 191
-  },
-  {
-    "name": "Higiene & Alimentação Pet",
-    "count": 186
-  },
-  {
-    "name": "Ferramentas de Precisão",
-    "count": 185
-  },
-  {
-    "name": "LED & Luminárias",
-    "count": 181
-  },
-  {
-    "name": "Utilidades Domésticas",
-    "count": 181
-  },
-  {
-    "name": "Relógios & Smartwatches",
-    "count": 180
-  },
-  {
-    "name": "Gadgets & Acessórios",
-    "count": 162
+    "name": "Fitness & Ciclismo",
+    "count": 252
   },
   {
     "name": "Acessórios Automotivos",
-    "count": 161
+    "count": 216
   },
   {
-    "name": "Cuidados Pessoais",
-    "count": 131
+    "name": "Higiene & Alimentação Pet",
+    "count": 212
+  },
+  {
+    "name": "Automação Tuya & Zigbee",
+    "count": 203
+  },
+  {
+    "name": "Mochilas & Bagagem",
+    "count": 197
+  },
+  {
+    "name": "Relógios & Smartwatches",
+    "count": 196
+  },
+  {
+    "name": "Ferramentas de Precisão",
+    "count": 194
+  },
+  {
+    "name": "Óculos & Carteiras",
+    "count": 190
+  },
+  {
+    "name": "Periféricos Gamer",
+    "count": 185
   },
   {
     "name": "Áudio & Carregamento",
-    "count": 130
+    "count": 184
+  },
+  {
+    "name": "Educativos & Maternidade",
+    "count": 181
+  },
+  {
+    "name": "Camping & Jardim",
+    "count": 180
+  },
+  {
+    "name": "Utilidades Domésticas",
+    "count": 178
+  },
+  {
+    "name": "Casa, Móveis e Decoração > Utilidades Domésticas",
+    "count": 171
+  },
+  {
+    "name": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+    "count": 171
+  },
+  {
+    "name": "Cuidados Pessoais",
+    "count": 140
   },
   {
     "name": "Barista & Café Especial",
+    "count": 133
+  },
+  {
+    "name": "Gadgets & Acessórios",
     "count": 130
   },
   {
     "name": "Informática",
-    "count": 111
+    "count": 92
   },
   {
     "name": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
-    "count": 80
+    "count": 66
   },
   {
     "name": "Celulares e Telefones > Acessórios para Celulares",
-    "count": 73
+    "count": 61
   },
   {
     "name": "Calçados, Roupas e Bolsas > Acessórios de Moda",
-    "count": 57
+    "count": 56
   },
   {
     "name": "Eletrônicos, Áudio e Vídeo > Áudio",
-    "count": 55
+    "count": 51
   },
   {
     "name": "Esportes e Fitness > Acessórios Esportivos",
@@ -105,50 +105,46 @@
   },
   {
     "name": "Ferramentas",
-    "count": 41
+    "count": 40
   },
   {
     "name": "Ferramentas > Ferramentas Manuais e Elétricas",
-    "count": 39
-  },
-  {
-    "name": "Animais > Cães e Gatos",
     "count": 36
   },
   {
-    "name": "Acessórios para Veículos > Acessórios de Carros e Caminhonetes",
+    "name": "Animais > Cães e Gatos",
     "count": 32
   },
   {
+    "name": "Acessórios para Veículos > Acessórios de Carros e Caminhonetes",
+    "count": 31
+  },
+  {
     "name": "Casa, Móveis e Decoração > Cozinha",
-    "count": 30
-  },
-  {
-    "name": "Construção",
-    "count": 30
-  },
-  {
-    "name": "Informática > Acessórios para PC",
-    "count": 28
+    "count": 29
   },
   {
     "name": "Beleza e Cuidado Pessoal",
-    "count": 27
+    "count": 25
+  },
+  {
+    "name": "Construção",
+    "count": 24
   },
   {
     "name": "Brinquedos e Hobbies > Brinquedos",
-    "count": 22
+    "count": 20
   },
   {
-    "name": "Esportes e Fitness > Camping, Caça e Pesca",
-    "count": 19
+    "name": "Informática > Acessórios para PC",
+    "count": 15
   },
   {
     "name": "Brinquedos e Hobbies > Anti-stress e Engenho",
     "count": 14
   },
   {
-    "name": "Celulares e Telefones > Smartwatches e Acessórios",
+    "name": "Esportes e Fitness > Camping, Caça e Pesca",
     "count": 13
   },
   {
@@ -156,35 +152,23 @@
     "count": 12
   },
   {
-    "name": "Casa, Móveis e Decoração > Cozinha > Cozimento",
-    "count": 12
-  },
-  {
-    "name": "Pet Shop > Cães",
-    "count": 12
-  },
-  {
     "name": "Beleza e Cuidado Pessoal > Artefatos para Cabelo",
     "count": 11
   },
   {
-    "name": "Casa, Móveis e Decoração > Organização para Casa",
+    "name": "Casa, Móveis e Decoração > Cozinha > Cozimento",
+    "count": 11
+  },
+  {
+    "name": "Pet Shop > Cães",
     "count": 11
   },
   {
     "name": "Casa, Móveis e Decoração > Cuidado da Casa e Lavanderia > Acessórios de Limpeza",
-    "count": 10
-  },
-  {
-    "name": "Casa, Móveis e Decoração > Banheiros > Acessórios para Banhos > Outros Utensílios e Acessórios",
     "count": 9
   },
   {
     "name": "Arte, Papelaria e Armarinho > Materiais Escolares > Comercial e Organização",
-    "count": 8
-  },
-  {
-    "name": "Bebês > Banho do Bebê",
     "count": 8
   },
   {
@@ -200,11 +184,11 @@
     "count": 8
   },
   {
-    "name": "Casa, Móveis e Decoração > Segurança para Casa > Sistemas de Monitoramento",
+    "name": "Bebês > Banho do Bebê",
     "count": 7
   },
   {
-    "name": "Eletrodomésticos > Pequenos Eletrodomésticos > Para a Cozinha",
+    "name": "Casa, Móveis e Decoração > Banheiros > Acessórios para Banhos > Outros Utensílios e Acessórios",
     "count": 7
   },
   {
@@ -216,12 +200,20 @@
     "count": 6
   },
   {
+    "name": "Eletrodomésticos > Pequenos Eletrodomésticos > Para a Cozinha",
+    "count": 6
+  },
+  {
     "name": "Esportes e Fitness > Ciclismo",
     "count": 6
   },
   {
-    "name": "Pet Shop",
-    "count": 6
+    "name": "Casa, Móveis e Decoração > Organização para Casa",
+    "count": 5
+  },
+  {
+    "name": "Casa, Móveis e Decoração > Segurança para Casa > Sistemas de Monitoramento",
+    "count": 5
   },
   {
     "name": "Esportes e Fitness > Fitness e Musculação > Halteres, Discos e Anilhas",
@@ -232,7 +224,7 @@
     "count": 5
   },
   {
-    "name": "Informática > Periféricos para PC > Mouses e Teclados",
+    "name": "Pet Shop",
     "count": 5
   },
   {
@@ -240,11 +232,11 @@
     "count": 4
   },
   {
-    "name": "Casa, Móveis e Decoração > Organização para Casa > Organizadores de Roupa",
+    "name": "Eletrodomésticos > Lavadores > Peças e Acessórios",
     "count": 4
   },
   {
-    "name": "Eletrodomésticos > Lavadores > Peças e Acessórios",
+    "name": "Informática > Periféricos para PC > Mouses e Teclados",
     "count": 4
   },
   {
@@ -284,10 +276,6 @@
     "count": 2
   },
   {
-    "name": "Antiguidades e Coleções > Antiguidades",
-    "count": 2
-  },
-  {
     "name": "Beleza e Cuidado Pessoal > Manicure e Pedicure > Instrumentos",
     "count": 2
   },
@@ -296,23 +284,11 @@
     "count": 2
   },
   {
-    "name": "Brinquedos e Hobbies > Mini Veículos e Bicicletas > Acessórios e Peças",
-    "count": 2
-  },
-  {
     "name": "Casa, Móveis e Decoração > Móveis para Casa > Móveis de Armazenamento",
     "count": 2
   },
   {
-    "name": "Esportes e Fitness > Camping, Caça e Pesca > Equipamento para Camping > Mesas, Cadeiras e Banquetas",
-    "count": 2
-  },
-  {
     "name": "Esportes e Fitness > Suplementos e Shakers",
-    "count": 2
-  },
-  {
-    "name": "Ferramentas > Ferramentas Elétricas > Lixado, Desbaste e Polimento",
     "count": 2
   },
   {
@@ -352,11 +328,11 @@
     "count": 1
   },
   {
-    "name": "Arte, Papelaria e Armarinho > Arte e Trabalhos Manuais > Artesanato em Cerâmica",
+    "name": "Antiguidades e Coleções > Antiguidades",
     "count": 1
   },
   {
-    "name": "Bebês > Higiene e Cuidados com o Bebê > Fraldas",
+    "name": "Arte, Papelaria e Armarinho > Arte e Trabalhos Manuais > Artesanato em Cerâmica",
     "count": 1
   },
   {
@@ -369,10 +345,6 @@
   },
   {
     "name": "Casa, Móveis e Decoração > Cuidado da Casa e Lavanderia > Descartáveis",
-    "count": 1
-  },
-  {
-    "name": "Casa, Móveis e Decoração > Enfeites e Decoração da Casa > Árvores e Enfeites de Natal",
     "count": 1
   },
   {
@@ -404,11 +376,11 @@
     "count": 1
   },
   {
-    "name": "Construção > Encanamento",
+    "name": "Celulares e Telefones > Smartwatches e Acessórios",
     "count": 1
   },
   {
-    "name": "Construção > Energia > Energia Solar",
+    "name": "Construção > Encanamento",
     "count": 1
   },
   {
@@ -424,7 +396,7 @@
     "count": 1
   },
   {
-    "name": "Eletrônicos, Áudio e Vídeo > Componentes Eletrônicos > Semicondutores",
+    "name": "Esportes e Fitness > Camping, Caça e Pesca > Equipamento para Camping > Mesas, Cadeiras e Banquetas",
     "count": 1
   },
   {
@@ -433,6 +405,10 @@
   },
   {
     "name": "Esportes e Fitness > Fitness e Musculação > Aparelhos de Musculação",
+    "count": 1
+  },
+  {
+    "name": "Ferramentas > Ferramentas Elétricas > Lixado, Desbaste e Polimento",
     "count": 1
   },
   {
@@ -493,10 +469,6 @@
   },
   {
     "name": "Pet Shop > Peixes > Acessórios para Aquários",
-    "count": 1
-  },
-  {
-    "name": "Saúde > Cuidado da Saúde > Tratamentos para Piolhos",
     "count": 1
   },
   {

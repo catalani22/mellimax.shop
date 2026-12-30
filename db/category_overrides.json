@@ -1,0 +1,2052 @@
+{
+ "AE-0017-1005012047448135": {
+  "category": "Relógios & Smartwatches",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0029-1005012049178303": {
+  "category": "Relógios & Smartwatches",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0235-1005012708572771": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-0244-1005007547346797": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Organização para Casa > Organizadores de Roupa",
+  "via": "regra + groq"
+ },
+ "AE-0254-1005005123036062": {
+  "category": "LED & Luminárias",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0259-1005006521500231": {
+  "category": "Acessórios Automotivos",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0269-1005010522913938": {
+  "category": "Camping & Jardim",
+  "from": "Esportes e Fitness > Camping, Caça e Pesca > Equipamento para Camping > Mesas, Cadeiras e Banquetas",
+  "via": "regra + groq"
+ },
+ "AE-0270-1005008546232629": {
+  "category": "Acessórios Automotivos",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0296-1005004553889719": {
+  "category": "LED & Luminárias",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0306-1005010088860459": {
+  "category": "Cuidados Pessoais",
+  "from": "Pet Shop > Cães",
+  "via": "regra + groq"
+ },
+ "AE-0318-1005010523074791": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Enfeites e Decoração da Casa > Árvores e Enfeites de Natal",
+  "via": "regra + groq"
+ },
+ "AE-0330-1005006244990657": {
+  "category": "Acessórios Automotivos",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0338-1005011738078437": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Banheiros > Acessórios para Banhos > Outros Utensílios e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-0483-1005012920687806": {
+  "category": "LED & Luminárias",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0495-1005012894252054": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Casa, Móveis e Decoração > Segurança para Casa > Sistemas de Monitoramento",
+  "via": "regra + groq"
+ },
+ "AE-0514-1005007340823295": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Construção",
+  "via": "regra + groq"
+ },
+ "AE-0519-1005011896787281": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Construção",
+  "via": "regra + groq"
+ },
+ "AE-0523-1005011675049764": {
+  "category": "LED & Luminárias",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0542-1005008940294517": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Construção",
+  "via": "regra + groq"
+ },
+ "AE-0553-1005013373014575": {
+  "category": "LED & Luminárias",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0573-1005006729006774": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Construção",
+  "via": "regra + groq"
+ },
+ "AE-0576-1005008603031976": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Construção",
+  "via": "regra + groq"
+ },
+ "AE-0580-1005013377262412": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Eletrônicos, Áudio e Vídeo > Áudio",
+  "via": "regra + groq"
+ },
+ "AE-0614-1005011959262319": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Casa, Móveis e Decoração > Segurança para Casa > Sistemas de Monitoramento",
+  "via": "regra + groq"
+ },
+ "AE-0669-1005010690867426": {
+  "category": "Educativos & Maternidade",
+  "from": "Animais > Cães e Gatos",
+  "via": "regra + groq"
+ },
+ "AE-0697-1005013028969570": {
+  "category": "Acessórios Automotivos",
+  "from": "Beleza e Cuidado Pessoal",
+  "via": "regra + groq"
+ },
+ "AE-0727-1005012857773296": {
+  "category": "Acessórios Automotivos",
+  "from": "Ferramentas",
+  "via": "regra + groq"
+ },
+ "AE-0767-1005012947842487": {
+  "category": "Acessórios Automotivos",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0768-1005010704490863": {
+  "category": "Desenho & Organização",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0777-1005010727622721": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-0785-1005009599095773": {
+  "category": "Barista & Café Especial",
+  "from": "Eletrodomésticos > Pequenos Eletrodomésticos > Para a Cozinha",
+  "via": "regra + groq"
+ },
+ "AE-0786-1005013043499640": {
+  "category": "Acessórios Automotivos",
+  "from": "Ferramentas > Ferramentas Manuais e Elétricas",
+  "via": "regra + groq"
+ },
+ "AE-0798-1005012077202969": {
+  "category": "Acessórios Automotivos",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-0806-1005013222095758": {
+  "category": "LED & Luminárias",
+  "from": "Esportes e Fitness > Camping, Caça e Pesca",
+  "via": "regra + groq"
+ },
+ "AE-1052-1005007269117849": {
+  "category": "Periféricos Gamer",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-1123-1005013028923709": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Cuidado da Casa e Lavanderia > Acessórios de Limpeza",
+  "via": "regra + groq"
+ },
+ "AE-1178-1005011690090059": {
+  "category": "Educativos & Maternidade",
+  "from": "Casa, Móveis e Decoração > Organização para Casa",
+  "via": "regra + groq"
+ },
+ "AE-1184-1005012991711586": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Cozinha > Cozimento",
+  "via": "exemplo explícito da fatia 18"
+ },
+ "AE-1192-1005013205587232": {
+  "category": "Áudio & Carregamento",
+  "from": "Construção",
+  "via": "regra + groq"
+ },
+ "AE-1194-1005013506817874": {
+  "category": "Acessórios Automotivos",
+  "from": "Bebês > Higiene e Cuidados com o Bebê > Fraldas",
+  "via": "regra + groq"
+ },
+ "AE-1207-1005011695718366": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Organização para Casa > Organizadores de Roupa",
+  "via": "regra + groq"
+ },
+ "AE-1225-1005012066317089": {
+  "category": "LED & Luminárias",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-1227-1005013052698325": {
+  "category": "Acessórios Automotivos",
+  "from": "Ferramentas > Ferramentas Elétricas > Lixado, Desbaste e Polimento",
+  "via": "regra + groq"
+ },
+ "AE-1238-1005013517970554": {
+  "category": "Acessórios Automotivos",
+  "from": "Brinquedos e Hobbies > Mini Veículos e Bicicletas > Acessórios e Peças",
+  "via": "regra + groq"
+ },
+ "AE-1239-1005013504967175": {
+  "category": "Acessórios Automotivos",
+  "from": "Brinquedos e Hobbies > Mini Veículos e Bicicletas > Acessórios e Peças",
+  "via": "regra + groq"
+ },
+ "AE-1290-1005012934353951": {
+  "category": "Acessórios Automotivos",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-1327-1005011539487682": {
+  "category": "Desenho & Organização",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-1350-1005011662271828": {
+  "category": "Periféricos Gamer",
+  "from": "Informática > Periféricos para PC > Mouses e Teclados",
+  "via": "regra + groq"
+ },
+ "AE-1367-1005012852743832": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Organização para Casa",
+  "via": "regra + groq"
+ },
+ "AE-1368-1005009756906254": {
+  "category": "LED & Luminárias",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-1374-1005012480332843": {
+  "category": "Acessórios Automotivos",
+  "from": "Bebês > Banho do Bebê",
+  "via": "regra + groq"
+ },
+ "AE-1394-1005012172066680": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Organização para Casa > Organizadores de Roupa",
+  "via": "regra + groq"
+ },
+ "AE-1426-1005013467140830": {
+  "category": "LED & Luminárias",
+  "from": "Eletrônicos, Áudio e Vídeo > Componentes Eletrônicos > Semicondutores",
+  "via": "regra + groq"
+ },
+ "AE-1439-1005012972017553": {
+  "category": "Cuidados Pessoais",
+  "from": "Casa, Móveis e Decoração > Banheiros > Acessórios para Banhos > Outros Utensílios e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-1460-1005006098064944": {
+  "category": "Acessórios Automotivos",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-1464-1005012947894299": {
+  "category": "Acessórios Automotivos",
+  "from": "Antiguidades e Coleções > Antiguidades",
+  "via": "regra + groq"
+ },
+ "AE-1466-1005012947956561": {
+  "category": "Acessórios Automotivos",
+  "from": "Informática",
+  "via": "regra + groq"
+ },
+ "AE-1477-1005012857885453": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Organização para Casa > Organizadores de Roupa",
+  "via": "regra + groq"
+ },
+ "AE-1478-1005012857815864": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Organização para Casa",
+  "via": "regra + groq"
+ },
+ "AE-1489-1005011662517197": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Organização para Casa",
+  "via": "regra + groq"
+ },
+ "AE-1497-1005012066155826": {
+  "category": "LED & Luminárias",
+  "from": "Construção > Energia > Energia Solar",
+  "via": "regra + groq"
+ },
+ "AE-1503-1005013205565496": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Organização para Casa",
+  "via": "regra + groq"
+ },
+ "AE-1550-1005013232790976": {
+  "category": "LED & Luminárias",
+  "from": "Esportes e Fitness > Camping, Caça e Pesca",
+  "via": "regra + groq"
+ },
+ "AE-1564-1005013102155226": {
+  "category": "Camping & Jardim",
+  "from": "Esportes e Fitness > Camping, Caça e Pesca",
+  "via": "regra + groq"
+ },
+ "AE-1569-1005013222177379": {
+  "category": "LED & Luminárias",
+  "from": "Esportes e Fitness > Camping, Caça e Pesca",
+  "via": "regra + groq"
+ },
+ "AE-1594-1005011681293271": {
+  "category": "LED & Luminárias",
+  "from": "Esportes e Fitness > Camping, Caça e Pesca",
+  "via": "regra + groq"
+ },
+ "AE-1615-1005013526778098": {
+  "category": "Ferramentas de Precisão",
+  "from": "Beleza e Cuidado Pessoal",
+  "via": "regra + groq"
+ },
+ "AE-1617-1005013429360518": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Saúde > Cuidado da Saúde > Tratamentos para Piolhos",
+  "via": "regra + groq"
+ },
+ "AE-1675-1005007910687521": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Organização para Casa",
+  "via": "regra + groq"
+ },
+ "AE-1679-1005011695744332": {
+  "category": "Barista & Café Especial",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-1687-1005012001626912": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1688-1005012092808526": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1709-1005006017226746": {
+  "category": "LED & Luminárias",
+  "from": "Eletrônicos, Áudio e Vídeo > Áudio",
+  "via": "regra + groq"
+ },
+ "AE-1717-1005007745601997": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1733-1005013506733468": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-1742-1005009680007631": {
+  "category": "Ferramentas de Precisão",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-1746-1005012089411381": {
+  "category": "Acessórios Automotivos",
+  "from": "Pet Shop",
+  "via": "regra + groq"
+ },
+ "AE-1758-1005011680826012": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-1773-1005013517286649": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-1778-1005013044925131": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-1794-1005010686350668": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1801-1005012911387294": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-1814-1005013020573053": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1823-1005011742687626": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1827-1005013402240966": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1831-1005013079176699": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-1839-1005012249134152": {
+  "category": "Cuidados Pessoais",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-1844-1005013043106724": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1851-1005013053335052": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-1860-1005010686811907": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1862-1005011762813547": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1865-1005013359991386": {
+  "category": "Camping & Jardim",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-1867-1005012627893817": {
+  "category": "Cuidados Pessoais",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-1869-1005011688742410": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1870-1005013003924957": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1881-1005011698114269": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1897-1005012367626184": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1907-1005012977577028": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1916-1005013410096218": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Brinquedos e Hobbies > Brinquedos",
+  "via": "regra + groq"
+ },
+ "AE-1926-1005013173102821": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-1927-1005012922369581": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Brinquedos e Hobbies > Brinquedos",
+  "via": "regra + groq"
+ },
+ "AE-1929-1005013374470584": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-1934-1005013194212781": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1935-1005013052878483": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-1937-1005013417001413": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2156-1005013143115350": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2165-1005013504919262": {
+  "category": "Acessórios Automotivos",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-2166-1005005563956361": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2172-1005007630797799": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-2174-1005013647378074": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2175-1005013647020848": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2180-1005012974726477": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2208-1005012919508046": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2239-1005013046009612": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-2251-1005013035564326": {
+  "category": "Fitness & Ciclismo",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2308-1005012916099023": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2313-1005013609766683": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2314-1005013520574541": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2315-1005013609714788": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2317-1005013610088026": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2331-1005012469790956": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2342-1005012860128421": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2345-1005012193657478": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-2346-1005012648320681": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2349-1005013565758396": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2359-1005012615944055": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2366-1005013191225653": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2368-1005013060370485": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2371-1005011748491241": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2377-1005008599268599": {
+  "category": "Fitness & Ciclismo",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2384-1005011708379212": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2390-1005013555463715": {
+  "category": "Camping & Jardim",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2394-1005009328238827": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2399-1005013095485768": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2400-1005013079280566": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2414-1005013260546372": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2422-1005013144943729": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2429-1005013063418656": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2446-1005012332914590": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2449-1005013223149162": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-2456-1005012929485317": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2462-1005013020667865": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2463-1005013029764793": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2464-1005013020787430": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2479-1005013155156691": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2483-1005011712170245": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-2488-1005013043334360": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2490-1005013034237270": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2491-1005013034269233": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2497-1005013535266603": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2498-1005013463003203": {
+  "category": "Acessórios Automotivos",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-2502-1005012404712316": {
+  "category": "LED & Luminárias",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-2505-1005013090978979": {
+  "category": "Barista & Café Especial",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2516-1005013086449015": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2518-1005013333396823": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2520-1005013082528997": {
+  "category": "Áudio & Carregamento",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2560-1005013321609854": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2562-1005011656141002": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-2581-1005013476246671": {
+  "category": "Acessórios Automotivos",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-2583-1005013515359807": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2595-1005013513888334": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2606-1005011770247055": {
+  "category": "Ferramentas de Precisão",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2638-1005013610330584": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2639-1005013610280648": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2640-1005013598139075": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2642-1005012992763564": {
+  "category": "Periféricos Gamer",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-2653-1005013161796096": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2654-1005010538487051": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-2660-1005012420502112": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2678-1005013518144649": {
+  "category": "Acessórios Automotivos",
+  "from": "Ferramentas > Ferramentas Manuais e Elétricas",
+  "via": "regra + groq"
+ },
+ "AE-2702-1005013090416155": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2705-1005011619863368": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2726-1005013146528931": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2767-1005013168461033": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2776-1005013407466282": {
+  "category": "Cuidados Pessoais",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2785-1005013547333895": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2786-1005013559538808": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2787-1005013559718410": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2800-1005012244144666": {
+  "category": "Acessórios Automotivos",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-2813-1005011929481382": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2817-1005013136451508": {
+  "category": "Cuidados Pessoais",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2818-1005013261380120": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2827-1005013368023434": {
+  "category": "Desenho & Organização",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-2833-1005013146534955": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2839-1005008192688836": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2844-1005013500757304": {
+  "category": "Ferramentas de Precisão",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2845-1005012207792150": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2859-1005012161770394": {
+  "category": "LED & Luminárias",
+  "from": "Eletrônicos, Áudio e Vídeo > Áudio",
+  "via": "regra + groq"
+ },
+ "AE-2872-1005007903424970": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2889-1005013402160293": {
+  "category": "Desenho & Organização",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-2906-1005012469105120": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Animais > Cães e Gatos",
+  "via": "regra + groq"
+ },
+ "AE-2907-1005012468859848": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Animais > Cães e Gatos",
+  "via": "regra + groq"
+ },
+ "AE-2914-1005005886366419": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-2916-1005011610580472": {
+  "category": "LED & Luminárias",
+  "from": "Eletrônicos, Áudio e Vídeo > Áudio",
+  "via": "regra + groq"
+ },
+ "AE-2917-1005013598159300": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2918-1005013598089518": {
+  "category": "Relógios & Smartwatches",
+  "from": "Celulares e Telefones > Smartwatches e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2934-1005010690379923": {
+  "category": "Barista & Café Especial",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-2940-1005012210237357": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2943-1005009053871784": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2955-1005012915563917": {
+  "category": "Camping & Jardim",
+  "from": "Ferramentas > Ferramentas Manuais e Elétricas",
+  "via": "regra + groq"
+ },
+ "AE-2965-1005011855794430": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-2966-1005013360391009": {
+  "category": "Ferramentas de Precisão",
+  "from": "Celulares e Telefones > Acessórios para Celulares",
+  "via": "regra + groq"
+ },
+ "AE-2998-1005013008976538": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-3002-1005011929833864": {
+  "category": "Desenho & Organização",
+  "from": "Calçados, Roupas e Bolsas > Acessórios de Moda",
+  "via": "regra + groq"
+ },
+ "AE-3008-1005013089315401": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3012-1005013000097453": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-3013-1005013105890405": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3014-1005013009016387": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-3019-1005008801406478": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3022-1005005474347866": {
+  "category": "Periféricos Gamer",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-3023-1005006342747600": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3053-1005012611359814": {
+  "category": "Periféricos Gamer",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-3057-1005011860041740": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3079-1005007859606432": {
+  "category": "LED & Luminárias",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-3095-1005011619712265": {
+  "category": "Acessórios Automotivos",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3117-1005008692472438": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3118-1005005478836492": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-3121-1005007351162537": {
+  "category": "Mochilas & Bagagem",
+  "from": "Animais > Cães e Gatos",
+  "via": "regra + groq"
+ },
+ "AE-3129-1005007753779617": {
+  "category": "Desenho & Organização",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-3133-1005013042993695": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3134-1005013063424506": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3139-1005007049316756": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-3144-1005010736508597": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-3145-1005012087222882": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-3153-1005008546401965": {
+  "category": "Óculos & Carteiras",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-3156-1005012560359075": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "AE-3158-1005007049424527": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3159-1005013155916141": {
+  "category": "LED & Luminárias",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-3160-1005013151385995": {
+  "category": "LED & Luminárias",
+  "from": "Beleza e Cuidado Pessoal > Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "AE-3220-1005005395112330": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Informática > Acessórios para PC",
+  "via": "exemplo explícito da fatia 18"
+ },
+ "AE-3221-1005007853106176": {
+  "category": "LED & Luminárias",
+  "from": "Casa, Móveis e Decoração > Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "AE-3222-1005012412678894": {
+  "category": "Fitness & Ciclismo",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005002068507443": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005002524473084": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005003324969006": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005003660509262": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005004886706641": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005004996019435": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005005100035000": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005005104679551": {
+  "category": "LED & Luminárias",
+  "from": "Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "CN-1005005219506262": {
+  "category": "Acessórios Automotivos",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005005280580410": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005005538109116": {
+  "category": "Acessórios Automotivos",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005005741949921": {
+  "category": "Mochilas & Bagagem",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-1005005855247661": {
+  "category": "LED & Luminárias",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-1005006647595278": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005006678124330": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005006678231211": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005006782794822": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005006784598194": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005006852971589": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005006858930560": {
+  "category": "Fitness & Ciclismo",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005006860973134": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005006861003121": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005006861152036": {
+  "category": "LED & Luminárias",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005006861662904": {
+  "category": "Acessórios Automotivos",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005006861815245": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005006861954030": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005006904444852": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005006904547542": {
+  "category": "Acessórios Automotivos",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005006966290572": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005006966344679": {
+  "category": "Ferramentas de Precisão",
+  "from": "Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "CN-1005006967373693": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005006968885618": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005006994683790": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005006995265158": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005006996541814": {
+  "category": "Ferramentas de Precisão",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005006996841088": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005007010117399": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005007010433339": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005007011780258": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005007037712356": {
+  "category": "LED & Luminárias",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-1005007038144646": {
+  "category": "Acessórios Automotivos",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005007038167773": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005007038445131": {
+  "category": "Acessórios Automotivos",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005007038850098": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005007165869243": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "LED & Luminárias",
+  "via": "regra + groq"
+ },
+ "CN-1005007170065182": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005007170925571": {
+  "category": "Acessórios Automotivos",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005007320085301": {
+  "category": "Fitness & Ciclismo",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-1005007341942225": {
+  "category": "Acessórios Automotivos",
+  "from": "Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "CN-1005007345359190": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005007345435346": {
+  "category": "Fitness & Ciclismo",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005007345470019": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005007345574219": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005007348267630": {
+  "category": "LED & Luminárias",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-1005007400019034": {
+  "category": "Mochilas & Bagagem",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005007413902126": {
+  "category": "Mochilas & Bagagem",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005007439041322": {
+  "category": "Automação Tuya & Zigbee",
+  "from": "Higiene & Alimentação Pet",
+  "via": "regra + groq"
+ },
+ "CN-1005007469740708": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005007476914323": {
+  "category": "Acessórios Automotivos",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005007477034123": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005007519861876": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005007535331490": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005007539839761": {
+  "category": "LED & Luminárias",
+  "from": "Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "CN-1005007539994621": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005007548509279": {
+  "category": "Acessórios Automotivos",
+  "from": "LED & Luminárias",
+  "via": "regra + groq"
+ },
+ "CN-1005007579222010": {
+  "category": "Fitness & Ciclismo",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005007857120606": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005007871080303": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005007966230353": {
+  "category": "Mochilas & Bagagem",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-1005007987644605": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005007987648919": {
+  "category": "LED & Luminárias",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-1005008144856627": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005008144993103": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005008226957722": {
+  "category": "LED & Luminárias",
+  "from": "Cuidados Pessoais",
+  "via": "regra + groq"
+ },
+ "CN-1005008248037898": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005008248057808": {
+  "category": "LED & Luminárias",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005008248125473": {
+  "category": "LED & Luminárias",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-1005008377848939": {
+  "category": "Mochilas & Bagagem",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-1005008389988194": {
+  "category": "LED & Luminárias",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005008406285491": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005008406385248": {
+  "category": "Cuidados Pessoais",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005008406480286": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005008596373259": {
+  "category": "Acessórios Automotivos",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005008624438578": {
+  "category": "Mochilas & Bagagem",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005008626151943": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005008652096811": {
+  "category": "Mochilas & Bagagem",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-1005008660214595": {
+  "category": "Camping & Jardim",
+  "from": "Barista & Café Especial",
+  "via": "regra + groq"
+ },
+ "CN-1005008660408215": {
+  "category": "Mochilas & Bagagem",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005008791352878": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005008793875423": {
+  "category": "Periféricos Gamer",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005008830773135": {
+  "category": "Mochilas & Bagagem",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005008932747014": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005008955610063": {
+  "category": "Mochilas & Bagagem",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005009094986881": {
+  "category": "LED & Luminárias",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-1005009156198424": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005009508802747": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005009646387436": {
+  "category": "Áudio & Carregamento",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-1005009695648800": {
+  "category": "Mochilas & Bagagem",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-1005009695729570": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005009719114453": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005009719242196": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005009788060980": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005009874314054": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005009893208701": {
+  "category": "Mochilas & Bagagem",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005009916266092": {
+  "category": "Cuidados Pessoais",
+  "from": "LED & Luminárias",
+  "via": "regra + groq"
+ },
+ "CN-1005009926881464": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005009954428161": {
+  "category": "Higiene & Alimentação Pet",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005010043965815": {
+  "category": "LED & Luminárias",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-1005010154981990": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005010166429184": {
+  "category": "Mochilas & Bagagem",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005010216288046": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005010228980014": {
+  "category": "Relógios & Smartwatches",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005010241212987": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005010285375973": {
+  "category": "Acessórios Automotivos",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005010354526989": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005010428649493": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005010435707760": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005010439216955": {
+  "category": "LED & Luminárias",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005010439437147": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005010486440948": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005010487452156": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005010653560111": {
+  "category": "Acessórios Automotivos",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005010706926304": {
+  "category": "Mochilas & Bagagem",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005010759418845": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005010759502618": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005010795959763": {
+  "category": "LED & Luminárias",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-1005011624620765": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005011654006284": {
+  "category": "LED & Luminárias",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-1005011735336521": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005011821318869": {
+  "category": "Desenho & Organização",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005011829525838": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005011877935062": {
+  "category": "Desenho & Organização",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005011940043581": {
+  "category": "LED & Luminárias",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005011982541233": {
+  "category": "Áudio & Carregamento",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005012010879291": {
+  "category": "Acessórios Automotivos",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005012061192774": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005012258587414": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005012276739628": {
+  "category": "Desenho & Organização",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005012284815078": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005012308578329": {
+  "category": "Fitness & Ciclismo",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-1005012378015236": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005012551870017": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005012793505448": {
+  "category": "LED & Luminárias",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005012918378084": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005012924175565": {
+  "category": "Acessórios Automotivos",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005013042398810": {
+  "category": "LED & Luminárias",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005013058167288": {
+  "category": "Cuidados Pessoais",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005013082611063": {
+  "category": "Áudio & Carregamento",
+  "from": "Acessórios Automotivos",
+  "via": "regra + groq"
+ },
+ "CN-1005013266212137": {
+  "category": "Cuidados Pessoais",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005013288842589": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005013382367370": {
+  "category": "Cuidados Pessoais",
+  "from": "Camping & Jardim",
+  "via": "regra + groq"
+ },
+ "CN-1005013423842502": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005013484119262": {
+  "category": "Relógios & Smartwatches",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-32682015405": {
+  "category": "LED & Luminárias",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "CN-32968469635": {
+  "category": "Mochilas & Bagagem",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-4001045300206": {
+  "category": "Ferramentas de Precisão",
+  "from": "Automação Tuya & Zigbee",
+  "via": "regra + groq"
+ },
+ "AE-1313-1005013072173232": {
+  "category": "Desenho & Organização",
+  "from": "Casa, Móveis e Decoração > Cozinha",
+  "via": "regra + groq"
+ },
+ "AE-1422-1005012963022461": {
+  "category": "Camping & Jardim",
+  "from": "Esportes e Fitness > Camping, Caça e Pesca",
+  "via": "regra + groq"
+ },
+ "AE-1832-1005013268103570": {
+  "category": "Cuidados Pessoais",
+  "from": "Acessórios para Veículos > Acessórios de Carros e Caminhonetes",
+  "via": "regra + groq"
+ },
+ "AE-2987-1005012193506432": {
+  "category": "LED & Luminárias",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-3001-1005005478781638": {
+  "category": "LED & Luminárias",
+  "from": "Informática > Acessórios para PC",
+  "via": "regra + groq"
+ },
+ "AE-3033-1005008735546929": {
+  "category": "Camping & Jardim",
+  "from": "Casa, Móveis e Decoração > Utilidades e Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005010706919284": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005007170687871": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005005058399661": {
+  "category": "Acessórios Automotivos",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005007857093799": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005006863785746": {
+  "category": "Áudio & Carregamento",
+  "from": "Periféricos Gamer",
+  "via": "regra + groq"
+ },
+ "CN-1005008248112481": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005012221830155": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005006995665673": {
+  "category": "Fitness & Ciclismo",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-1005004174992692": {
+  "category": "Ferramentas de Precisão",
+  "from": "Utilidades Domésticas",
+  "via": "regra + groq"
+ },
+ "CN-1005007171014989": {
+  "category": "Acessórios Automotivos",
+  "from": "Fitness & Ciclismo",
+  "via": "regra + groq"
+ },
+ "CN-1005013148493312": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ },
+ "CN-1005009116474385": {
+  "category": "Acessórios Automotivos",
+  "from": "Gadgets & Acessórios",
+  "via": "regra + groq"
+ },
+ "CN-1005007169557996": {
+  "category": "Desenho & Organização",
+  "from": "Educativos & Maternidade",
+  "via": "regra + groq"
+ },
+ "CN-1005012661091407": {
+  "category": "Mochilas & Bagagem",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-1005012991918191": {
+  "category": "Mochilas & Bagagem",
+  "from": "Óculos & Carteiras",
+  "via": "regra + groq"
+ },
+ "CN-1005012814100327": {
+  "category": "Acessórios Automotivos",
+  "from": "Mochilas & Bagagem",
+  "via": "regra + groq"
+ }
+}
